@@ -21,6 +21,8 @@ Les formats iPhone, iPad et Mac sont des dimensions de fenêtre Chromium. L’aj
 
 Pour produire les captures, lancer le serveur local et Chromium avec accès CDP, puis exécuter `FINANCE_BETA=1 FINANCE_SCREENSHOTS=/chemin/des/captures FINANCE_URL=http://127.0.0.1:3001/ node tests/navigateur.mjs`. Exécuter les calculs avec `node tests/prevision.test.mjs`.
 
-Résultats de la livraison : **9 tests de calcul et 19 vérifications Chromium réussis**. Le test de mise à jour a mis en évidence une réutilisation possible du cache HTTP lors du préchargement. Le nouveau service worker recharge les ressources sur le réseau pendant son installation. Le test complet a ensuite confirmé le remplacement du cache et la conservation des données.
+Résultats de la livraison : **9 tests de calcul et 20 vérifications Chromium réussis**. Le test de mise à jour a mis en évidence une réutilisation possible du cache HTTP lors du préchargement. Le nouveau service worker recharge les ressources sur le réseau pendant son installation. Le test complet a ensuite confirmé le remplacement du cache et la conservation des données.
 
 Les visuels de validation couvrent 390 × 844, 820 × 1180 et 1440 × 1000 pixels. Les icônes ont été comparées octet pour octet avec les fichiers fournis.
+
+L’hébergement redirige `/index.html` vers `/`. Le service worker sert la réponse canonique mise en cache pour le démarrage hors ligne, tout en conservant le lien de lancement du manifeste.

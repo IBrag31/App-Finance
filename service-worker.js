@@ -3,12 +3,11 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-beta-v2";
+const CACHE_NAME = "financeplus-beta-v3";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [
   "./",
-  "./index.html",
   "./styles.css",
   "./balance.css",
   "./balance.js",
@@ -66,7 +65,8 @@ self.addEventListener("fetch", event => {
   event.respondWith(caches.open(CACHE_NAME).then(async cache => {
     if (event.request.mode === "navigate") {
       // Garder le document et ses scripts issus de la même version du cache.
-      return (await cache.match("./index.html")) || fetch(event.request);
+      // Sites redirige index.html vers la racine. Servir la réponse canonique du cache.
+      return (await cache.match("./")) || fetch(event.request);
     }
     return (await cache.match(event.request)) || fetch(event.request);
   }));

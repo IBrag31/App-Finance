@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v2") && !keys.includes("financeplus-beta-v1"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v1"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v2"), "cache bêta");
+      check(await caches.has("financeplus-beta-v3"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -374,6 +374,10 @@ try {
 
     await evaluate("document.activeElement.blur()");
     await until("Number(getComputedStyle(document.getElementById('toast')).opacity) < 0.02");
+    await cdp("Page.navigate", {url: new URL("index.html?demo=1", url).href});
+    await until("document.title === 'Balance Beta' && typeof financeDemoMode !== 'undefined' && financeDemoMode && !document.getElementById('finance-shell').inert");
+    console.log("OK démarrage hors ligne depuis l’URL du manifeste");
+
     const output = process.env.FINANCE_SCREENSHOTS;
     if (output) await mkdir(output, {recursive: true});
     for (const [device, width, height, navigation, columns] of [

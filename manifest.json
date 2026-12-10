@@ -1,8 +1,8 @@
 {
   "id": "./finance-plus-beta",
-  "name": "Finance+ Beta",
-  "short_name": "Finance+ Beta",
-  "description": "Bêta indépendante du tableau de bord Finance+.",
+  "name": "Balance Beta",
+  "short_name": "Balance Beta",
+  "description": "Votre argent, en équilibre.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#062F29",
+  "theme_color": "#063D30",
   "categories": [
     "finance",
     "productivity"
@@ -23,19 +23,19 @@
   },
   "icons": [
     {
-      "src": "beta-icon-180.png",
+      "src": "icons/balance-180.png",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "beta-icon-192.png",
+      "src": "icons/balance-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "beta-icon-512.png",
+      "src": "icons/balance-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

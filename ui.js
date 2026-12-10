@@ -2,6 +2,8 @@
 // MODALE GLOBALE
 // =========================
 
+let balanceModalTrigger;
+
 function openModal(title, contentHTML){
 
   const modal =
@@ -15,10 +17,12 @@ function openModal(title, contentHTML){
 
   if(!modal) return;
 
+  if (modal.classList.contains("hidden")) balanceModalTrigger = document.activeElement;
   modalTitle.textContent = title;
   modalContent.innerHTML = contentHTML;
 
   modal.classList.remove("hidden");
+  document.getElementById("closeModalBtn").focus();
 
   document.body.style.overflow = "hidden";
 
@@ -32,6 +36,7 @@ function closeModal(){
   if(!modal) return;
 
   modal.classList.add("hidden");
+  if (balanceModalTrigger?.isConnected) balanceModalTrigger.focus();
 
   document.body.style.overflow = "";
 
@@ -85,71 +90,53 @@ function showToast(message){
 // NAVIGATION (SIMPLIFIÉE)
 // =========================
 
-const sections = [
-  "resume",
-  "revenus",
-  "depenses",
-  "depenses-fixes",
-  "depenses-variables",
-  "epargne",
-  "epargne-historique",
-  "settings"
-];
-
-let currentSectionIndex = 0;
-
-function showSection(name, element){
-
-  document.querySelectorAll(".section")
-    .forEach(sec => sec.classList.remove("active"));
-
-  document.querySelectorAll(".tab")
-    .forEach(tab => tab.classList.remove("active"));
-
-  const section = document.getElementById("section-" + name);
-  if(section) section.classList.add("active");
-
-  if(element) element.classList.add("active");
-
-  if(name === "resume"){
-    renderDashboard?.();
+function showSection(name) {
+  const target = document.getElementById("section-" + name);
+  if (!target) return;
+  for (const section of document.querySelectorAll(".section")) {
+    section.classList.toggle("active", section === target);
+    section.inert = section !== target;
   }
-
-  if(name === "revenus"){
-    renderRevenusPage?.();
+  const primary = balancePrimarySections.includes(name) ? name :
+    name.startsWith("epargne-") ? "epargne" : "plus";
+  for (const control of document.querySelectorAll(".balance-nav [data-section]")) {
+    if (control.dataset.section === primary) control.setAttribute("aria-current", "page");
+    else control.removeAttribute("aria-current");
   }
-
-  if(name === "depenses"){
-    renderDepensesPage?.();
+  if (name === "resume") renderDashboard();
+  if (name === "revenus") renderRevenusPage();
+  if (name === "depenses") renderDepensesPage();
+  if (name === "epargne") {
+    renderEpargneHistorique();
+    renderEpargneMois();
   }
-
-  if(name === "epargne"){
-    renderEpargneHistorique?.();
-    renderEpargneMois?.();
+  window.scrollTo(0, 0);
+  const title = target.querySelector("h1");
+  if (title && !document.getElementById("finance-shell").inert) {
+    title.tabIndex = -1;
+    title.focus({preventScroll: true});
   }
 }
-// =========================
-// NAVIGATION SWIPE (optionnel)
-// =========================
 
-function goToSection(index){
-
-  if(index < 0 || index >= sections.length) return;
-
-  document.querySelectorAll(".section")
-    .forEach(sec => sec.classList.remove("active"));
-
-  document.querySelectorAll(".tab")
-    .forEach(tab => tab.classList.remove("active"));
-
-  document.getElementById("section-"+sections[index])
-    ?.classList.add("active");
-
-  document.querySelectorAll(".tab")[index]
-    ?.classList.add("active");
-
-  currentSectionIndex = index;
-}
+document.addEventListener("keydown", event => {
+  const modal = document.getElementById("appModal");
+  if (modal.classList.contains("hidden")) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeModal();
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [...modal.querySelectorAll("button, input, select, textarea, a[href]")]
+    .filter(element => !element.disabled && element.getClientRects().length);
+  const first = focusable[0], last = focusable.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 
 // =========================
 // MODALS

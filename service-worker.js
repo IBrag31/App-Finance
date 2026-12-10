@@ -3,13 +3,15 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-beta-v1";
+const CACHE_NAME = "financeplus-beta-v2";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [
   "./",
   "./index.html",
   "./styles.css",
+  "./balance.css",
+  "./balance.js",
 
   "./app.js",
   "./stockage.js",
@@ -28,9 +30,10 @@ const urlsToCache = [
 
   "./manifest.json",
 
-  "./beta-icon-180.png",
-  "./beta-icon-192.png",
-  "./beta-icon-512.png",
+  "./icons/balance.svg",
+  "./icons/balance-180.png",
+  "./icons/balance-192.png",
+  "./icons/balance-512.png",
   "./exemples-beta.txt",
   "./exemples-beta.csv"
 ];
@@ -43,7 +46,7 @@ self.addEventListener("install", event => {
 
   if (DEV_MODE) return;
   event.waitUntil(caches.open(CACHE_NAME)
-    .then(cache => cache.addAll(urlsToCache))
+    .then(cache => cache.addAll(urlsToCache.map(url => new Request(url, {cache: "reload"}))))
     .then(() => self.skipWaiting()));
 });
 

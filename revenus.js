@@ -578,8 +578,17 @@ function modifierRevenu(revenu){
     >
       Enregistrer
     </button>
+    <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button>
 
   `);
+
+  document.getElementById("balance-delete-transaction").onclick = () => {
+    if (confirm("Supprimer ce revenu ?")) {
+      supprimerRevenu(revenu.id);
+      closeModal();
+    }
+  };
+
 
   setTimeout(() => {
 

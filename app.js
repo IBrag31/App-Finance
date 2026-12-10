@@ -209,6 +209,7 @@
   // =========================
 
   function euro(n){
+    if (balanceState.masked) return "•••• €";
 
     return Number(n || 0)
       .toLocaleString("fr-FR",{
@@ -222,6 +223,7 @@
   }
 
   function euroShort(n){
+    if (balanceState.masked) return "•••• €";
 
     return Math.round(n || 0) + " €";
 
@@ -986,6 +988,7 @@
   function renderDashboard(){
 
     updateBudget();
+    renderBalanceSummary();
 
   }
 
@@ -1052,6 +1055,7 @@
     try {
       await financeStore.open();
       initFinanceBeta();
+      initBalanceUI();
       loadAll();
       loadBudgetSettings();
       loadThemeSettings();

@@ -670,8 +670,17 @@ function modifierDepense(index){
     >
       Enregistrer
     </button>
+    <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button>
 
   `);
+
+  document.getElementById("balance-delete-transaction").onclick = () => {
+    if (confirm("Supprimer cette dépense ?")) {
+      supprimerDepense(index);
+      closeModal();
+    }
+  };
+
 
   setTimeout(() => {
 

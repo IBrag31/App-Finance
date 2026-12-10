@@ -88,5 +88,6 @@ function renderFinanceIntelligence(insights) {
       variance: () => "Débit supérieur à la prévision de " + money(insight.cents)
     };
     plannerRowFinance(list, insight.name, details[insight.kind](), []);
+    list.lastElementChild.dataset.insight = insight.kind;
   }
 }

@@ -114,7 +114,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
   financePlannerForm(schedule ? "Modifier la règle" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
-    <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId)}</select></label>
+    <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
     <label>Montant de référence (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
     <label>Première échéance <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
@@ -257,12 +257,15 @@ function renderFinancePlanner() {
   const today = getDateAujourdhui();
   const anchor = today.startsWith(month) ? today : month + "-01";
   const accounts = financeAccounts(), schedules = financeSchedules();
+  syncBalanceFilters(accounts);
   const credits = window.revenusDetail, expenses = window.depensesDetail;
   const balances = document.getElementById("finance-balances");
   const calendar = document.getElementById("finance-calendar");
   const repeats = document.getElementById("finance-recurring");
   const scenarioLabel = document.getElementById("finance-scenario-status");
   balances.replaceChildren();
+  const accountRows = document.getElementById("balance-account-rows");
+  accountRows.replaceChildren();
   calendar.replaceChildren();
   repeats.replaceChildren();
   scenarioLabel.textContent = financeScenario ? "Simulation active pour " + financeScenario.date + " · " +
@@ -278,6 +281,14 @@ function renderFinancePlanner() {
     const cycle = budgetSalaryCycle(schedules, account.id, anchor, credits, financeDate);
     const cycleResult = cycle && project(cycle.end);
     const money = cents => euro(cents / 100);
+    const line = accountRows.insertRow();
+    const nameCell = document.createElement("th");
+    nameCell.scope = "row";
+    nameCell.textContent = account.nom;
+    line.append(nameCell);
+    for (const cents of [monthly?.real, monthly?.forecast, monthly?.free, annual?.forecast]) {
+      line.insertCell().textContent = cents == null ? "—" : money(cents);
+    }
     const detail = [];
     if (monthly?.real != null) detail.push("Réel " + money(monthly.real));
     if (monthly) detail.push("Fin du mois " + money(monthly.forecast), "Budget libre " + money(monthly.free));
@@ -301,7 +312,7 @@ function renderFinancePlanner() {
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
   renderFinanceIntelligence(budgetInsights({accounts, projections, financings, events, posted: completed}));
   const calendarRows = [];
-  for (const event of events) {
+  for (const event of events.filter(item => balanceAccountMatches(item.schedule.compteId))) {
     const {schedule, date, original, cents, nature, key} = event;
     const linked = posted.get(key);
     const account = accounts.find(row => String(row.id) === String(schedule.compteId));
@@ -331,13 +342,28 @@ function renderFinancePlanner() {
   }
   const listedLinks = new Set(events.map(event => event.key));
   for (const entry of budgetActualRows(credits, expenses, financeDate)) {
-    if (!entry.date.startsWith(month) || listedLinks.has(entry.link)) continue;
+    if (!entry.date.startsWith(month) || listedLinks.has(entry.link) || !balanceAccountMatches(entry.account)) continue;
     const kind = entry.income ? "Revenu" : budgetKinds[entry.row.type] || "Dépense courante";
-    calendarRows.push({date: entry.date, name: entry.name, detail: kind + " · " + euro(entry.cents / 100), actions: []});
+    calendarRows.push({date: entry.date, name: entry.name, detail: kind + " · " + euro(entry.cents / 100), actions: [["Modifier", () => entry.income ? modifierRevenu(entry.row) : modifierDepense(expenses.indexOf(entry.row))]]});
   }
   if (!calendarRows.length) plannerRowFinance(calendar, "Aucun mouvement pour ce mois", "", []);
+  let dayList, previous;
   for (const row of calendarRows.sort((a, b) => a.date.localeCompare(b.date))) {
-    plannerRowFinance(calendar, row.date.slice(8) + " · " + (row.name || "Opération"), row.detail, row.actions);
+    if (row.date !== previous) {
+      const day = document.createElement("li");
+      const details = document.createElement("details");
+      details.id = "balance-day-" + row.date;
+      details.open = true;
+      const title = document.createElement("summary");
+      title.textContent = balanceDateLabel(row.date);
+      dayList = document.createElement("ul");
+      dayList.className = "finance-list balance-day-list";
+      details.append(title, dayList);
+      day.append(details);
+      calendar.append(day);
+      previous = row.date;
+    }
+    plannerRowFinance(dayList, row.name || "Opération", row.detail, row.actions);
   }
   const recurring = recurringFinance(window.depensesDetail);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);
@@ -349,7 +375,7 @@ function renderFinancePlanner() {
 
 function transactionFieldsFinance(row, credit) {
   const date = row ? financeDate(row) : (credit ? "" : getDateAujourdhui());
-  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(row?.compteId)}</select></label>
+  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(row?.compteId ?? balanceState.account)}</select></label>
     <label>Date de l’opération <input id="finance-transaction-date" class="modal-input" type="date" value="${escapeFinance(date)}"></label>`;
 }
 

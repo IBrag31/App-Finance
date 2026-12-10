@@ -1,0 +1,209 @@
+:root {
+  --balance-emerald: #063D30;
+  --balance-bg: #062F29;
+  --balance-card: #114238;
+  --balance-primary: #105D49;
+  --balance-mint: #C5F5DB;
+  --balance-gold: #D4B77D;
+  --balance-ink: #edf9f2;
+  --balance-muted: #b6d6c9;
+  --balance-line: rgba(197, 245, 219, .18);
+  --balance-radius: 24px;
+  color-scheme: dark;
+}
+html, body { min-width: 0; background: var(--balance-bg); }
+body, body.theme-dark {
+  --bg-main: var(--balance-bg);
+  --card-bg: var(--balance-card);
+  --card-border: var(--balance-line);
+  --text-primary: var(--balance-ink);
+  --text-secondary: var(--balance-muted);
+  --color-revenus: var(--balance-mint);
+  --color-epargne: #a7e1d0;
+  --color-depenses: var(--balance-gold);
+}
+body.theme-light {
+  --bg-main: #edf7f0;
+  --card-bg: #fff;
+  --card-border: #b7d4c8;
+  --text-primary: #12392e;
+  --text-secondary: #355b4e;
+  --balance-line: rgba(6, 61, 48, .23);
+  color-scheme: light;
+}
+body { background: var(--bg-main); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+[hidden] { display: none !important; }
+button, select, input { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.balance-sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.app-container { min-height: 100dvh; }
+.section { display: none; position: relative; inset: auto; opacity: 1; transform: none; width: 100%; will-change: auto; }
+.section.active { display: block; animation: balance-enter .22s ease-out; }
+@keyframes balance-enter { from { opacity: .48; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.section-scroll {
+  width: min(100%, 1250px);
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  gap: 16px;
+  min-height: 100dvh;
+  overflow: visible;
+}
+.balance-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+.balance-heading h1 { font-size: clamp(2rem, 4vw, 3.25rem); letter-spacing: -.055em; line-height: 1.05; }
+.balance-heading p { margin-top: .5rem; color: var(--text-secondary); font-size: .95rem; }
+.balance-brand, .balance-nav-brand {
+  display: flex; align-items: center; gap: 7px; color: var(--text-primary);
+  font-size: 1rem; font-weight: 720; letter-spacing: -.025em;
+}
+.balance-brand { margin-bottom: 12px; }
+.balance-brand img, .balance-nav-brand img { border-radius: 12px; }
+.finance-beta-badge { background: var(--balance-gold); color: #242811; font: 800 .66rem system-ui; letter-spacing: .07em; }
+.balance-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.balance-hero, .finance-panel, .balance-menu button {
+  border-radius: var(--balance-radius);
+  background: var(--card-bg);
+  border: 1px solid var(--balance-line);
+}
+.balance-hero, .balance-chart-card { min-width: 0; padding: clamp(15px, 2.5vw, 25px); }
+.balance-hero {
+  background: radial-gradient(ellipse at 98% 0%, #19765e, transparent 70%), var(--balance-primary);
+  color: var(--balance-ink);
+  border-color: rgba(197, 245, 219, .26);
+}
+.balance-panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.balance-panel-heading h2 { font-size: 1.08rem; margin: 0; letter-spacing: -.025em; }
+.balance-hero .balance-panel-heading h2 { font-size: .92rem; color: var(--balance-mint); }
+.balance-hero-total { font-size: clamp(2rem, 5vw, 3.55rem); line-height: 1.12; font-weight: 700; letter-spacing: -.06em; margin: .55rem 0 1rem; overflow-wrap: anywhere; }
+.balance-hero-details { display: flex; flex-wrap: wrap; gap: 13px 28px; margin-bottom: .85rem; }
+.balance-hero-details div { display: grid; gap: .22rem; }
+.balance-hero-details div > span { color: var(--balance-mint); font-size: .78rem; }
+.balance-hero-details strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.balance-hero p { font-size: .84rem; margin-top: .4rem; }
+.balance-hero p:empty { display: none; }
+.balance-button, .balance-range button, .balance-filter select, .balance-calendar-tools select, .balance-calendar-tools input {
+  border: 1px solid currentColor;
+  border-radius: 13px;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  padding: .38rem .63rem;
+  font-size: .86rem;
+  font-weight: 620;
+}
+.balance-hero select { color-scheme: dark; }
+.balance-hero .balance-button { background: var(--balance-mint); color: var(--balance-emerald); border-color: transparent; }
+.balance-hero #finance-scenario-clear { background: transparent; color: var(--balance-ink); border-color: currentColor; }
+.balance-chart-card { display: grid; align-content: start; gap: 9px; }
+.balance-range { display: inline-flex; gap: 3px; padding: 3px; border-radius: 15px; background: rgba(128, 163, 147, .14); }
+.balance-range button { border-color: transparent; min-height: 38px; }
+.balance-range button[aria-pressed="true"] { background: var(--balance-mint); color: var(--balance-emerald); }
+#balance-chart { min-height: 75px; }
+#balance-chart svg { width: 100%; display: block; cursor: crosshair; }
+.balance-chart-grid { fill: none; stroke: var(--balance-line); }
+.balance-chart-line { fill: none; stroke: #77e4b7; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.balance-chart-fill { fill: rgba(119, 228, 183, .13); }
+.balance-chart-dots { fill: #77e4b7; }
+.balance-chart-dots .selected { fill: var(--balance-gold); r: 6px; stroke: var(--balance-card); stroke-width: 2px; }
+body.theme-light .balance-chart-line { stroke: #06734f; }
+body.theme-light .balance-chart-dots { fill: #06734f; }
+.balance-chart-dates { display: flex; justify-content: space-between; color: var(--text-secondary); font-size: .75rem; }
+#balance-chart-day { width: 100%; min-height: 26px; accent-color: #69cb9c; }
+#balance-chart-value { font-size: .86rem; font-variant-numeric: tabular-nums; }
+.balance-month, .balance-calendar-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.balance-month { align-self: flex-start; }
+.balance-month button { min-width: 44px; min-height: 44px; }
+.balance-month span { font-size: .92rem; font-weight: 650; min-width: 6.5rem; text-align: center; }
+.balance-metrics > button { padding: 14px; text-align: left; color: inherit; display: grid; align-content: start; gap: .35rem; min-height: 90px; }
+.balance-metrics span { font-size: .86rem; color: var(--text-secondary); }
+.balance-metrics strong { font-size: clamp(1.05rem, 2.4vw, 1.4rem); font-variant-numeric: tabular-nums; }
+.balance-metrics small { color: var(--text-secondary); font-size: .72rem; }
+#balance-goals progress { accent-color: #70dcac; width: 100%; height: 8px; margin-top: .5rem; }
+#balance-upcoming li > div, #balance-goals li > div { flex-basis: 9rem; }
+.balance-secondary .finance-list li { padding: 8px 0; }
+.finance-planner { margin: 0; }
+.finance-panel { color: var(--text-primary); }
+.finance-balances { background: var(--card-bg); }
+.finance-list li > details { flex: 1; min-width: 0; }
+.finance-list details > summary { cursor: pointer; min-height: 36px; padding: .4rem .1rem; font-weight: 700; }
+.balance-day-list { padding-inline-start: .55rem; margin: 0; }
+.balance-calendar-tools { margin: .65rem 0; }
+.balance-menu { display: grid; gap: .65rem; }
+.balance-menu button { min-height: 52px; border-radius: 15px; text-align: start; padding: .6rem 1rem; color: var(--text-primary); }
+.balance-keyboard { font-size: .85rem; color: var(--text-secondary); }
+.balance-nav {
+  position: fixed; z-index: 20;
+  bottom: max(10px, env(safe-area-inset-bottom)); inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px;
+  border: 1px solid rgba(197, 245, 219, .30); border-radius: 24px; padding: 5px;
+  color: var(--balance-ink); background: rgba(6, 49, 40, .94);
+  backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24);
+}
+.balance-nav > button {
+  min-height: 49px; display: grid; place-items: center; align-content: center; gap: 2px;
+  border: 0; border-radius: 16px; background: transparent; color: #d3eee3;
+  font-size: clamp(.62rem, 2.5vw, .76rem); font-weight: 650; padding: 3px 1px;
+}
+.balance-nav button[aria-current="page"] { color: var(--balance-emerald); background: var(--balance-mint); }
+.balance-nav svg { width: 21px; height: 21px; display: block; }
+.balance-nav-brand { display: none; }
+.balance-nav .balance-quick {
+  position: absolute; right: 3px; bottom: calc(100% + 9px); width: 49px; min-height: 49px;
+  background: var(--balance-gold); color: #203629; border-radius: 17px;
+  box-shadow: 0 8px 16px #042c255c; font-size: 1.55rem;
+}
+.balance-quick span + span { display: none; }
+.balance-masked .budget-value, .balance-masked .budget-card-new progress,
+.balance-masked .budget-card-new .progress-bar, .balance-masked .objectif-progress,
+.balance-masked .objectif-percent { visibility: hidden; }
+#toast { z-index: 60; bottom: calc(124px + env(safe-area-inset-bottom)); }
+.modal-box { max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; }
+
+@media (min-width: 760px) {
+  .app-container { padding-inline-start: 88px; }
+  .section-scroll { padding: 26px 25px 54px; }
+  .balance-nav {
+    inset: max(12px, env(safe-area-inset-top)) auto max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    width: 68px; display: flex; flex-direction: column; gap: 5px; padding: 6px;
+  }
+  .balance-nav > button { width: 100%; }
+  .balance-nav-brand { display: grid; place-items: center; margin: .4rem 0 .75rem; }
+  .balance-nav-brand span:not(.finance-beta-badge) { display: none; }
+  .balance-nav .balance-quick { position: static; width: 100%; margin-top: auto; }
+  .balance-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .balance-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .balance-metrics.cards-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+}
+@media (min-width: 1120px) {
+  .app-container { padding-inline-start: 212px; }
+  .balance-nav { width: 192px; padding: 9px; }
+  .balance-nav-brand { display: flex; flex-wrap: wrap; color: var(--balance-ink); margin-inline: 5px; }
+  .balance-nav-brand span:not(.finance-beta-badge) { display: inline; }
+  .balance-nav > button { display: flex; justify-content: flex-start; align-items: center; font-size: .93rem; padding: .55rem .7rem; gap: .55rem; }
+  .balance-quick span + span { display: inline; }
+  .balance-quick span:first-child { font-size: 1.4rem; }
+  .section-scroll { padding-inline: clamp(28px, 4vw, 54px); }
+  .balance-hero { padding: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+.balance-account-table { display: none; }
+@media (min-width: 1120px) {
+  .balance-account-table { display: block; overflow-x: auto; margin: .75rem 0; }
+  .balance-account-table table { width: 100%; border-collapse: collapse; }
+  .balance-account-table :is(th, td) { text-align: start; padding: .8rem .55rem; border-bottom: 1px solid var(--balance-line); }
+  .balance-account-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .balance-account-table thead th { color: var(--text-secondary); font-size: .82rem; }
+}
+.balance-metrics > button { justify-items: start; box-shadow: none; }
+.balance-metrics > button span { opacity: 1; }
+.balance-metrics #revenusDisplay, .balance-metrics #epargneMoisDisplay { color: var(--color-revenus); }
+.balance-metrics #depensesDisplay { color: var(--color-depenses); }
+.balance-metrics #atelierResumeValue { color: var(--text-primary); }
+body.theme-light .balance-metrics #revenusDisplay,
+body.theme-light .balance-metrics #epargneMoisDisplay { color: #075e43; }
+body.theme-light .balance-metrics #depensesDisplay { color: #795919; }
+@media (min-width: 1120px) {
+  .balance-heading .balance-brand { display: none; }
+}

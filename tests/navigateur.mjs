@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {cp, mkdir, readdir, writeFile} from "node:fs/promises";
+import {join} from "node:path";
 
 const endpoint = process.env.FINANCE_CDP || "http://127.0.0.1:9331";
 const url = process.env.FINANCE_URL || "http://127.0.0.1:3000/";
@@ -53,9 +55,34 @@ try {
   await cdp("Page.enable");
   const beta = process.env.FINANCE_BETA === "1";
   const prefix = beta ? "finance-plus-beta:" : "";
+  if (process.env.FINANCE_UPGRADE_DIR && process.env.FINANCE_UPGRADE_URL) {
+    const targetUrl = new URL("?demo=1", process.env.FINANCE_UPGRADE_URL).href;
+    await cdp("Page.navigate", {url: targetUrl});
+    await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+    assert.equal(await evaluate("document.title"), "Finance+ Beta");
+    await until("Boolean(navigator.serviceWorker.controller)");
+    await evaluate("financeStore.write({objectifRevenus: '3123'}).then(() => true)");
+    const previousIds = await evaluate("financeAccounts().map(account => account.id)");
+    for (const asset of await readdir(new URL("../", import.meta.url))) {
+      if (/^[^/]+\.(js|css|html|json|csv|txt)$/.test(asset) || asset === "icons") {
+        await cp(new URL("../" + asset, import.meta.url), join(process.env.FINANCE_UPGRADE_DIR, asset), {recursive: true});
+      }
+    }
+    await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
+      navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
+    await until("window.balanceWorkerChanged === true");
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v2") && !keys.includes("financeplus-beta-v1"))');
+    await cdp("Page.reload");
+    await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
+    assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
+    assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "3123");
+    console.log("OK mise à jour réelle du service worker et conservation IndexedDB");
+  }
+
   await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `
     if (location.origin === ${JSON.stringify(new URL(url).origin)} && !localStorage.getItem("test-seeded")) {
       localStorage.setItem("test-seeded", "1");
+      ${beta ? 'caches.open("financeplus-beta-v1"); caches.open("financeplus-stable-fixture");' : ""}
       localStorage.setItem("${prefix}revenusDetail", JSON.stringify([{id: 42, nom: "Salaire", mois: "2026-01", montant: 1500}]));
       localStorage.setItem("${prefix}depensesDetail", JSON.stringify([
         {id: 42, nom: "<b>Énergie</b>", montant: 30, date: "03/02/2026 10:15", categorie: "CB"},
@@ -234,7 +261,7 @@ try {
 
   for (const width of [390, 1280]) {
     await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
-    assert.equal(await evaluate("document.querySelector('.finance-planner').scrollWidth <= document.querySelector('.finance-planner').clientWidth + 1"), true);
+    assert.equal(await evaluate("document.querySelector('#section-resume').scrollWidth <= document.querySelector('#section-resume').clientWidth + 1"), true);
   }
   console.log("OK tableau de bord sans débordement à 390 et 1280 px");
 
@@ -287,9 +314,9 @@ try {
     await cdp("Page.navigate", {url: new URL("?demo=1", url).href});
     await until("typeof financeDemoMode !== 'undefined' && financeDemoMode && !document.getElementById('finance-shell').inert");
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
-      check(document.title === "Finance+ Beta", "nom PWA");
+      check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v1"), "cache bêta");
+      check(await caches.has("financeplus-beta-v2"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -300,6 +327,76 @@ try {
       check((await financeStore.checkpoint()).objectifRevenus === "666", "point de restauration");
       check(localStorage.getItem("objectifRevenus") === "stable-intact", "localStorage stable ignoré");
     `);
+    await browserTest("identité PWA et nettoyage du seul cache bêta", `
+      const manifest = await fetch("./manifest.json").then(response => response.json());
+      check(manifest.id === "./finance-plus-beta" && manifest.name === "Balance Beta", "identité maintenue");
+      check(manifest.start_url === "./index.html" && manifest.scope === "./", "périmètre existant");
+      check(document.querySelector('link[rel="apple-touch-icon"]').getAttribute("href") === "icons/balance-180.png", "icône Apple");
+      for (const icon of manifest.icons) {
+        const image = new Image();
+        image.src = icon.src;
+        await image.decode();
+        check(icon.sizes === image.naturalWidth + "x" + image.naturalHeight, "dimensions officielles");
+      }
+      check(!(await caches.has("financeplus-beta-v1")), "ancien cache retiré");
+      check(await caches.has("financeplus-stable-fixture"), "cache étranger conservé");
+    `);
+
+    await browserTest("navigation, comptes, graphique, calendrier, masquage et actions rapides", `
+      const select = document.getElementById("balance-account");
+      const total = document.getElementById("balance-total");
+      const consolidated = total.textContent;
+      select.value = String(financeAccounts()[0].id);
+      select.dispatchEvent(new Event("change"));
+      check(total.textContent !== consolidated, "solde filtré");
+      document.querySelector("[data-days='90']").click();
+      check(document.getElementById("balance-period-label").textContent === "90", "horizon à 90 jours");
+      inspectBalanceChart(2);
+      check(document.querySelector("#balance-chart [data-point='2']").classList.contains("selected"), "point actif");
+      document.getElementById("balance-mask").click();
+      check(total.textContent.includes("••••") && !document.querySelector("#balance-chart svg"), "confidentialité");
+      document.getElementById("balance-mask").click();
+      document.querySelector(".balance-nav [data-section='calendrier']").click();
+      check(document.querySelector("#section-calendrier").classList.contains("active"), "navigation Calendrier");
+      check(document.getElementById("balance-calendar-account").value === select.value, "filtre commun");
+      check(document.querySelector("#finance-calendar details > summary"), "détail par jour");
+      document.querySelector(".balance-nav [data-section='plus']").click();
+      check(document.querySelector("#section-plus button[onclick*=intelligence]"), "lien Intelligence");
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, code: "Digit2", altKey: true}));
+      check(document.querySelector("#section-comptes").classList.contains("active"), "raccourci Comptes");
+      document.querySelector(".balance-quick").click();
+      check(document.querySelectorAll("#balance-quick-actions button").length === 3, "menu rapide");
+      document.getElementById("closeModalBtn").click();
+      selectBalanceAccount("");
+      selectBalanceHorizon(30);
+      showSection("resume");
+    `);
+
+    await evaluate("document.activeElement.blur()");
+    await until("Number(getComputedStyle(document.getElementById('toast')).opacity) < 0.02");
+    const output = process.env.FINANCE_SCREENSHOTS;
+    if (output) await mkdir(output, {recursive: true});
+    for (const [device, width, height, navigation, columns] of [
+      ["iphone", 390, 844, "grid", 1], ["ipad", 820, 1180, "flex", 2], ["mac", 1440, 1000, "flex", 2]
+    ]) {
+      await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: false});
+      await cdp("Emulation.setEmulatedMedia", {features: [{name: "prefers-reduced-motion", value: "reduce"}, {name: "prefers-color-scheme", value: "dark"}]});
+      await browserTest("contrôle visuel " + device, `
+        const summary = document.querySelector(".balance-summary");
+        const navigation = document.querySelector(".balance-nav");
+        const hero = document.querySelector(".balance-hero");
+        check(getComputedStyle(navigation).display === "${navigation}", "navigation adaptative");
+        check(getComputedStyle(summary).gridTemplateColumns.split(" ").length === ${columns}, "nombre de colonnes");
+        check(document.documentElement.scrollWidth <= innerWidth + 1, "sans débordement horizontal");
+        check(hero.getBoundingClientRect().width > 250 && document.querySelector("#balance-chart svg"), "contenu principal visible");
+        check(parseFloat(getComputedStyle(document.getElementById("section-resume")).animationDuration) < .001, "animations réduites");
+      `);
+      if (output) {
+        const screenshot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+        await writeFile(join(output, "balance-" + device + ".png"), Buffer.from(screenshot.data, "base64"));
+      }
+    }
+
     await cdp("Page.navigate", {url});
     await until("typeof financeDemoMode !== 'undefined' && !financeDemoMode && !document.getElementById('finance-shell').inert");
     assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "1900");

@@ -165,7 +165,7 @@ ${estRetrait && e.motif ? `
     font-size:13px;
     margin-top:3px;
   ">
-    ${e.motif}
+    ${escapeFinance(e.motif)}
   </div>
 ` : ""}
 
@@ -463,7 +463,7 @@ if(!mois){
   // ajout
   window.epargneHistorique.push({
 
-  id: Date.now(),
+  id: financeId(),
 
   type: "versement",
 
@@ -553,7 +553,7 @@ function validerRetraitEpargne(){
   // ajout du retrait
   window.epargneHistorique.push({
 
-    id: Date.now(),
+    id: financeId(),
 
     type: "retrait",
 
@@ -594,7 +594,7 @@ function modifierEpargne(index){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${e.montant}"
+      value="${escapeFinance(e.montant)}"
     >
 
     <button
@@ -736,7 +736,7 @@ function openAddObjectifEpargne(){
 
       window.objectifsEpargne.push({
 
-        id: Date.now(),
+        id: financeId(),
 
         emoji,
 
@@ -837,14 +837,14 @@ function renderObjectifsEpargne(){
 
     <button
   class="objectif-edit"
-  data-id="${obj.id}"
+  data-id="${escapeFinance(obj.id)}"
 >
   Ajouter
 </button>
 
     <button
       class="objectif-delete"
-      data-id="${obj.id}"
+      data-id="${escapeFinance(obj.id)}"
     >
       Supprimer
     </button>
@@ -856,7 +856,7 @@ function renderObjectifsEpargne(){
     <div class="objectif-header">
 
       <div class="objectif-title">
-        ${obj.emoji} ${obj.nom}
+        ${escapeFinance(obj.emoji)} ${escapeFinance(obj.nom)}
       </div>
 
     </div>

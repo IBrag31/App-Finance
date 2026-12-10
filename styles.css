@@ -2733,3 +2733,52 @@ body.theme-light .action-btn-liquid{
   font-weight: 600;
   opacity: 1;
 }
+
+/* Tableau de bord et planification */
+.finance-planner {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+.finance-panel {
+  background: rgba(128, 128, 145, .10);
+  border: 1px solid rgba(128, 128, 145, .24);
+  border-radius: 22px;
+  padding: clamp(14px, 3vw, 22px);
+}
+.finance-balances {
+  background: linear-gradient(145deg, #173869, #162347);
+  color: #f5f8ff;
+}
+.finance-panel-heading, .finance-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.finance-panel-heading > h2, .finance-list li > div {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finance-panel h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.025em; }
+.finance-panel p, .finance-list small { font-size: .87rem; opacity: .84; }
+.finance-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.finance-list li { padding: 9px 0; border-top: 1px solid rgba(128, 128, 145, .26); }
+.finance-list small { display: block; margin-top: 3px; }
+.finance-balances .finance-list small { font-size: 1.22rem; font-weight: 650; }
+.finance-panel button, .finance-list button {
+  min-height: 44px;
+  border: 1px solid rgba(128, 128, 145, .40);
+  border-radius: 12px;
+  padding: 7px 12px;
+  color: inherit;
+  background: rgba(128, 128, 145, .13);
+  cursor: pointer;
+}
+.finance-panel button:focus-visible, .finance-list button:focus-visible {
+  outline: 2px solid #6da9ff;
+  outline-offset: 3px;
+}
+#finance-storage-error { padding: 12px; }

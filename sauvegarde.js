@@ -1,0 +1,232 @@
+"use strict";
+
+const financeLimit = 12 * 1024 * 1024;
+const backupFormat = "finance-plus";
+const backupVersion = 2;
+const backupAAD = new TextEncoder().encode("finance-plus:2");
+const base64Finance = bytes => btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""));
+const decodeFinance = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+async function backupKey(password, salt) {
+  const subtle = crypto.subtle;
+  const secret = await subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000},
+    secret, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptFinance(data, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await backupKey(password, salt);
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  const encrypted = await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: backupAAD}, key, bytes);
+  return JSON.stringify({format: backupFormat, version: backupVersion, salt: base64Finance(salt),
+    iv: base64Finance(iv), ciphertext: base64Finance(new Uint8Array(encrypted))});
+}
+
+async function decryptFinance(envelope, password) {
+  if (envelope.format !== backupFormat || envelope.version !== backupVersion) throw Error("Version de sauvegarde inconnue");
+  if (typeof envelope.salt !== "string" || envelope.salt.length !== 24 ||
+      typeof envelope.iv !== "string" || envelope.iv.length !== 16 ||
+      typeof envelope.ciphertext !== "string" || envelope.ciphertext.length > financeLimit) throw Error("Enveloppe invalide");
+  const salt = decodeFinance(envelope.salt);
+  const iv = decodeFinance(envelope.iv);
+  if (salt.length !== 16 || iv.length !== 12) throw Error("Enveloppe invalide");
+  const key = await backupKey(password, salt);
+  let plain;
+  try {
+    plain = await crypto.subtle.decrypt({name: "AES-GCM", iv, additionalData: backupAAD},
+      key, decodeFinance(envelope.ciphertext));
+  } catch {
+    throw Error("Phrase secrète incorrecte ou sauvegarde altérée");
+  }
+  return validateFinance(JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(plain)));
+}
+
+function legacyFinance(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Ancienne sauvegarde invalide");
+  const snapshot = {};
+  for (const [key, field] of Object.entries(financeLists)) {
+    if (Object.hasOwn(data, field)) snapshot[key] = JSON.stringify(data[field]);
+  }
+  for (const [key, value] of Object.entries({
+    especes: data.especes, finance_theme: data.theme,
+    objectifRevenus: data.objectifsBudget?.revenus,
+    objectifDepenses: data.objectifsBudget?.depenses,
+    objectifEpargne: data.objectifsBudget?.epargne
+  })) {
+    if (value != null) snapshot[key] = String(value);
+  }
+  if (!Object.keys(snapshot).length) throw Error("Aucune donnée Finance reconnue");
+  return validateFinance(snapshot);
+}
+
+function canonicalFinance(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalFinance).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort()
+    .map(key => JSON.stringify(key) + ":" + canonicalFinance(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+}
+
+function mergeFinance(current, incoming) {
+  const values = {...current};
+  let added = 0, conflicts = 0;
+  for (const key of financeKeys) {
+    if (incoming[key] == null) continue;
+    if (!Object.hasOwn(financeLists, key)) {
+      if (current[key] == null) values[key] = incoming[key];
+      else if (current[key] !== incoming[key]) conflicts++;
+      continue;
+    }
+    const rows = JSON.parse(current[key] || "[]");
+    const counts = new Map();
+    const ids = new Set(rows.filter(row => row?.id != null).map(row => String(row.id)));
+    const signature = row => {
+      if (typeof row === "string") return row;
+      const {id, financeRestoreId, ...fields} = row;
+      return canonicalFinance(fields);
+    };
+    const exact = new Map();
+    const identity = row => row?.financeRestoreId ?? row?.id;
+    const take = (map, token) => {
+      const count = map.get(token) || 0;
+      if (count) map.set(token, count - 1);
+      return count > 0;
+    };
+    for (const row of rows) {
+      const match = signature(row);
+      const token = JSON.stringify([identity(row), match]);
+      counts.set(match, (counts.get(match) || 0) + 1);
+      exact.set(token, (exact.get(token) || 0) + 1);
+    }
+    for (const row of JSON.parse(incoming[key])) {
+      const match = signature(row);
+      const token = JSON.stringify([identity(row), match]);
+      if (take(exact, token)) {
+        take(counts, match);
+        continue;
+      }
+      if ((typeof row === "string" || row.id == null || typeof row.id === "number") && take(counts, match)) continue;
+      if (row?.id != null && ids.has(String(row.id))) {
+        if (key === "finance_comptes" || key === "finance_echeances") {
+          conflicts++;
+          continue;
+        }
+        row.financeRestoreId = identity(row);
+        row.id = financeId();
+        conflicts++;
+      }
+      if (row?.id != null) ids.add(String(row.id));
+      rows.push(row);
+      added++;
+    }
+    values[key] = JSON.stringify(rows);
+  }
+  return {values: identifyFinance(values), added, conflicts};
+}
+
+function financePassword(title, action, confirmPassword = false) {
+  openModal(title, `<form id="finance-password-form">
+    <label>Phrase secrète <input class="modal-input" name="password" type="password" required autocomplete="${confirmPassword ? "new-password" : "current-password"}"></label>
+    ${confirmPassword ? '<label>Confirmation <input class="modal-input" name="confirmation" type="password" required autocomplete="new-password"></label>' : ""}
+    <button class="action-btn-liquid">Continuer</button><p role="status"></p></form>`);
+  const form = document.getElementById("finance-password-form");
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const {password, confirmation} = form.elements;
+    const button = form.querySelector("button");
+    const status = form.querySelector("p");
+    button.disabled = true;
+    try {
+      if (confirmPassword && (password.value.length < 12 || password.value !== confirmation.value)) {
+        throw Error("Utilisez au moins 12 caractères et confirmez la même phrase.");
+      }
+      await action(password.value);
+      closeModal();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+function sauvegardeAuto(recovery = false) {
+  financePassword("Sauvegarde chiffrée", async password => {
+    if (!recovery) await financeStore.settled();
+    const text = await encryptFinance(financeStore.snapshot(), password);
+    if (text.length > financeLimit) throw Error("La sauvegarde dépasse la taille maximale de restauration");
+    downloadFinance(text, "finance-v2-" + getDateAujourdhui() + ".json");
+  }, true);
+}
+
+function financePickFile(accept, action) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = accept;
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > financeLimit) throw Error("Fichier trop volumineux");
+      await action(await file.text());
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
+  input.click();
+}
+
+function previewFinanceRestore(incoming) {
+  const snapshot = financeStore.snapshot();
+  const result = mergeFinance(snapshot, normalizeFinanceLegacy(incoming));
+  const count = "Éléments à ajouter : " + result.added + ". Conflits : " + result.conflicts + ".";
+  openModal("Fusionner la sauvegarde", `<p>${count}</p>
+    <p>Les paramètres et soldes de référence locaux priment. Les opérations divergentes sont conservées séparément.</p>
+    <button id="finance-apply-restore" class="action-btn-liquid">Fusionner</button><p role="status"></p>`);
+  document.getElementById("finance-apply-restore").onclick = async event => {
+    event.target.disabled = true;
+    try {
+      if (canonicalFinance(snapshot) !== canonicalFinance(financeStore.snapshot())) {
+        throw Error("Les données ont changé. Ouvrez à nouveau le fichier.");
+      }
+      if (canonicalFinance(snapshot) !== canonicalFinance(result.values)) await financeStore.write(result.values, true);
+      loadBudgetSettings();
+      loadThemeSettings();
+      refreshApp();
+      closeModal();
+      showToast("Sauvegarde fusionnée");
+    } catch (error) {
+      event.target.nextElementSibling.textContent = error.message;
+      event.target.disabled = false;
+    }
+  };
+}
+
+function restaurerDepuisIcloud() {
+  financePickFile(".json,application/json", text => {
+    const data = JSON.parse(text);
+    if (data && Object.hasOwn(data, "format")) {
+      financePassword("Ouvrir la sauvegarde", async password => {
+        const incoming = await decryptFinance(data, password);
+        setTimeout(() => previewFinanceRestore(incoming), 0);
+      });
+    } else {
+      previewFinanceRestore(legacyFinance(data));
+    }
+  });
+}
+
+
+async function restaurerPointFinance() {
+  try {
+    const checkpoint = await financeStore.checkpoint();
+    if (!checkpoint) {
+      showToast("Aucun point de restauration disponible.");
+      return;
+    }
+    previewFinanceRestore(checkpoint);
+  } catch (error) {
+    showToast(error.message);
+  }
+}

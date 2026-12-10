@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+
+const endpoint = process.env.FINANCE_CDP || "http://127.0.0.1:9331";
+const url = process.env.FINANCE_URL || "http://127.0.0.1:3000/";
+const browser = await fetch(endpoint + "/json/version").then(response => response.json());
+const socket = new WebSocket(browser.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  socket.addEventListener("open", resolve, {once: true});
+  socket.addEventListener("error", reject, {once: true});
+});
+const pending = new Map();
+let id = 0, sessionId;
+socket.onmessage = event => {
+  const {id, result, error} = JSON.parse(event.data);
+  if (!pending.has(id)) return;
+  const {resolve, reject} = pending.get(id);
+  pending.delete(id);
+  if (error) reject(Error(error.message));
+  else resolve(result);
+};
+function cdp(method, params = {}, session = sessionId) {
+  const call = ++id;
+  return new Promise((resolve, reject) => {
+    pending.set(call, {resolve, reject});
+    socket.send(JSON.stringify({id: call, method, params, sessionId: session || undefined}));
+  });
+}
+async function evaluate(expression) {
+  const result = await cdp("Runtime.evaluate", {expression, returnByValue: true, awaitPromise: true});
+  if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || expression);
+  return result.result.value;
+}
+async function until(expression) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await evaluate(expression)) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw Error("Condition non atteinte : " + expression);
+}
+async function browserTest(name, body) {
+  assert.equal(await evaluate(`(async () => {
+    const check = (condition, message) => { if (!condition) throw Error(message); };
+    ${body}
+    return true;
+  })()`), true);
+  console.log("OK " + name);
+}
+
+const {browserContextId} = await cdp("Target.createBrowserContext", {disposeOnDetach: true});
+try {
+  const {targetId} = await cdp("Target.createTarget", {url: "about:blank", browserContextId});
+  ({sessionId} = await cdp("Target.attachToTarget", {targetId, flatten: true}));
+  await cdp("Page.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `
+    if (location.origin === ${JSON.stringify(new URL(url).origin)} && !localStorage.getItem("test-seeded")) {
+      localStorage.setItem("test-seeded", "1");
+      localStorage.setItem("revenusDetail", JSON.stringify([{id: 42, nom: "Salaire", mois: "2026-01", montant: 1500}]));
+      localStorage.setItem("depensesDetail", JSON.stringify([
+        {id: 42, nom: "<b>Énergie</b>", montant: 30, date: "03/02/2026 10:15", categorie: "CB"},
+        {id: 42, nom: "<b>Énergie</b>", montant: 30, date: "03/02/2026 10:15", categorie: "CB"}
+      ]));
+      localStorage.setItem("epargneHistorique", JSON.stringify([{id: 44, mois: "2026-02", montant: 100}]));
+      localStorage.setItem("atelier", JSON.stringify([{id: 45, appareil: "iPhone", achat: 80, pieces: 15, vente: 120, date: "2026-02"}]));
+      localStorage.setItem("especes", "125");
+      localStorage.setItem("objectifRevenus", "1500");
+      localStorage.setItem("finance_objectifs_epargne", JSON.stringify([{id: 46, nom: "Vacances", emoji: "🌊", montant: 20, cible: 200}]));
+      localStorage.setItem("categoriesFinance", JSON.stringify(["Tests & café"]));
+      localStorage.setItem("finance_theme", "light");
+    }
+  `});
+  await cdp("Page.navigate", {url});
+  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  await browserTest("migration atomique, conservation, identifiants et libellés", `
+    check(window.revenusDetail[0].moisBudget === "2026-02", "mois du salaire");
+    check(window.depensesDetail.length === 2, "multiplicité");
+    check(new Set([window.revenusDetail[0], ...window.depensesDetail].map(r => r.id)).size === 3, "identifiants");
+    check(JSON.parse(localStorage.depensesDetail).every(r => r.id === 42), "source intacte");
+    check(window.especes === 125 && window.atelier.length === 1 && window.epargneHistorique.length === 1, "données");
+    check(window.objectifsEpargne.length === 1 && window.categoriesPersonnalisees[0] === "Tests & café", "préférences");
+    window.moisSelectionne = "2026-02";
+    refreshApp();
+    check(document.getElementById("depensesCBPage").textContent.includes("<b>Énergie</b>"), "texte échappé");
+    window.testIds = window.depensesDetail.map(r => r.id);
+    await financeStore.write({objectifRevenus: "1600"});
+  `);
+  const ids = await evaluate("window.testIds");
+  await cdp("Page.reload");
+  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  assert.deepEqual(await evaluate("window.depensesDetail.map(r => r.id)"), ids);
+  assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "1600");
+  console.log("OK rechargement IndexedDB et stabilité des identifiants");
+
+  await browserTest("sauvegarde AES-GCM, intégrité, fusion et point local", `
+    const password = "phrase de test synthétique";
+    const original = financeStore.snapshot();
+    const envelope = JSON.parse(await encryptFinance(original, password));
+    check(envelope.version === 2 && !JSON.stringify(envelope).includes("Salaire"), "enveloppe");
+    const roundtrip = await decryptFinance(envelope, password);
+    check(canonicalFinance(roundtrip) === canonicalFinance(original), "aller-retour");
+    let failures = 0;
+    for (const [file, phrase] of [[envelope, "erronée"], [{...envelope, ciphertext:
+      (envelope.ciphertext[0] === "A" ? "B" : "A") + envelope.ciphertext.slice(1)}, password]]) {
+      try { await decryptFinance(file, phrase); } catch { failures++; }
+    }
+    check(failures === 2, "échec d’authentification");
+    const [existing] = JSON.parse(original.depensesDetail);
+    const incoming = {depensesDetail: JSON.stringify([{...existing, montant: 31},
+      {...existing, id: financeId()}]), objectifRevenus: "900"};
+    const merged = mergeFinance(original, incoming);
+    check(merged.added === 2 && merged.conflicts === 2 && merged.values.objectifRevenus === "1600", "fusion");
+    check(mergeFinance(merged.values, incoming).added === 0, "fusion répétée");
+    await financeStore.write(merged.values, true);
+    check(canonicalFinance(await financeStore.checkpoint()) === canonicalFinance(original), "point antérieur");
+    await financeStore.write(original);
+    refreshApp();
+  `);
+
+  await browserTest("imports Apple et CSV, validation et multiplicité", `
+    const line = "03/02/2026 10:15|Paiement|<b>Énergie</b>|30,00 €|";
+    const rows = parseImportFinance([line, line, line].join("\\n"), "apple");
+    check(importCandidatesFinance(rows, "apple", "").length === 1, "doublons historiques");
+    const csv = 'date;libelle;montant\\n2026-02-04;"salaire; prime";+42,30\\n05/02/2026;Prélèvement;-9,99';
+    const bank = parseImportFinance(csv, "fortuneo");
+    check(bank[0].credit && bank[0].nom === "salaire; prime" && !bank[1].credit, "CSV");
+    check(parseImportFinance(csv, "credit-mutuel").length === 2, "CSV Crédit Mutuel");
+    let rejected = 0;
+    for (const bad of [line.replace("03/02", "31/02"), line.replace("30,00", "30 € surprise"), line + "|extra"]) {
+      try { parseImportFinance(bad, "apple"); } catch { rejected++; }
+    }
+    check(rejected === 3, "rejet des fichiers invalides");
+    importTransactionsCB();
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([line + "\\n" + line + "\\n" + line], "operations.txt"));
+    document.querySelector("#finance-import input[type=file]").files = transfer.files;
+    document.querySelector("#finance-import").requestSubmit();
+  `);
+  await until("Boolean(document.getElementById('finance-apply-import'))");
+  await evaluate("document.getElementById('finance-apply-import').click()");
+  await until("window.depensesDetail.length === 3 && document.getElementById('appModal').classList.contains('hidden')");
+  console.log("OK aperçu, confirmation et import réel du fichier");
+
+  await browserTest("multi-comptes, échéances et rapprochement", `
+    const first = {id: financeId(), nom: "Compte A", date: "2026-02-01", solde: 1000};
+    const second = {id: financeId(), nom: "Compte B", date: "2026-02-01", solde: 200};
+    const schedule = {id: financeId(), nom: "Énergie", date: "2026-01-31", montant: 30, compteId: first.id, mensuelle: true};
+    const operation = {id: financeId(), nom: "Énergie", date: "2026-02-27", mois: "2026-02", montant: 30,
+      compteId: first.id, type: "CB", categorie: "Maison"};
+    const expected = occurrenceFinance(schedule, "2026-02");
+    check(expected === "2026-02-28", "dernier jour");
+    check(forecastFinance(first, expected, [schedule], [], [operation]) === 940, "solde avant rapprochement");
+    await financeStore.write({finance_comptes: JSON.stringify([first, second]), finance_echeances: JSON.stringify([schedule])});
+    window.depensesDetail.push(operation);
+    await saveAll();
+    window.moisSelectionne = "2026-02";
+    refreshApp();
+    check(document.querySelectorAll("#finance-balances li").length === 2, "deux comptes");
+    check(reconcileCandidatesFinance(schedule, expected, window.depensesDetail).length === 1, "candidat");
+    showFinanceReconciliation(schedule, expected);
+    document.querySelector("#finance-matches button").click();
+    await financeStore.settled();
+    check(forecastFinance(first, expected, [schedule], [], window.depensesDetail) === 970, "solde rapproché");
+    check(forecastFinance(second, expected, [schedule], [], window.depensesDetail) === 200, "isolation");
+    check(recurringFinance(["01","02","03"].map(month => ({...operation, date: "2026-" + month + "-27"}))).length === 1, "récurrence");
+  `);
+
+  for (const width of [390, 1280]) {
+    await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
+    assert.equal(await evaluate("document.querySelector('.finance-planner').scrollWidth <= document.querySelector('.finance-planner').clientWidth + 1"), true);
+  }
+  console.log("OK tableau de bord sans débordement à 390 et 1280 px");
+
+  await until("navigator.serviceWorker.getRegistration().then(registration => Boolean(registration?.active))");
+  await cdp("Page.reload");
+  await until("Boolean(navigator.serviceWorker.controller)");
+  await cdp("Network.enable");
+  await cdp("Network.emulateNetworkConditions", {offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0});
+  await cdp("Page.reload");
+  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  assert.equal(await evaluate("financeAccounts().length"), 2);
+  console.log("OK rechargement PWA hors ligne");
+
+  await browserTest("conflit de révision sans écrasement", `
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("finance-plus", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("state", "readwrite");
+        const store = tx.objectStore("state");
+        const request = store.get("current");
+        request.onsuccess = () => {
+          const state = request.result;
+          state.revision++;
+          state.values.objectifRevenus = "1900";
+          store.put(state, "current");
+        };
+        tx.oncomplete = resolve;
+        tx.onabort = reject;
+      });
+      let failed = false;
+      try { await financeStore.write({objectifRevenus: "999"}); } catch { failed = true; }
+      check(failed && document.getElementById("finance-shell").inert, "conflit détecté");
+      const persisted = await new Promise(resolve => {
+        const request = db.transaction("state").objectStore("state").get("current");
+        request.onsuccess = () => resolve(request.result.values.objectifRevenus);
+      });
+      check(persisted === "1900" && localStorage.objectifRevenus === "1500", "écritures préservées");
+    } finally {
+      db.close();
+    }
+  `);
+
+} finally {
+  await cdp("Target.disposeBrowserContext", {browserContextId}, null);
+  socket.close();
+}

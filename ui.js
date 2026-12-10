@@ -15,7 +15,7 @@ function openModal(title, contentHTML){
 
   if(!modal) return;
 
-  modalTitle.innerHTML = title;
+  modalTitle.textContent = title;
   modalContent.innerHTML = contentHTML;
 
   modal.classList.remove("hidden");

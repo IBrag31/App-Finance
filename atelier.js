@@ -339,7 +339,7 @@ function renderAtelier(){
     <div class="atelier-title">
 
       ${getAppareilIcon(a.appareil)}
-      ${a.appareil}
+      ${escapeFinance(a.appareil)}
 
     </div>
 
@@ -788,7 +788,7 @@ function validerAppareil(){
   // ajout
   window.atelier.push({
 
-    id: Date.now(),
+    id: financeId(),
 
     appareil,
 
@@ -832,7 +832,7 @@ function voirDetailsAppareil(index){
   openModal(`
 
     ${getAppareilIcon(a.appareil)}
-    ${a.appareil}
+    ${escapeFinance(a.appareil)}
 
   `, `
 
@@ -966,7 +966,7 @@ function modifierAppareil(index){
     <input
       id="editAtelierNom"
       class="modal-input"
-      value="${a.appareil}"
+      value="${escapeFinance(a.appareil)}"
     >
 
     <input
@@ -974,7 +974,7 @@ function modifierAppareil(index){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${a.achat}"
+      value="${escapeFinance(a.achat)}"
       placeholder="Prix achat"
     >
 
@@ -983,7 +983,7 @@ function modifierAppareil(index){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${a.pieces}"
+      value="${escapeFinance(a.pieces)}"
       placeholder="Coût pièces"
     >
 
@@ -992,7 +992,7 @@ function modifierAppareil(index){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${a.frais || 0}"
+      value="${escapeFinance(a.frais || 0)}"
       placeholder="Autres frais"
     >
 
@@ -1001,7 +1001,7 @@ function modifierAppareil(index){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${a.vente}"
+      value="${escapeFinance(a.vente)}"
       placeholder="Prix vente"
     >
     

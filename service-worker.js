@@ -3,7 +3,7 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-v153";
+const CACHE_NAME = "financeplus-v2-1";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [
@@ -12,6 +12,10 @@ const urlsToCache = [
   "./styles.css",
 
   "./app.js",
+  "./stockage.js",
+  "./sauvegarde.js",
+  "./planification.js",
+  "./imports.js",
   "./ui.js",
 
   "./revenus.js",
@@ -31,80 +35,30 @@ const urlsToCache = [
 
 self.addEventListener("install", event => {
 
-  self.skipWaiting();
-
-  if(DEV_MODE) return;
-
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(urlsToCache))
-  );
+  if (DEV_MODE) return;
+  event.waitUntil(caches.open(CACHE_NAME)
+    .then(cache => cache.addAll(urlsToCache))
+    .then(() => self.skipWaiting()));
 });
-
-// =========================
-// ACTIVATE
-// =========================
 
 self.addEventListener("activate", event => {
-
-  event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.map(key => {
-          if(key !== CACHE_NAME){
-            return caches.delete(key);
-          }
-        })
-      );
-    })
-  );
-
-  self.clients.claim();
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys
+      .filter(key => key.startsWith("financeplus-") && key !== CACHE_NAME)
+      .map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
 
-// =========================
-// FETCH
-// =========================
-
 self.addEventListener("fetch", event => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
 
-  event.respondWith(
-
-    caches.match(event.request)
-      .then(cachedResponse => {
-
-        // ✅ cache trouvé
-        if(cachedResponse){
-          return cachedResponse;
-        }
-
-        // 🌐 sinon réseau
-        return fetch(event.request)
-          .then(networkResponse => {
-
-            // copie réponse
-            const responseClone = networkResponse.clone();
-
-            // sauvegarde cache
-            caches.open(CACHE_NAME)
-              .then(cache => {
-                cache.put(event.request, responseClone);
-              });
-
-            return networkResponse;
-
-          });
-
-      })
-      .catch(() => {
-
-        // fallback offline minimal
-        if(event.request.mode === "navigate"){
-          return caches.match("./index.html");
-        }
-
-      })
-
-  );
-
+  event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+    if (event.request.mode === "navigate") {
+      // Garder le document et ses scripts issus de la même version du cache.
+      return (await cache.match("./index.html")) || fetch(event.request);
+    }
+    return (await cache.match(event.request)) || fetch(event.request);
+  }));
 });

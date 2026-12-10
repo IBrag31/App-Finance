@@ -104,262 +104,51 @@
   // DATA CENTRALISÉE
   // =========================
 
-  function loadAll(){
-
-    try{
-
-      const revenus =
-        localStorage.getItem("revenusDetail");
-
-      const depenses =
-        localStorage.getItem("depensesDetail");
-
-      const epargne =
-        localStorage.getItem("epargneHistorique");
-
-      const especes =
-        localStorage.getItem("especes");
-
-      const atelier =
-        localStorage.getItem("atelier");
-
-      // =========================
-      // LOAD
-      // =========================
-
-      window.revenusDetail =
-        revenus ? JSON.parse(revenus) : [];
-
-
-      window.depensesDetail =
-        depenses ? JSON.parse(depenses) : [];
-        
-        // =========================
-  // MIGRATION CB CATEGORIES
-  // =========================
-
-  window.depensesDetail =
-    window.depensesDetail.map(d => {
-
-      if(d.categorie === "CB"){
-
-        return {
-
-          ...d,
-
-          type: "CB",
-
-          categorie:
-            detecterCategorie(d.nom)
-
-        };
-
-      }
-
-      return d;
-
-    });
-  // =========================
-  // MIGRATION MOIS CB
-  // =========================
-
-  window.depensesDetail =
-    window.depensesDetail.map(d => {
-
-      if(d.type === "CB"){
-
-        return {
-
-          ...d,
-
-          mois: getMoisFromDate(d.date)
-
-        };
-
-      }
-
-      return d;
-
-    });
-
-    // =========================
-// MIGRATION MOIS BUDGET SALAIRES
-// =========================
-
-window.revenusDetail =
-  window.revenusDetail.map(r => {
-
-    let moisBudget =
-      r.moisBudget || r.mois;
-
-    if(
-      !r.moisBudget &&
-      String(r.nom || "")
-        .trim()
-        .toLowerCase()
-        .startsWith("salaire")
-    ){
-
-      const [annee, mois] =
-        r.mois.split("-").map(Number);
-
-      const date =
-        new Date(
-          annee,
-          mois,
-          1
-        );
-
-      moisBudget =
-        `${date.getFullYear()}-${String(
-          date.getMonth() + 1
-        ).padStart(2,"0")}`;
-
-    }
-
-    return {
-
-      ...r,
-
-      moisBudget
-
+  function normalizeFinanceLegacy(data){
+    const normalized = {...data};
+    const transform = (key, fn) => {
+      if (data[key]) normalized[key] = JSON.stringify(JSON.parse(data[key]).map(fn));
     };
-
-  });
-
-      window.epargneHistorique =
-    epargne ? JSON.parse(epargne) : [];
-
-    // =========================
-// MIGRATION TYPE EPARGNE
-// =========================
-
-window.epargneHistorique =
-  window.epargneHistorique.map(e => ({
-
-    ...e,
-
-    type: e.type || "versement"
-
-  }));
-
-  window.objectifsEpargne =
-    JSON.parse(
-      localStorage.getItem("finance_objectifs_epargne")
-    ) || [];
-
-  window.especes =
-    especes ? JSON.parse(especes) : 0;
-
-  window.atelier =
-    atelier ? JSON.parse(atelier) : [];
-
-
-
-      // =========================
-      // MIGRATION ATELIER
-      // =========================
-
-      window.atelier =
-        window.atelier.map(a => ({
-
-          frais: 0,
-
-          statut: "encours",
-
-          ...a
-
-        }));
-
-    }catch(e){
-
-      console.error(
-        "❌ Erreur chargement données",
-        e
-      );
-
-      window.revenusDetail = [];
-      window.depensesDetail = [];
-      window.epargneHistorique = [];
-      window.especes = 0;
-      window.atelier = [];
-
-      window.moisSelectionne =
-        new Date()
-          .toISOString()
-          .slice(0,7);
-
-    }
-
+    transform("depensesDetail", row => {
+      if (row.categorie === "CB") {
+        row.type = "CB";
+        row.categorie = detecterCategorie(row.nom);
+      }
+      if (row.type === "CB" && getMoisFromDate(row.date)) row.mois = getMoisFromDate(row.date);
+      return row;
+    });
+    transform("revenusDetail", row => {
+      if (row.moisBudget) return row;
+      row.moisBudget = row.mois;
+      if (/^\d{4}-\d{2}$/.test(row.mois) && /^salaire/i.test((row.nom || "").trim())) {
+        const [year, month] = row.mois.split("-").map(Number);
+        row.moisBudget = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+      }
+      return row;
+    });
+    transform("epargneHistorique", row => ({...row, type: row.type || "versement"}));
+    transform("atelier", row => ({frais: 0, statut: "encours", ...row}));
+    return normalized;
   }
 
-  // =========================
-  // SAFE STORAGE
-  // =========================
-
-  function safeSet(key, value){
-
-    try {
-
-      localStorage.setItem(
-        key,
-        JSON.stringify(value)
-      );
-
-      return true;
-
-    } catch(error){
-
-      console.error(
-        "❌ Erreur sauvegarde :",
-        key,
-        error
-      );
-
-      return false;
-
+  function loadAll(){
+    for (const key of ["revenusDetail", "depensesDetail", "epargneHistorique", "atelier"]) {
+      window[key] = JSON.parse(financeStore.getItem(key) || "[]");
     }
-
+    window.especes = JSON.parse(financeStore.getItem("especes") || "0");
+    window.objectifsEpargne = JSON.parse(financeStore.getItem("finance_objectifs_epargne") || "[]");
+    window.categoriesPersonnalisees = JSON.parse(financeStore.getItem("categoriesFinance") || "[]");
   }
-
-  // =========================
-  // SAVE
-  // =========================
 
   function saveAll(){
-
-    console.log("SAVE OK");
-
-    safeSet(
-      "revenusDetail",
-      window.revenusDetail
-    );
-
-    safeSet(
-      "depensesDetail",
-      window.depensesDetail
-    );
-
-    safeSet(
-      "epargneHistorique",
-      window.epargneHistorique
-    );
-    
-    safeSet(
-    "finance_objectifs_epargne",
-    window.objectifsEpargne || []
-  );
-
-    safeSet(
-      "especes",
-      window.especes || 0
-    );
-
-    safeSet(
-      "atelier",
-      window.atelier
-    );
-
+    return financeStore.write({
+      revenusDetail: JSON.stringify(window.revenusDetail),
+      depensesDetail: JSON.stringify(window.depensesDetail),
+      epargneHistorique: JSON.stringify(window.epargneHistorique),
+      finance_objectifs_epargne: JSON.stringify(window.objectifsEpargne),
+      especes: String(window.especes || 0),
+      atelier: JSON.stringify(window.atelier)
+    });
   }
 
   // =========================
@@ -371,6 +160,7 @@ window.epargneHistorique =
     updateTodayDate();
 
     loadAll();
+    renderFinancePlanner();
 
     // sécurité
     if(!Array.isArray(window.revenusDetail)){
@@ -503,7 +293,7 @@ window.epargneHistorique =
 
     window.categoriesPersonnalisees =
       JSON.parse(
-        localStorage.getItem(
+        financeStore.getItem(
           "categoriesFinance"
         )
       ) || [];
@@ -521,7 +311,7 @@ window.epargneHistorique =
 
   window.saveCategoriesFinance = () => {
 
-    localStorage.setItem(
+    financeStore.setItem(
       "categoriesFinance",
       JSON.stringify(
         window.categoriesPersonnalisees
@@ -731,7 +521,7 @@ window.epargneHistorique =
 
   function getStatsCategories(){
 
-    const stats = {};
+    const stats = Object.create(null);
 
     window.depensesDetail.forEach(d => {
 
@@ -799,15 +589,15 @@ window.epargneHistorique =
 
             : 0;
 
-          container.innerHTML += `
+          container.insertAdjacentHTML("beforeend", `
 
     <div
       class="stats-row"
-      onclick="ouvrirCategorie('${categorie}')"
+      role="button" tabindex="0"
     >
 
       <div>
-        <strong>${categorie}</strong>
+        <strong>${escapeFinance(categorie)}</strong>
       </div>
 
       <div>
@@ -824,10 +614,16 @@ window.epargneHistorique =
 
     </div>
 
-  `;
-
+  `);
+          const row = container.lastElementChild;
+          row.onclick = () => ouvrirCategorie(categorie);
+          row.onkeydown = event => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              ouvrirCategorie(categorie);
+            }
+          };
       });
-
   }
 
   function ouvrirCategorie(categorie){
@@ -859,7 +655,7 @@ window.epargneHistorique =
           "
         >
 
-          <div>${d.nom}</div>
+          <div>${escapeFinance(d.nom)}</div>
 
           <div
             style="
@@ -1021,21 +817,21 @@ window.epargneHistorique =
     // objectifs
     const objectifDepenses =
     Number(
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifDepenses"
       )
     ) || 0;
 
   const objectifEpargne =
     Number(
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifEpargne"
       )
     ) || 0;
 
   const objectifRevenus =
     Number(
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifRevenus"
       )
     ) || 0;
@@ -1202,17 +998,17 @@ window.epargneHistorique =
   function loadBudgetSettings(){
 
     const revenus =
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifRevenus"
       );
 
     const depenses =
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifDepenses"
       );
 
     const epargne =
-      localStorage.getItem(
+      financeStore.getItem(
         "objectifEpargne"
       );
 
@@ -1258,319 +1054,36 @@ window.epargneHistorique =
   // INIT
   // =========================
 
-  window.addEventListener(
-    "DOMContentLoaded",
-    () => {
-
-      console.log("INIT SAFE 🔥");
-
+  window.addEventListener("DOMContentLoaded", async () => {
+    try {
+      await financeStore.open();
       loadAll();
-      
       loadBudgetSettings();
-      
       loadThemeSettings();
-      
-      document
-    .getElementById(
-      "addCategorieBtn"
-    )
-    ?.addEventListener(
-      "click",
-      ajouterCategorieFinance
-    );
-
-      setTimeout(() => {
-
-        window.initUI?.();
-
-        showSection("resume");
-
-        refreshApp();
-
-        // sécurité iOS
-        requestAnimationFrame(() => {
-
-          setTimeout(() => {
-
-            refreshApp();
-
-          }, 80);
-
-        });
-
-      }, 50);
-
-    }
-  );
-
-  // =========================
-  // PAGESHOW FIX
-  // =========================
-
-  window.addEventListener(
-    "pageshow",
-    (event) => {
-
-      console.log(
-        "📱 pageshow",
-        event.persisted
-      );
-
-      loadAll();
-
-      setTimeout(() => {
-
-        refreshApp();
-
-      }, 50);
-
-    }
-  );
-
-  // =========================
-  // BACKUP
-  // =========================
-
-  function sauvegardeAuto(){
-
-    const data = {
-
-    // Données principales
-    revenus: window.revenusDetail,
-    depenses: window.depensesDetail,
-    epargne: window.epargneHistorique,
-    especes: window.especes,
-    atelier: window.atelier,
-
-    // Paramètres
-    objectifsBudget: {
-      revenus: localStorage.getItem("objectifRevenus"),
-      depenses: localStorage.getItem("objectifDepenses"),
-      epargne: localStorage.getItem("objectifEpargne")
-    },
-
-    objectifsEpargne: window.objectifsEpargne,
-
-    categoriesPersonnalisees: window.categoriesPersonnalisees,
-
-    theme: localStorage.getItem("finance_theme")
-
-  };
-
-    const blob =
-      new Blob(
-        [JSON.stringify(data)],
-        {type:"application/json"}
-      );
-
-    const url =
-      URL.createObjectURL(blob);
-
-    const a =
-      document.createElement("a");
-
-    a.href = url;
-
-    a.download =
-      "finance_backup.json";
-
-    a.click();
-
-    URL.revokeObjectURL(url);
-
-    alert("💾 Sauvegarde téléchargée");
-
-  }
-
-  // =========================
-  // RESTORE
-  // =========================
-
-  function restaurerDepuisIcloud(){
-
-    const input =
-      document.createElement("input");
-
-    input.type = "file";
-
-    input.accept =
-      "application/json";
-
-    input.onchange = e => {
-
-      const file =
-        e.target.files[0];
-
-      if(!file) return;
-
-      const reader =
-        new FileReader();
-
-      reader.onload = event => {
-
-        try{
-
-          const data =
-            JSON.parse(
-              event.target.result
-            );
-
-          window.revenusDetail =
-            data.revenus || [];
-
-          window.depensesDetail =
-            data.depenses || [];
-
-          window.epargneHistorique =
-            data.epargne || [];
-
-          window.especes =
-            data.especes || 0;
-
-          window.atelier =
-            data.atelier || [];
-
-            // =========================
-  // RESTAURATION PARAMÈTRES
-  // =========================
-
-  // Objectifs budget
-  if (data.objectifsBudget) {
-
-    localStorage.setItem(
-      "objectifRevenus",
-      data.objectifsBudget.revenus || 0
-    );
-
-    localStorage.setItem(
-      "objectifDepenses",
-      data.objectifsBudget.depenses || 0
-    );
-
-    localStorage.setItem(
-      "objectifEpargne",
-      data.objectifsBudget.epargne || 0
-    );
-
-  }
-
-  // Objectifs épargne
-  window.objectifsEpargne =
-    data.objectifsEpargne || [];
-
-  // Catégories personnalisées
-  window.categoriesPersonnalisees =
-    data.categoriesPersonnalisees || [];
-
-  saveCategoriesFinance();
-
-  // Thème
-  if (data.theme) {
-
-    localStorage.setItem(
-      "finance_theme",
-      data.theme
-    );
-
-  }
-
-          saveAll();
-
-          loadBudgetSettings();
-
-  loadThemeSettings();
-
-          setTimeout(() => {
-
-            refreshApp();
-
-          }, 0);
-
-          alert(
-            "✅ Données restaurées"
-          );
-
-        }catch{
-
-          alert(
-            "❌ Fichier invalide"
-          );
-
-        }
-
-      };
-
-      reader.readAsText(file);
-
-    };
-
-    input.click();
-
-  }
-
-
-
-  // =========================
-  // RESET
-  // =========================
-
-  function resetApp(){
-
-    if(
-      !confirm(
-        "⚠️ Supprimer toutes les données ?"
-      )
-    ){
-      return;
-    }
-
-    localStorage.clear();
-
-    window.revenusDetail = [];
-    window.depensesDetail = [];
-    window.epargneHistorique = [];
-    window.especes = 0;
-    window.atelier = [];
-
-    window.moisSelectionne =
-      new Date()
-        .toISOString()
-        .slice(0,7);
-
-    setTimeout(() => {
-
+      document.getElementById("addCategorieBtn").addEventListener("click", ajouterCategorieFinance);
+      window.initUI?.();
+      showSection("resume");
       refreshApp();
-
-    }, 0);
-
-    alert("🗑️ Données réinitialisées");
-
-  }
-
-  // =========================
-  // VISIBILITY FIX
-  // =========================
-
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-
-      if(
-        document.visibilityState === "visible"
-      ){
-
-        loadAll();
-
-        setTimeout(() => {
-
-          refreshApp();
-
-        }, 50);
-
-      }
-
+      document.getElementById("finance-shell").inert = false;
+    } catch (error) {
+      showFinanceError(error);
     }
-  );
+  });
+
+  async function resetApp(){
+    if (!confirm("Réinitialiser les données Finance de cet appareil ?")) return;
+    const empty = Object.fromEntries(Object.keys(financeLists).map(key => [key, "[]"]));
+    try {
+      await financeStore.write({...empty, especes: "0", objectifRevenus: "0",
+        objectifDepenses: "0", objectifEpargne: "0", finance_theme: "auto"}, true);
+      loadBudgetSettings();
+      loadThemeSettings();
+      refreshApp();
+      showToast("Données réinitialisées");
+    } catch (error) {
+      showFinanceError(error);
+    }
+  }
 
   // =========================
   // PWA
@@ -1634,20 +1147,11 @@ window.epargneHistorique =
         )?.value
       );
 
-    localStorage.setItem(
-    "objectifRevenus",
-    revenus || 0
-  );
-
-  localStorage.setItem(
-    "objectifDepenses",
-    depenses || 0
-  );
-
-  localStorage.setItem(
-    "objectifEpargne",
-    epargne || 0
-  );
+    financeStore.write({
+      objectifRevenus: String(revenus || 0),
+      objectifDepenses: String(depenses || 0),
+      objectifEpargne: String(epargne || 0)
+    });
 
     updateBudget?.();
 
@@ -1662,7 +1166,7 @@ window.epargneHistorique =
   function loadThemeSettings(){
 
     const theme =
-      localStorage.getItem("finance_theme")
+      financeStore.getItem("finance_theme")
       || "auto";
 
     const auto =
@@ -1696,7 +1200,7 @@ window.epargneHistorique =
 
     if(auto.checked){
 
-      localStorage.setItem(
+      financeStore.setItem(
         "finance_theme",
         "auto"
       );
@@ -1709,7 +1213,7 @@ window.epargneHistorique =
 
       light.disabled = false;
 
-      localStorage.setItem(
+      financeStore.setItem(
         "finance_theme",
         "dark"
       );
@@ -1732,7 +1236,7 @@ window.epargneHistorique =
 
     light.disabled = false;
 
-    localStorage.setItem(
+    financeStore.setItem(
       "finance_theme",
       light.checked
         ? "light"
@@ -1780,7 +1284,7 @@ window.epargneHistorique =
     () => {
 
       const theme =
-        localStorage.getItem(
+        financeStore.getItem(
           "finance_theme"
         );
 
@@ -1882,7 +1386,7 @@ window.epargneHistorique =
             "
           >
 
-            <span>${cat}</span>
+            <span>${escapeFinance(cat)}</span>
 
             <button
               onclick="
@@ -1959,7 +1463,7 @@ window.epargneHistorique =
 
             <div style="flex:1">
 
-              <div>${d.nom}</div>
+              <div>${escapeFinance(d.nom)}</div>
 
               <div style="
                 opacity:.6;

@@ -152,7 +152,7 @@ const montant =
   <div style="flex:1">
 
     <div>
-      ${d.nom}
+      ${escapeFinance(d.nom)}
     </div>
     
     <div style="
@@ -160,7 +160,7 @@ opacity:.7;
 font-size:12px;
 margin-top:2px;
 ">
-${d.categorie || "📦 Autre"}
+${escapeFinance(d.categorie || "📦 Autre")}
 </div>
 
     ${
@@ -442,19 +442,22 @@ document
     window.depensesDetail = [];
   }
 
+  const bankFields = readTransactionFieldsFinance(null, false);
+  if (!bankFields) return;
+
   // ajout
   window.depensesDetail.push({
 
-  id: Date.now(),
+  id: financeId(),
 
   nom,
 
   montant:
     Math.round(montant * 100) / 100,
 
-  date: getDateAujourdhui(),
+  ...bankFields,
 
-  mois: getMoisActuel(),
+  mois: bankFields.date.slice(0, 7),
 
   type,
 
@@ -518,8 +521,8 @@ function openAddDepense(){
 
       ${window.getCategoriesFinance().map(cat => `
 
-        <option value="${cat}">
-          ${cat}
+        <option value="${escapeFinance(cat)}">
+          ${escapeFinance(cat)}
         </option>
 
       `).join("")}
@@ -544,6 +547,8 @@ function openAddDepense(){
       👥 Dépense commune (50/50)
 
     </label>
+
+    ${transactionFieldsFinance(null, false)}
 
     <button
       id="btnValidateDepense"
@@ -590,14 +595,14 @@ function modifierDepense(index){
     <input
       id="editDepenseNom"
       class="modal-input"
-      value="${depense.nom}"
+      value="${escapeFinance(depense.nom)}"
     >
 
     <input
       id="editDepenseMontant"
       class="modal-input"
       type="number"
-      value="${depense.montant}"
+      value="${escapeFinance(depense.montant)}"
     >
 
     ${
@@ -657,15 +662,17 @@ function modifierDepense(index){
   ${window.getCategoriesFinance().map(cat => `
 
     <option
-      value="${cat}"
+      value="${escapeFinance(cat)}"
       ${depense.categorie === cat ? "selected" : ""}
     >
-      ${cat}
+      ${escapeFinance(cat)}
     </option>
 
   `).join("")}
 
 </select>
+
+    ${transactionFieldsFinance(depense, false)}
 
     <button
       id="btnSaveDepense"
@@ -730,9 +737,19 @@ function modifierDepense(index){
 
       }
 
+      const bankFields = readTransactionFieldsFinance(depense, false);
+      if (!bankFields) return;
+      if (depense.rapprochement && (bankFields.compteId !== String(depense.compteId) ||
+        bankFields.date !== depense.date || financeCents(nouveauMontant) !== financeCents(depense.montant))) {
+        showToast("Annulez d’abord le rapprochement de cette opération.");
+        return;
+      }
+
       window.depensesDetail[index] = {
 
   ...depense,
+  ...bankFields,
+  mois: getMoisFromDate(bankFields.date) || depense.mois,
 
   nom: nouveauNom,
 
@@ -777,189 +794,6 @@ function supprimerDepense(index){
 // =========================
 // CLE UNIQUE TRANSACTION
 // =========================
-
-function getCleTransaction(transaction){
-
-  return [
-
-    transaction.date,
-
-    Number(transaction.montant)
-      .toFixed(2),
-
-    String(transaction.nom || "")
-      .trim()
-      .toLowerCase()
-
-  ].join("|");
-
-}
-
-// =========================
-// SUPPRESSION DOUBLONS CB
-// =========================
-
-function supprimerDoublonsCB(depenses){
-
-  const cles = new Set();
-
-  return depenses.filter(depense => {
-
-    // On ne touche pas aux dépenses fixes/variables
-    if(depense.type !== "CB"){
-      return true;
-    }
-
-    const cle = getCleTransaction(depense);
-
-    if(cles.has(cle)){
-      return false;
-    }
-
-    cles.add(cle);
-
-    return true;
-
-  });
-
-}
-
-async function importTransactionsCB(){
-
-  const input =
-    document.createElement("input");
-
-  input.type = "file";
-
-  input.accept = ".txt";
-
-  input.onchange = async (e) => {
-
-    const file =
-      e.target.files[0];
-
-    if(!file) return;
-
-    const text =
-      await file.text();
-
-    const lignes =
-      text
-        .split("\n")
-        .filter(l => l.trim());
-
-    let imported = 0;
-
-    const transactionsExistantes = new Set(
-
-  window.depensesDetail
-
-    .filter(d => d.type === "CB")
-
-    .map(getCleTransaction)
-
-);
-
-    lignes.forEach((ligne) => {
-
-      const [
-  date,
-  nom,
-  commercant,
-  montantRaw,
-  carte
-] = ligne.split("|");
-
-      if(
-        !nom ||
-        !montantRaw
-      ) return;
-
-      // nettoyage montant
-      const montant =
-        parseFloat(
-
-          montantRaw
-
-            .replace("€","")
-
-            .replace(",", ".")
-
-            .trim()
-
-        );
-
-      if(isNaN(montant)) return;
-
-      // anti doublon
-      const libelle =
-  (commercant || nom).trim();
-
-const transaction = {
-
-  date,
-
-  montant,
-
-  nom: libelle
-
-};
-
-const cle =
-  getCleTransaction(transaction);
-
-if(
-  transactionsExistantes.has(cle)
-){
-  return;
-}
-
-transactionsExistantes.add(cle);
-
-      // ajout dépense
-     window.depensesDetail.push({
-
-  id: Date.now() + Math.random(),
-
-  nom: libelle,
-
-  montant,
-
-  date,
-
-  mois: getMoisFromDate(date),
-
-  carte,
-
-  type: "CB",
-
-  categorie: detecterCategorie(
-  libelle
-),
-
-  commun: false
-
-});
-
-      imported++;
-
-    });
-
-    saveAll();
-
-    refreshApp();
-
-    showToast?.(
-
-      `💳 ${imported} transaction(s) importée(s)`
-
-    );
-
-  };
-
-  input.click();
-
-}
 
 document.addEventListener(
   "click",

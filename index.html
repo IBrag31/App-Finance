@@ -9,8 +9,6 @@
   content="
     width=device-width,
     initial-scale=1.0,
-    maximum-scale=1.0,
-    user-scalable=no,
     viewport-fit=cover
   "
 >
@@ -55,7 +53,9 @@ content="Finance">
 
 <body class="safe-ios">
 
-<div class="app-container">
+<p id="finance-storage-error" role="alert" hidden></p>
+<button id="finance-storage-recovery" hidden onclick="sauvegardeAuto(true)">Exporter la session chiffrée</button>
+<div class="app-container" id="finance-shell" inert>
 
 <!-- ========================= -->
 <!-- 🏠 RÉSUMÉ -->
@@ -68,7 +68,7 @@ content="Finance">
 
   <div>
 
-    <h1>Résumé</h1>
+    <h1>Tableau de bord</h1>
 
     <div id="todayDate"></div>
 
@@ -134,6 +134,24 @@ content="Finance">
         </div>
 
       </div>
+    </div>
+
+    <div class="finance-planner">
+      <section class="finance-panel finance-balances" aria-labelledby="finance-balances-title">
+        <div class="finance-panel-heading"><h2 id="finance-balances-title">Solde prévisionnel</h2>
+          <button type="button" onclick="editFinanceAccount()">Ajouter un compte</button></div>
+        <p>À la fin du mois sélectionné, pour chaque compte.</p>
+        <ul class="finance-list" id="finance-balances"></ul>
+      </section>
+      <section class="finance-panel" aria-labelledby="finance-calendar-title">
+        <div class="finance-panel-heading"><h2 id="finance-calendar-title">Prélèvements</h2>
+          <button type="button" onclick="editFinanceSchedule()">Ajouter</button></div>
+        <ul class="finance-list" id="finance-calendar"></ul>
+      </section>
+      <section class="finance-panel" aria-labelledby="finance-recurring-title">
+        <h2 id="finance-recurring-title">Dépenses récurrentes</h2>
+        <ul class="finance-list" id="finance-recurring"></ul>
+      </section>
     </div>
 
     <div class="cards-grid four">
@@ -239,7 +257,7 @@ content="Finance">
   class="action-btn-liquid"
   onclick="importTransactionsCB()"
 >
-    Synchroniser Pay
+    Importer des opérations
 </button>
 
     <!-- GRID -->
@@ -722,14 +740,18 @@ content="Finance">
     class="action-btn-liquid"
     onclick="sauvegardeAuto()"
   >
-    💾 Sauvegarder
+    Sauvegarde chiffrée
   </button>
 
   <button
     class="action-btn-liquid"
     onclick="restaurerDepuisIcloud()"
   >
-    📂 Restaurer
+    Restaurer une sauvegarde
+  </button>
+
+  <button class="action-btn-liquid" onclick="restaurerPointFinance()">
+    Récupérer le point local
   </button>
 
   <button
@@ -751,7 +773,7 @@ content="Finance">
 <!-- 🔔 TOAST (IMPORTANT) -->
 <!-- ========================= -->
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <!-- ========================= -->
 <!-- TABBAR -->
@@ -773,6 +795,10 @@ content="Finance">
 <!-- SCRIPTS -->
 <!-- ========================= -->
 
+<script src="stockage.js" defer></script>
+<script src="sauvegarde.js" defer></script>
+<script src="planification.js" defer></script>
+<script src="imports.js" defer></script>
 <script src="app.js" defer></script>
 
 <script src="ui.js" defer></script>

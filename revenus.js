@@ -39,7 +39,7 @@ function editEspeces(){
       class="modal-input"
       type="number"
       inputmode="decimal"
-      value="${window.especes || 0}"
+      value="${escapeFinance(window.especes || 0)}"
       placeholder="Montant espèces"
     >
 
@@ -146,7 +146,7 @@ function renderRevenusPage(){
   [...window.revenusDetail]
 
     .sort((a, b) =>
-      b.mois.localeCompare(a.mois)
+      String(b.mois || "").localeCompare(String(a.mois || ""))
     )
 
     .forEach((r) => {
@@ -175,14 +175,14 @@ div.className =
 
     <button
       class="revenu-edit"
-      data-id="${r.id}"
+      data-id="${escapeFinance(r.id)}"
     >
       Modifier
     </button>
 
     <button
       class="revenu-delete"
-      data-id="${r.id}"
+      data-id="${escapeFinance(r.id)}"
     >
       Supprimer
     </button>
@@ -203,7 +203,7 @@ div.className =
       <div>
 
         <div style="font-weight:600;">
-          💰 ${r.nom}
+          💰 ${escapeFinance(r.nom)}
         </div>
 
         <div
@@ -413,6 +413,8 @@ function openAddRevenu(){
 
     </select>
 
+    ${transactionFieldsFinance(null, true)}
+
     <button
       id="btnValidateRevenu"
       class="modal-button"
@@ -518,11 +520,14 @@ function validerRevenu(){
     window.revenusDetail = [];
   }
 
+  const bankFields = readTransactionFieldsFinance(null, true);
+  if (!bankFields) return;
+
   // ajout revenu
 
   window.revenusDetail.push({
 
-    id: Date.now(),
+    id: financeId(),
 
     nom,
 
@@ -531,7 +536,8 @@ function validerRevenu(){
 
     mois,
 
-    moisBudget
+    moisBudget,
+    ...bankFields
 
   });
 
@@ -554,15 +560,17 @@ function modifierRevenu(revenu){
     <input
       id="editRevenuNom"
       class="modal-input"
-      value="${revenu.nom}"
+      value="${escapeFinance(revenu.nom)}"
     >
 
     <input
       id="editRevenuMontant"
       class="modal-input"
       type="number"
-      value="${revenu.montant}"
+      value="${escapeFinance(revenu.montant)}"
     >
+
+    ${transactionFieldsFinance(revenu, true)}
 
     <button
       id="btnSaveRevenu"
@@ -614,6 +622,10 @@ function modifierRevenu(revenu){
           .findIndex(r => r.id === revenu.id);
 
       if(index === -1) return;
+
+      const bankFields = readTransactionFieldsFinance(revenu, true);
+      if (!bankFields) return;
+      Object.assign(window.revenusDetail[index], bankFields);
 
       window.revenusDetail[index].nom =
         nouveauNom;

@@ -1,0 +1,192 @@
+"use strict";
+
+const financeLists = {
+  revenusDetail: "revenus",
+  depensesDetail: "depenses",
+  epargneHistorique: "epargne",
+  atelier: "atelier",
+  finance_objectifs_epargne: "objectifsEpargne",
+  categoriesFinance: "categoriesPersonnalisees",
+  finance_comptes: "comptes",
+  finance_echeances: "echeances"
+};
+const financeScalars = ["especes", "objectifRevenus", "objectifDepenses", "objectifEpargne", "finance_theme"];
+const financeKeys = [...Object.keys(financeLists), ...financeScalars];
+
+function financeId() {
+  return crypto.randomUUID();
+}
+
+function escapeFinance(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char =>
+    ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
+}
+
+function validateFinance(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("Sauvegarde invalide");
+  const clean = {};
+  for (const key of financeKeys) {
+    if (!Object.hasOwn(data, key)) continue;
+    if (typeof data[key] !== "string") throw Error("Valeur invalide : " + key);
+    if (Object.hasOwn(financeLists, key)) {
+      const rows = JSON.parse(data[key]);
+      if (!Array.isArray(rows) || rows.some(row => key === "categoriesFinance"
+        ? typeof row !== "string"
+        : !row || typeof row !== "object" || Array.isArray(row))) throw Error("Liste invalide : " + key);
+      for (const row of rows) {
+        if (key === "categoriesFinance") continue;
+        for (const field of ["nom", "mois", "date", "moisBudget", "categorie", "appareil", "type", "motif", "emoji", "carte", "compteId", "statut"]) {
+          if (row[field] != null && typeof row[field] !== "string") throw Error("Champ invalide : " + field);
+        }
+        for (const field of ["montant", "cible", "achat", "pieces", "frais", "vente", "solde"]) {
+          if (row[field] != null && !finiteFinance(row[field])) throw Error("Montant invalide : " + field);
+        }
+        if (row.id != null && typeof row.id !== "string" && !Number.isFinite(row.id)) throw Error("Identifiant invalide");
+        if (["revenusDetail", "depensesDetail", "epargneHistorique", "finance_echeances"].includes(key)
+          && !finiteFinance(row.montant)) throw Error("Montant manquant : " + key);
+        if (key === "finance_comptes" && (typeof row.nom !== "string" || !finiteFinance(row.solde)
+          || !validDateFinance(row.date))) throw Error("Compte invalide");
+        if (key === "finance_echeances" && (!validDateFinance(row.date) || Number(row.montant) <= 0
+          || typeof row.nom !== "string" || typeof row.compteId !== "string")) throw Error("Échéance invalide");
+      }
+    } else if (key === "finance_theme" ? !["auto", "light", "dark"].includes(data[key]) : !finiteFinance(data[key])) {
+      throw Error("Paramètre invalide : " + key);
+    }
+    clean[key] = data[key];
+  }
+  return clean;
+}
+
+function finiteFinance(value) {
+  return (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) &&
+    Number.isFinite(Number(value)) && Math.abs(Number(value)) <= Number.MAX_SAFE_INTEGER / 100;
+}
+
+function validDateFinance(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(date);
+  return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === date;
+}
+
+function identifyFinance(data) {
+  const seen = new Set();
+  for (const key of Object.keys(financeLists)) {
+    if (!data[key] || key === "categoriesFinance") continue;
+    const rows = JSON.parse(data[key]);
+    for (const row of rows) {
+      if (row.id == null || row.id === "" || seen.has(String(row.id))) {
+        row.id = financeId();
+      }
+      seen.add(String(row.id));
+    }
+    data[key] = JSON.stringify(rows);
+  }
+  return data;
+}
+
+const financeStore = (() => {
+  let db, revision, values = {}, pending = Promise.resolve(), failure;
+  function change(update) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("state", "readwrite");
+      const store = tx.objectStore("state");
+      const request = store.get("current");
+      let result, error;
+      request.onsuccess = () => {
+        try {
+          result = update(request.result, store);
+        } catch (cause) {
+          error = cause;
+          tx.abort();
+        }
+      };
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(error || tx.error || Error("Écriture IndexedDB interrompue"));
+    });
+  }
+  return {
+    async open() {
+      db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("finance-plus", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("state");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(Error("Fermez les autres fenêtres de Finance"));
+      });
+      const state = await change((current, store) => {
+        if (current) return current;
+        const legacy = {};
+        for (const key of financeKeys) {
+          const value = localStorage.getItem(key);
+          if (value !== null) legacy[key] = value;
+        }
+        const migrated = {revision: 0, values: identifyFinance(normalizeFinanceLegacy(validateFinance(legacy)))};
+        store.put(migrated, "current");
+        return migrated;
+      });
+      db.onversionchange = () => db.close();
+      revision = state.revision;
+      values = validateFinance(state.values);
+    },
+    async checkpoint() {
+      await this.settled();
+      return change((_, store) => new Promise(resolve => {
+        const request = store.get("before-restore");
+        request.onsuccess = () => resolve(request.result?.values);
+        request.onerror = () => resolve(undefined);
+      }));
+    },
+    getItem(key) {
+      return values[key] ?? null;
+    },
+    isOpen() {
+      return revision !== undefined;
+    },
+    snapshot() {
+      return {...values};
+    },
+    setItem(key, value) {
+      this.write({[key]: String(value)});
+    },
+    write(patch, checkpoint = false) {
+      values = {...values, ...patch};
+      const next = values;
+      const operation = pending.then(() => {
+        if (failure) throw failure;
+        return change((current, store) => {
+          if (current.revision !== revision) throw Error("Données modifiées dans une autre fenêtre");
+          if (checkpoint) store.put(current, "before-restore");
+          store.put({revision: revision + 1, values: next}, "current");
+        }).then(() => { revision++; });
+      });
+      pending = operation.catch(error => {
+        if (!failure) {
+          failure = error;
+          showFinanceError(error);
+        }
+      });
+      return operation;
+    },
+    async settled() {
+      await pending;
+      if (failure) throw failure;
+    }
+  };
+})();
+
+function showFinanceError(error) {
+  const banner = document.getElementById("finance-storage-error");
+  banner.hidden = false;
+  banner.textContent = "Stockage indisponible. Rechargez Finance avant de continuer. " + error.message;
+  document.getElementById("finance-shell").inert = true;
+  document.getElementById("finance-storage-recovery").hidden = !financeStore.isOpen();
+}
+
+function downloadFinance(text, filename) {
+  const url = URL.createObjectURL(new Blob([text], {type: "application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}

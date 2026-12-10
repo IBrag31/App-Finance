@@ -2782,3 +2782,21 @@ body.theme-light .action-btn-liquid{
   outline-offset: 3px;
 }
 #finance-storage-error { padding: 12px; }
+
+.finance-beta-badge {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: .55rem;
+  padding: .25rem .55rem;
+  background: #fbbf24;
+  color: #17213a;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.finance-beta-tools { margin-top: 1rem; }
+.finance-beta-tools a, .finance-beta-tools button, .finance-beta-tools strong {
+  display: inline-block;
+  margin: .25rem .65rem .25rem 0;
+  color: inherit;
+}

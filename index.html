@@ -24,7 +24,7 @@
   media="(prefers-color-scheme: dark)"
   content="#000000"
 >
-<meta name="application-name" content="Finance">
+<meta name="application-name" content="Finance+ Beta">
 <meta name="format-detection" content="telephone=no">
 
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,9 +34,9 @@
 content="black-translucent">
 
 <meta name="apple-mobile-web-app-title"
-content="Finance">
+content="Finance+ Beta">
 
-<title>Finance</title>
+<title>Finance+ Beta</title>
 
 <link rel="stylesheet" href="styles.css">
 
@@ -45,7 +45,7 @@ content="Finance">
 <link
   rel="apple-touch-icon"
   sizes="180x180"
-  href="iconapp-180.png"
+  href="beta-icon-180.png"
 >
 
 </head>
@@ -68,7 +68,7 @@ content="Finance">
 
   <div>
 
-    <h1>Tableau de bord</h1>
+    <h1>Finance+ <span class="finance-beta-badge">BETA</span></h1>
 
     <div id="todayDate"></div>
 
@@ -133,6 +133,17 @@ content="Finance">
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <div class="finance-panel finance-beta-tools">
+      <a id="finance-demo-enter" href="./?demo=1">Ouvrir la démonstration</a>
+      <div id="finance-demo-tools" hidden>
+        <strong>Données fictives</strong>
+        <button type="button" onclick="resetFinanceDemo()">Réinitialiser la démonstration</button>
+        <a href="./">Quitter la démonstration</a>
+        <a href="./exemples-beta.txt" download>Exemple Raccourcis Apple</a>
+        <a href="./exemples-beta.csv" download>Exemple CSV bancaire</a>
       </div>
     </div>
 
@@ -808,6 +819,7 @@ content="Finance">
 <!-- ========================= -->
 
 <script src="prevision.js" defer></script>
+<script src="demo.js" defer></script>
 <script src="financement.js" defer></script>
 <script src="stockage.js" defer></script>
 <script src="sauvegarde.js" defer></script>

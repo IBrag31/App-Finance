@@ -3,7 +3,7 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-v2-3";
+const CACHE_NAME = "financeplus-beta-v1";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [
@@ -16,6 +16,7 @@ const urlsToCache = [
   "./sauvegarde.js",
   "./planification.js",
   "./prevision.js",
+  "./demo.js",
   "./financement.js",
   "./imports.js",
   "./ui.js",
@@ -27,8 +28,11 @@ const urlsToCache = [
 
   "./manifest.json",
 
-  "./iconapp-180.png",
-  "./iconapp-512.png"
+  "./beta-icon-180.png",
+  "./beta-icon-192.png",
+  "./beta-icon-512.png",
+  "./exemples-beta.txt",
+  "./exemples-beta.csv"
 ];
 
 // =========================
@@ -46,7 +50,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys
-      .filter(key => key.startsWith("financeplus-") && key !== CACHE_NAME)
+      .filter(key => key.startsWith("financeplus-beta-") && key !== CACHE_NAME)
       .map(key => caches.delete(key))))
     .then(() => self.clients.claim()));
 });

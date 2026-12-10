@@ -1,8 +1,8 @@
 {
-  "id": "/",
-  "name": "Finance",
-  "short_name": "Finance",
-  "description": "Tableau de bord personnel pour suivre revenus, dépenses, épargne et atelier.",
+  "id": "./finance-plus-beta",
+  "name": "Finance+ Beta",
+  "short_name": "Finance+ Beta",
+  "description": "Bêta indépendante du tableau de bord Finance+.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -23,16 +23,22 @@
   },
   "icons": [
     {
-      "src": "iconapp-180.png",
+      "src": "beta-icon-180.png",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "iconapp-512.png",
+      "src": "beta-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "beta-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

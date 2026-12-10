@@ -112,7 +112,7 @@ const financeStore = (() => {
   return {
     async open() {
       db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("finance-plus", 1);
+        const request = indexedDB.open(financeBetaDatabase, 1);
         request.onupgradeneeded = () => request.result.createObjectStore("state");
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
@@ -122,10 +122,11 @@ const financeStore = (() => {
         if (current) return current;
         const legacy = {};
         for (const key of financeKeys) {
-          const value = localStorage.getItem(key);
+          const value = localStorage.getItem(financeBetaLocalPrefix + key);
           if (value !== null) legacy[key] = value;
         }
-        const migrated = {revision: 0, values: identifyFinance(normalizeFinanceLegacy(validateFinance(legacy)))};
+        const initial = financeDemoMode ? financeDemoData() : legacy;
+        const migrated = {revision: 0, values: identifyFinance(normalizeFinanceLegacy(validateFinance(initial)))};
         store.put(migrated, "current");
         return migrated;
       });

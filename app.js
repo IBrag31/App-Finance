@@ -1051,6 +1051,7 @@
   window.addEventListener("DOMContentLoaded", async () => {
     try {
       await financeStore.open();
+      initFinanceBeta();
       loadAll();
       loadBudgetSettings();
       loadThemeSettings();
@@ -1065,6 +1066,7 @@
   });
 
   async function resetApp(){
+    if (financeDemoMode) return resetFinanceDemo();
     if (!confirm("Réinitialiser les données Finance de cet appareil ?")) return;
     const empty = Object.fromEntries(Object.keys(financeLists).map(key => [key, "[]"]));
     try {

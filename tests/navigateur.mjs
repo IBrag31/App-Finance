@@ -51,21 +51,23 @@ try {
   const {targetId} = await cdp("Target.createTarget", {url: "about:blank", browserContextId});
   ({sessionId} = await cdp("Target.attachToTarget", {targetId, flatten: true}));
   await cdp("Page.enable");
+  const beta = process.env.FINANCE_BETA === "1";
+  const prefix = beta ? "finance-plus-beta:" : "";
   await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `
     if (location.origin === ${JSON.stringify(new URL(url).origin)} && !localStorage.getItem("test-seeded")) {
       localStorage.setItem("test-seeded", "1");
-      localStorage.setItem("revenusDetail", JSON.stringify([{id: 42, nom: "Salaire", mois: "2026-01", montant: 1500}]));
-      localStorage.setItem("depensesDetail", JSON.stringify([
+      localStorage.setItem("${prefix}revenusDetail", JSON.stringify([{id: 42, nom: "Salaire", mois: "2026-01", montant: 1500}]));
+      localStorage.setItem("${prefix}depensesDetail", JSON.stringify([
         {id: 42, nom: "<b>Énergie</b>", montant: 30, date: "03/02/2026 10:15", categorie: "CB"},
         {id: 42, nom: "<b>Énergie</b>", montant: 30, date: "03/02/2026 10:15", categorie: "CB"}
       ]));
-      localStorage.setItem("epargneHistorique", JSON.stringify([{id: 44, mois: "2026-02", montant: 100}]));
-      localStorage.setItem("atelier", JSON.stringify([{id: 45, appareil: "iPhone", achat: 80, pieces: 15, vente: 120, date: "2026-02"}]));
-      localStorage.setItem("especes", "125");
-      localStorage.setItem("objectifRevenus", "1500");
-      localStorage.setItem("finance_objectifs_epargne", JSON.stringify([{id: 46, nom: "Vacances", emoji: "🌊", montant: 20, cible: 200}]));
-      localStorage.setItem("categoriesFinance", JSON.stringify(["Tests & café"]));
-      localStorage.setItem("finance_theme", "light");
+      localStorage.setItem("${prefix}epargneHistorique", JSON.stringify([{id: 44, mois: "2026-02", montant: 100}]));
+      localStorage.setItem("${prefix}atelier", JSON.stringify([{id: 45, appareil: "iPhone", achat: 80, pieces: 15, vente: 120, date: "2026-02"}]));
+      localStorage.setItem("${prefix}especes", "125");
+      localStorage.setItem("${prefix}objectifRevenus", "1500");
+      localStorage.setItem("${prefix}finance_objectifs_epargne", JSON.stringify([{id: 46, nom: "Vacances", emoji: "🌊", montant: 20, cible: 200}]));
+      localStorage.setItem("${prefix}categoriesFinance", JSON.stringify(["Tests & café"]));
+      localStorage.setItem("${prefix}finance_theme", "light");
     }
   `});
   await cdp("Page.navigate", {url});
@@ -74,7 +76,7 @@ try {
     check(window.revenusDetail[0].moisBudget === "2026-02", "mois du salaire");
     check(window.depensesDetail.length === 2, "multiplicité");
     check(new Set([window.revenusDetail[0], ...window.depensesDetail].map(r => r.id)).size === 3, "identifiants");
-    check(JSON.parse(localStorage.depensesDetail).every(r => r.id === 42), "source intacte");
+    check(JSON.parse(localStorage.getItem("${prefix}depensesDetail")).every(r => r.id === 42), "source intacte");
     check(window.especes === 125 && window.atelier.length === 1 && window.epargneHistorique.length === 1, "données");
     check(window.objectifsEpargne.length === 1 && window.categoriesPersonnalisees[0] === "Tests & café", "préférences");
     window.moisSelectionne = "2026-02";
@@ -248,7 +250,7 @@ try {
 
   await browserTest("conflit de révision sans écrasement", `
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("finance-plus", 1);
+      const request = indexedDB.open("${beta ? "finance-plus-beta" : "finance-plus"}", 1);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -273,11 +275,37 @@ try {
         const request = db.transaction("state").objectStore("state").get("current");
         request.onsuccess = () => resolve(request.result.values.objectifRevenus);
       });
-      check(persisted === "1900" && localStorage.objectifRevenus === "1500", "écritures préservées");
+      check(persisted === "1900" && localStorage.getItem("${prefix}objectifRevenus") === "1500", "écritures préservées");
     } finally {
       db.close();
     }
   `);
+
+
+  if (beta) {
+    await evaluate('localStorage.setItem("objectifRevenus", "stable-intact")');
+    await cdp("Page.navigate", {url: new URL("?demo=1", url).href});
+    await until("typeof financeDemoMode !== 'undefined' && financeDemoMode && !document.getElementById('finance-shell').inert");
+    await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
+      check(document.title === "Finance+ Beta", "nom PWA");
+      check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
+      check(await caches.has("financeplus-beta-v1"), "cache bêta");
+      check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
+      check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
+      check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
+      await financeStore.write({objectifRevenus: "666"});
+      window.confirm = () => true;
+      await resetFinanceDemo();
+      check(financeStore.getItem("objectifRevenus") === "2250", "réinitialisation du jeu de données");
+      check((await financeStore.checkpoint()).objectifRevenus === "666", "point de restauration");
+      check(localStorage.getItem("objectifRevenus") === "stable-intact", "localStorage stable ignoré");
+    `);
+    await cdp("Page.navigate", {url});
+    await until("typeof financeDemoMode !== 'undefined' && !financeDemoMode && !document.getElementById('finance-shell').inert");
+    assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "1900");
+    assert.equal(await evaluate("localStorage.getItem('objectifRevenus')"), "stable-intact");
+    console.log("OK retour à la bêta personnelle : données préservées");
+  }
 
 } finally {
   await cdp("Target.disposeBrowserContext", {browserContextId}, null);

@@ -625,6 +625,11 @@ function modifierRevenu(revenu){
 
       const bankFields = readTransactionFieldsFinance(revenu, true);
       if (!bankFields) return;
+      if (revenu.rapprochement && (bankFields.compteId !== String(revenu.compteId) ||
+        bankFields.date !== revenu.date || budgetCents(nouveauMontant) !== budgetCents(revenu.montant))) {
+        showToast("Annulez d’abord le rapprochement de ce revenu.");
+        return;
+      }
       Object.assign(window.revenusDetail[index], bankFields);
 
       window.revenusDetail[index].nom =

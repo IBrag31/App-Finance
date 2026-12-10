@@ -1,0 +1,101 @@
+import {readFileSync} from "node:fs";
+import {createContext, runInContext} from "node:vm";
+import assert from "node:assert/strict";
+import {test} from "node:test";
+
+const context = createContext({console});
+for (const path of ["prevision.js", "stockage.js"]) {
+  runInContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context, {filename: path});
+}
+const {budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
+  budgetReadTempo, validateFinance, budgetExpenseAmount} = runInContext(`({
+    budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
+    budgetReadTempo, validateFinance, budgetExpenseAmount
+  })`, context);
+
+const account = {id: "a", solde: 1000, date: "2026-01-01"};
+const dateOf = row => row.date;
+const label = value => String(value).toLowerCase();
+const rule = (fields = {}) => ({id: "e", nom: "EDF", compteId: "a", date: "2026-01-31",
+  montant: 80, mensuelle: true, nature: "variable", ...fields});
+const row = (date, montant, fields = {}) => ({date, montant, nom: "EDF", compteId: "a", ...fields});
+const project = fields => budgetForecast({account, dateOf, label, schedules: [], credits: [], expenses: [],
+  asOf: "2026-01-15", through: "2026-02-28", ...fields});
+
+test("solde initial, revenus futurs présents une seule fois et solde réel", () => {
+  const salary = rule({id: "w", nature: "salaire", montant: 400, date: "2026-01-26"});
+  const result = project({schedules: [salary], credits: [
+    row("2026-01-25", 390, {rapprochement: budgetOccurrenceKey(salary, "2026-01-26")})
+  ], expenses: [row("2026-01-01", 100), row("2026-01-05", 20), row("2026-01-20", 30)]});
+  assert.equal(result.real, 98000);
+  assert.equal(result.forecast, 174000);
+  assert.equal(project({through: "2025-12-31"}), null);
+});
+
+test("cycles de salaire, date réelle du versement et fin exclusive", () => {
+  const salary = rule({nature: "salaire", date: "2026-01-31"});
+  const credits = [row("2026-01-29", 100, {rapprochement: budgetOccurrenceKey(salary, "2026-01-31")})];
+  const cycle = budgetSalaryCycle([salary], "a", "2026-02-01", credits, dateOf);
+  assert.equal(cycle.start, "2026-01-29");
+  assert.equal(cycle.end, "2026-02-27");
+  assert.equal(cycle.next, "2026-02-28");
+});
+
+test("historique saisonnier, médiane récente et montant confirmé", () => {
+  const schedule = rule({estimation: "historique", date: "2026-01-15"});
+  const history = budgetActualRows([], [row("2024-02-10", 120), row("2025-02-10", 160),
+    row("2026-01-10", 60), row("2025-10-10", 40), row("2025-11-10", 50),
+    row("2025-02-10", 500, {compteId: "b"})], dateOf);
+  const feb = budgetOccurrences([schedule], "2026-02-01", "2026-02-28", history, label)[0];
+  assert.equal(feb.cents, 14000);
+  const recent = budgetOccurrences([schedule], "2026-03-01", "2026-03-31", history, label)[0];
+  assert.equal(recent.cents, 6000);
+  const confirmed = budgetOccurrences([{...schedule, confirmee: true}], "2026-02-01", "2026-02-28", history, label)[0];
+  assert.equal(confirmed.cents, 8000);
+  assert.equal(confirmed.status, "confirmé");
+});
+
+test("exception déplacée, rapprochement au débit réel, mensualité suivante inchangée", () => {
+  const schedule = rule({exceptions: {"2026-01-31": {date: "2026-02-04", montant: 150, confirmee: true}}});
+  const events = budgetOccurrences([schedule], "2026-02-01", "2026-02-28", [], label);
+  assert.equal(events.length, 2);
+  assert.equal(events[0].original, "2026-01-31");
+  assert.equal(events[0].status, "confirmé");
+  assert.equal(events[1].cents, 8000);
+  const result = project({schedules: [schedule], asOf: "2026-02-10",
+    expenses: [row("2026-02-05", 145, {rapprochement: events[0].key})]});
+  assert.equal(result.real, 85500);
+  assert.equal(result.forecast, 77500);
+});
+
+test("part personnelle, épargne plafonnée, crédit terminé et frais simulés", () => {
+  const result = project({schedules: [
+    rule({id: "credit", nature: "credit", fin: "2026-01-31", montant: 100}),
+    rule({id: "goal", nature: "epargne", montant: 70, objectifId: "g"})
+  ], goals: [{id: "g", cible: 200, montant: 100}],
+  expenses: [row("2026-01-10", 100, {commun: true, quotePart: 25})],
+  scenario: {date: "2026-02-12", montant: 200}});
+  assert.equal(result.real, 90000);
+  assert.equal(result.forecast, 50000);
+  assert.equal(result.free, 57500);
+  assert.equal(budgetExpenseAmount({commun: true, montant: 40}), 20);
+});
+
+test("date du premier découvert même lorsque le solde de fin de mois est positif", () => {
+  const result = project({account: {...account, solde: 50},
+    schedules: [rule({date: "2026-01-20", mensuelle: false}), rule({id: "w", nature: "salaire", date: "2026-01-25", montant: 100, mensuelle: false})]});
+  assert.equal(result.forecast, 7000);
+  assert.equal(result.overdraft, "2026-01-20");
+});
+
+test("lecture des échéances historiques, sauvegarde enrichie et validation EDF Tempo", () => {
+  const legacy = {finance_echeances: JSON.stringify([{id: "old", date: "2026-01-31", nom: "Loyer",
+    montant: 200, compteId: "a", mensuelle: true}])};
+  assert.equal(validateFinance(legacy).finance_echeances, legacy.finance_echeances);
+  const data = {finance_echeances: JSON.stringify([rule({exceptions: {"2026-01-31":
+    {date: "2026-02-04", montant: 92, confirmee: false, source: "edf-tempo"}}})])};
+  assert.equal(validateFinance(data).finance_echeances, data.finance_echeances);
+  assert.throws(() => validateFinance({finance_echeances: JSON.stringify([rule({quotePart: 120})])}), /Quote-part/);
+  assert.equal(budgetReadTempo('{"version":1,"date":"2026-01-31","montant":92}').montant, 92);
+  assert.throws(() => budgetReadTempo('{"version":1,"date":"2026-02-31","montant":92}'), /invalide/);
+});

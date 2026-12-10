@@ -163,6 +163,43 @@ try {
     check(recurringFinance(["01","02","03"].map(month => ({...operation, date: "2026-" + month + "-27"}))).length === 1, "récurrence");
   `);
 
+  await browserTest("prévision budgétaire et exception dans le calendrier", `
+    const schedules = financeSchedules();
+    const variable = {id: financeId(), nom: "Électricité test", compteId: String(financeAccounts()[0].id),
+      date: "2026-02-11", nature: "variable", montant: 50, mensuelle: true};
+    await financeStore.write({finance_echeances: JSON.stringify([...schedules, variable])});
+    refreshApp();
+    const item = [...document.querySelectorAll("#finance-calendar li")].find(row => row.textContent.includes(variable.nom));
+    [...item.querySelectorAll("button")].find(button => button.textContent === "Cette échéance").click();
+    const form = document.getElementById("finance-planner-form");
+    form.elements.date.value = "2026-02-12";
+    form.elements.montant.value = "68";
+    form.elements.confirmee.checked = true;
+    form.requestSubmit();
+    await financeStore.settled();
+    check(financeSchedules().find(row => row.id === variable.id).exceptions["2026-02-11"].montant === 68, "exception enregistrée");
+    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-calendar").textContent.includes("confirmé"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(document.getElementById("finance-calendar").textContent.includes("confirmé"), "statut visible");
+    const envelope = JSON.parse(await encryptFinance(financeStore.snapshot(), "séance de test prévision"));
+    const decoded = await decryptFinance(envelope, "séance de test prévision");
+    check(JSON.parse(decoded.finance_echeances).find(row => row.id === variable.id).exceptions["2026-02-11"].date
+      === "2026-02-12", "exception dans la sauvegarde chiffrée");
+    editFinanceScenario();
+    const simulation = document.getElementById("finance-planner-form");
+    simulation.elements.compteId.value = variable.compteId;
+    simulation.elements.date.value = "2026-02-13";
+    simulation.elements.montant.value = "75";
+    simulation.requestSubmit();
+    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-scenario-status").textContent; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(document.getElementById("finance-scenario-status").textContent.includes("Simulation active"), "simulation visible");
+    check(financeSchedules().length === schedules.length + 1, "simulation temporaire");
+    clearFinanceScenario();
+  `);
+
   for (const width of [390, 1280]) {
     await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
     assert.equal(await evaluate("document.querySelector('.finance-planner').scrollWidth <= document.querySelector('.finance-planner').clientWidth + 1"), true);

@@ -10,14 +10,7 @@ function calculTotalDepenses(){
 
     (sum, d) => {
 
-      const montant =
-        Number(d.montant) || 0;
-
-      return sum + (
-        d.commun
-          ? montant / 2
-          : montant
-      );
+      return sum + budgetExpenseAmount(d);
 
     },
 
@@ -35,11 +28,7 @@ function calculTotalDepensesMois(){
 
   return window.depensesDetail.reduce((sum, d) => {
 
-    const montant =
-      Number(d.montant) || 0;
-
-    const valeur =
-      d.commun ? montant / 2 : montant;
+    const valeur = budgetExpenseAmount(d);
 
     // Les dépenses CB ne comptent
     // que pour le mois sélectionné
@@ -105,10 +94,7 @@ if(
     const montantBrut =
   Number(d.montant) || 0;
 
-const montant =
-  d.commun
-    ? montantBrut / 2
-    : montantBrut;
+const montant = budgetExpenseAmount(d);
 
     const row =
       document.createElement("div");
@@ -376,14 +362,7 @@ const totalCommunes =
       return sum;
     }
 
-    const montant =
-      Number(d.montant) || 0;
-
-    return sum + (
-      d.commun
-        ? montant / 2
-        : 0
-    );
+    return sum + (d.commun ? budgetExpenseAmount(d) : 0);
 
   }, 0);
 
@@ -428,6 +407,9 @@ document
   .getElementById("categorieDepense")
   ?.value || "📦 Autre";
 
+  const quotePart = expenseQuotePartFinance("depenseQuotePart", commun);
+  if (quotePart === null) return;
+
   // validation
   if(!nom || isNaN(montant) || montant <= 0){
 
@@ -463,7 +445,8 @@ document
 
   categorie,
 
-  commun
+  commun,
+  quotePart
 
 });
 
@@ -512,6 +495,8 @@ function openAddDepense(){
         🛒 Variable
       </option>
 
+      <option value="courante">Courante</option>
+      <option value="exceptionnelle">Exceptionnelle</option>
     </select>
 
     <select
@@ -544,10 +529,11 @@ function openAddDepense(){
         id="depenseCommune"
       >
 
-      👥 Dépense commune (50/50)
+      Dépense commune
 
     </label>
 
+    <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
     ${transactionFieldsFinance(null, false)}
 
     <button
@@ -629,6 +615,9 @@ function modifierDepense(index){
           🛒 Variable
         </option>
 
+        <option value="courante" ${depense.type === "courante" ? "selected" : ""}>Courante</option>
+        <option value="exceptionnelle" ${depense.type === "exceptionnelle" ? "selected" : ""}>Exceptionnelle</option>
+
       </select>
 
     `
@@ -650,7 +639,7 @@ function modifierDepense(index){
     ${depense.commun ? "checked" : ""}
   >
 
-  👥 Dépense commune (50/50)
+  Dépense commune
 
 </label>
     
@@ -672,6 +661,7 @@ function modifierDepense(index){
 
 </select>
 
+    <label>Part personnelle si dépense commune (%) <input id="editDepenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="${budgetExpenseShare(depense.commun ? depense : {commun: true})}"></label>
     ${transactionFieldsFinance(depense, false)}
 
     <button
@@ -737,6 +727,8 @@ function modifierDepense(index){
 
       }
 
+      const quotePart = expenseQuotePartFinance("editDepenseQuotePart", commun);
+      if (quotePart === null) return;
       const bankFields = readTransactionFieldsFinance(depense, false);
       if (!bankFields) return;
       if (depense.rapprochement && (bankFields.compteId !== String(depense.compteId) ||
@@ -760,7 +752,8 @@ function modifierDepense(index){
 
   categorie: nouvelleCategorie,
 
-  commun
+  commun,
+  quotePart
 
 };
 
@@ -827,3 +820,14 @@ document.addEventListener(
 
   }
 );
+
+function expenseQuotePartFinance(id, shared) {
+  if (!shared) return 100;
+  const input = document.getElementById(id);
+  const share = input.valueAsNumber;
+  if (!Number.isFinite(share) || share < 0 || share > 100) {
+    showToast("Indiquez une quote-part de 0 à 100 %.");
+    return null;
+  }
+  return share;
+}

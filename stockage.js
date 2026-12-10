@@ -48,6 +48,11 @@ function validateFinance(data) {
           || !validDateFinance(row.date))) throw Error("Compte invalide");
         if (key === "finance_echeances" && (!validDateFinance(row.date) || Number(row.montant) <= 0
           || typeof row.nom !== "string" || typeof row.compteId !== "string")) throw Error("Échéance invalide");
+        if (key === "depensesDetail" && row.quotePart != null &&
+          (typeof row.quotePart !== "number" || !Number.isFinite(row.quotePart) || row.quotePart < 0 || row.quotePart > 100)) {
+          throw Error("Quote-part invalide");
+        }
+        if (key === "finance_echeances") validateBudgetSchedule(row);
       }
     } else if (key === "finance_theme" ? !["auto", "light", "dark"].includes(data[key]) : !finiteFinance(data[key])) {
       throw Error("Paramètre invalide : " + key);

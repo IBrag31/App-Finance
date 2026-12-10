@@ -140,11 +140,14 @@ content="Finance">
       <section class="finance-panel finance-balances" aria-labelledby="finance-balances-title">
         <div class="finance-panel-heading"><h2 id="finance-balances-title">Solde prévisionnel</h2>
           <button type="button" onclick="editFinanceAccount()">Ajouter un compte</button></div>
-        <p>À la fin du mois sélectionné, pour chaque compte.</p>
+        <p>Solde bancaire, budget libre et projections du compte.</p>
         <ul class="finance-list" id="finance-balances"></ul>
+        <button type="button" onclick="editFinanceScenario()">Simuler une dépense</button>
+        <button type="button" id="finance-scenario-clear" onclick="clearFinanceScenario()" hidden>Effacer la simulation</button>
+        <p id="finance-scenario-status" role="status"></p>
       </section>
       <section class="finance-panel" aria-labelledby="finance-calendar-title">
-        <div class="finance-panel-heading"><h2 id="finance-calendar-title">Prélèvements</h2>
+        <div class="finance-panel-heading"><h2 id="finance-calendar-title">Calendrier budgétaire</h2>
           <button type="button" onclick="editFinanceSchedule()">Ajouter</button></div>
         <ul class="finance-list" id="finance-calendar"></ul>
       </section>
@@ -795,6 +798,7 @@ content="Finance">
 <!-- SCRIPTS -->
 <!-- ========================= -->
 
+<script src="prevision.js" defer></script>
 <script src="stockage.js" defer></script>
 <script src="sauvegarde.js" defer></script>
 <script src="planification.js" defer></script>

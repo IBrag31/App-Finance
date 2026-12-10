@@ -537,13 +537,7 @@
       const categorie =
         d.categorie || "📦 Autre";
 
-      const montantBrut =
-        Number(d.montant) || 0;
-
-      const montant =
-        d.commun
-          ? montantBrut / 2
-          : montantBrut;
+      const montant = budgetExpenseAmount(d);
 
       if(!stats[categorie]){
         stats[categorie] = 0;

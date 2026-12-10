@@ -100,7 +100,7 @@ function editFinanceAccount(account) {
   });
 }
 
-function editFinanceSchedule(schedule, suggestion) {
+function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
   if (!financeAccounts().length) {
     editFinanceAccount();
     return;
@@ -109,10 +109,10 @@ function editFinanceSchedule(schedule, suggestion) {
   const date = schedule?.date || (suggestion ? getMoisBudget() + "-" + String(Math.min(
     Number(suggestion.posted.slice(8)), monthControlsFinance(getMoisBudget()).lastDay)).padStart(2, "0") : getDateAujourdhui());
   const kindOptions = Object.entries(budgetKinds).map(([kind, label]) =>
-    `<option value="${kind}" ${kind === budgetKind(schedule || {}) ? "selected" : ""}>${label}</option>`).join("");
+    `<option value="${kind}" ${kind === (schedule ? budgetKind(schedule) : defaultKind) ? "selected" : ""}>${label}</option>`).join("");
   const goalOptions = (window.objectifsEpargne || []).map(goal =>
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
-  financePlannerForm(schedule ? "Modifier la règle" : "Planifier un mouvement", `
+  financePlannerForm(schedule ? "Modifier la règle" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
     <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
@@ -121,7 +121,7 @@ function editFinanceSchedule(schedule, suggestion) {
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
     <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
     <label>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
-    <label><input name="mensuelle" type="checkbox" ${schedule?.mensuelle || suggestion ? "checked" : ""}> Tous les mois</label>
+    <label><input name="mensuelle" type="checkbox" ${(schedule?.mensuelle ?? (defaultKind === "credit" || Boolean(suggestion))) ? "checked" : ""}> Tous les mois</label>
     <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer par historique pour une dépense variable</label>
     <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant de référence confirmé</label>`,
   async data => {
@@ -269,6 +269,7 @@ function renderFinancePlanner() {
     euro(financeScenario.montant) : "";
   document.getElementById("finance-scenario-clear").hidden = !financeScenario;
   if (!accounts.length) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
+  const projections = new Map();
   for (const account of accounts) {
     const scenario = financeScenario?.compteId === String(account.id) ? financeScenario : null;
     const project = through => financeProjection(account, through, schedules, credits, expenses, today, scenario);
@@ -283,13 +284,22 @@ function renderFinancePlanner() {
     if (cycleResult) detail.push("Cycle du " + cycle.start + " au " + cycle.end + " · Libre " + money(cycleResult.free));
     if (annual) detail.push("Fin d’année " + money(annual.forecast));
     const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
+    projections.set(String(account.id), {monthly, risk});
     if (risk) detail.push("Risque de découvert le " + risk);
+    if (scenario && monthly) {
+      const baseline = financeProjection(account, end, schedules, credits, expenses, today);
+      const delta = monthly.forecast - baseline.forecast;
+      if (delta) detail.push("Effet de la simulation ce mois " + money(delta));
+    }
     plannerRowFinance(balances, account.nom, detail.join(" · ") || "Solde de référence postérieur à la période",
       [["Modifier", () => editFinanceAccount(account)]]);
   }
   const history = budgetActualRows(credits, expenses, financeDate).filter(row => row.date <= today);
   const events = budgetOccurrences(schedules, month + "-01", end, history, financeLabel);
   const posted = new Map([...credits, ...expenses].filter(row => row.rapprochement).map(row => [row.rapprochement, row]));
+  const financings = renderFinanceCredits(schedules, accounts, expenses, today);
+  const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
+  renderFinanceIntelligence(budgetInsights({accounts, projections, financings, events, posted: completed}));
   const calendarRows = [];
   for (const event of events) {
     const {schedule, date, original, cents, nature, key} = event;

@@ -200,6 +200,36 @@ try {
     clearFinanceScenario();
   `);
 
+  await browserTest("création d’un financement, compteur, échéancier et Intelligence", `
+    const account = financeAccounts()[0];
+    document.querySelector("[aria-labelledby=finance-credits-title] .finance-panel-heading button").click();
+    const form = document.getElementById("finance-planner-form");
+    check(form.elements.nature.value === "credit" && form.elements.mensuelle.checked, "formulaire prérempli");
+    form.elements.nom.value = "Financement test";
+    form.elements.compteId.value = String(account.id);
+    form.elements.montant.value = "55";
+    form.elements.date.value = "2026-02-28";
+    form.elements.fin.value = "2026-04-28";
+    form.requestSubmit();
+    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-credits").textContent.includes("Financement test"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(document.getElementById("finance-credits").textContent.includes("0 / 3"), "compteur initial");
+    window.depensesDetail.push({id: financeId(), nom: "Financement test", montant: 55, date: "2026-02-28",
+      mois: "2026-02", compteId: String(account.id), type: "CB"});
+    await saveAll();
+    refreshApp();
+    document.querySelector("#finance-credits li button").click();
+    check(document.querySelectorAll("#finance-credit-installments li").length === 3, "trois mensualités");
+    document.querySelector("#finance-credit-installments li button").click();
+    document.querySelector("#finance-matches li button").click();
+    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-credits").textContent.includes("1 / 3"); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(document.getElementById("finance-credits").textContent.includes("1 / 3"), "compteur après rapprochement");
+    check(document.getElementById("finance-insights").textContent.includes("2 échéance(s) passée(s)"), "alerte mensuelle");
+  `);
+
   for (const width of [390, 1280]) {
     await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
     assert.equal(await evaluate("document.querySelector('.finance-planner').scrollWidth <= document.querySelector('.finance-planner').clientWidth + 1"), true);

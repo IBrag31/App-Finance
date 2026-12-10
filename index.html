@@ -151,9 +151,18 @@ content="Finance">
           <button type="button" onclick="editFinanceSchedule()">Ajouter</button></div>
         <ul class="finance-list" id="finance-calendar"></ul>
       </section>
-      <section class="finance-panel" aria-labelledby="finance-recurring-title">
-        <h2 id="finance-recurring-title">Dépenses récurrentes</h2>
+      <section class="finance-panel" aria-labelledby="finance-credits-title">
+        <div class="finance-panel-heading"><h2 id="finance-credits-title">Crédits &amp; Financements</h2>
+          <button type="button" onclick="editFinanceSchedule(null, null, 'credit')">Ajouter un financement</button></div>
+        <ul class="finance-list" id="finance-credits"></ul>
+      </section>
+      <section class="finance-panel" aria-labelledby="finance-insights-title">
+        <h2 id="finance-insights-title">Finance+ Intelligence</h2>
+        <ul class="finance-list" id="finance-insights"></ul>
+      <div aria-labelledby="finance-recurring-title">
+        <h3 id="finance-recurring-title">Dépenses récurrentes</h3>
         <ul class="finance-list" id="finance-recurring"></ul>
+      </div>
       </section>
     </div>
 
@@ -799,6 +808,7 @@ content="Finance">
 <!-- ========================= -->
 
 <script src="prevision.js" defer></script>
+<script src="financement.js" defer></script>
 <script src="stockage.js" defer></script>
 <script src="sauvegarde.js" defer></script>
 <script src="planification.js" defer></script>

@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 
 const context = createContext({console});
-for (const path of ["prevision.js", "stockage.js"]) {
+for (const path of ["prevision.js", "stockage.js", "financement.js"]) {
   runInContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context, {filename: path});
 }
 const {budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
-  budgetReadTempo, validateFinance, budgetExpenseAmount} = runInContext(`({
+  budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights} = runInContext(`({
     budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
-    budgetReadTempo, validateFinance, budgetExpenseAmount
+    budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights
   })`, context);
 
 const account = {id: "a", solde: 1000, date: "2026-01-01"};
@@ -98,4 +98,37 @@ test("lecture des échéances historiques, sauvegarde enrichie et validation EDF
   assert.throws(() => validateFinance({finance_echeances: JSON.stringify([rule({quotePart: 120})])}), /Quote-part/);
   assert.equal(budgetReadTempo('{"version":1,"date":"2026-01-31","montant":92}').montant, 92);
   assert.throws(() => budgetReadTempo('{"version":1,"date":"2026-02-31","montant":92}'), /invalide/);
+});
+
+
+test("compteur de mensualités, report en dehors du mois d’origine et fin du crédit", () => {
+  const schedule = rule({nature: "credit", date: "2026-01-31", fin: "2026-03-31",
+    exceptions: {"2026-02-28": {date: "2026-04-04", montant: 95, confirmee: true}}});
+  const first = budgetOccurrenceKey(schedule, "2026-01-31");
+  const third = budgetOccurrenceKey(schedule, "2026-03-31");
+  const rows = [row("2026-01-31", 80, {rapprochement: first}),
+    row("2026-03-31", 80, {rapprochement: third}), row("2026-04-04", 95, {compteId: "b"})];
+  const result = budgetCreditDetails(schedule, rows, "2026-03-15", dateOf);
+  assert.equal(result.installments.length, 3);
+  assert.equal(result.installments[1].date, "2026-04-04");
+  assert.equal(result.installments[1].number, 2);
+  assert.equal(result.paid, 1);
+  assert.equal(result.remaining, 2);
+  assert.equal(result.openCents, 17500);
+  assert.equal(result.next.date, "2026-03-31");
+  assert.equal(budgetCreditDetails(schedule, rows, "2026-04-05", dateOf).overdue, 1);
+  assert.equal(budgetCreditDetails({...schedule, mensuelle: false, exceptions: {}}, [], "2026-03-15", dateOf)
+    .installments.length, 1);
+});
+
+test("Finance+ Intelligence explique les alertes et ignore une estimation sans débit", () => {
+  const schedule = rule();
+  const events = budgetOccurrences([schedule], "2026-01-01", "2026-02-28", [], label);
+  const insights = budgetInsights({accounts: [{...account, nom: "Compte"}],
+    projections: new Map([["a", {risk: "2026-02-10", monthly: {free: -100}}]]),
+    financings: [{schedule: {nom: "Prêt test"}, details: {overdue: 2}}],
+    events, posted: new Map([[events[0].key, row("2026-01-31", 90)]])});
+  assert.equal(Array.from(insights, item => item.kind).join(","), "overdraft,budget,installments,variance");
+  assert.equal(insights.at(-1).cents, 1000);
+  assert.equal(insights.find(item => item.kind === "installments").count, 2);
 });

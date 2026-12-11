@@ -104,6 +104,13 @@ content="Balance Beta">
         <output id="balance-chart-value" for="balance-chart-day"></output>
       </section>
     </div>
+    <section class="finance-panel balance-wealth" aria-labelledby="balance-wealth-title">
+      <div class="balance-panel-heading"><h2 id="balance-wealth-title">Patrimoine financier</h2><button class="balance-button" type="button" onclick="showSection('comptes')">Voir les comptes</button></div>
+      <dl><div><dt>Comptes courants</dt><dd id="balance-current-total">—</dd></div>
+        <div><dt>Comptes d’épargne</dt><dd id="balance-savings-total">—</dd></div>
+        <div><dt>Total financier</dt><dd id="balance-wealth-total">—</dd></div></dl>
+      <p id="balance-transit"></p>
+    </section>
     <div class="balance-month">
       <button class="mois-btn" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
       <span id="moisGlobalLabel"></span>
@@ -186,6 +193,11 @@ content="Balance Beta">
 
 <div class="section" id="section-comptes"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Comptes</h1></header>
+  <div class="balance-menu balance-flow-actions">
+    <button type="button" onclick="showSection('revenus')">Revenus</button>
+    <button type="button" onclick="showSection('depenses')">Dépenses et imports</button>
+    <button type="button" onclick="showFinanceSalarySplit()">Répartir le salaire</button>
+  </div>
   <div class="finance-planner">      <section class="finance-panel finance-balances" aria-labelledby="finance-balances-title">
         <div class="finance-panel-heading"><h2 id="finance-balances-title">Solde prévisionnel</h2>
           <button type="button" onclick="editFinanceAccount()">Ajouter un compte</button></div>
@@ -197,10 +209,23 @@ content="Balance Beta">
           </table>
         </div>
         <ul class="finance-list" id="finance-balances"></ul>
-      </section></div>
+      </section>
+      <section class="finance-panel" aria-labelledby="balance-transfers-title">
+        <div class="finance-panel-heading"><h2 id="balance-transfers-title">Virements internes</h2>
+          <button type="button" onclick="editFinanceTransfer()">Nouveau virement</button></div>
+        <ul class="finance-list" id="balance-transfers"></ul>
+      </section>
+      <section class="finance-panel" aria-labelledby="balance-statements-title">
+        <h2 id="balance-statements-title">Contrôles de solde</h2>
+        <ul class="finance-list" id="balance-statements"></ul>
+      </section>
+    </div>
 </div></div>
 <div class="section" id="section-calendrier"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Calendrier</h1></header>
+  <div class="balance-menu balance-flow-actions">
+    <button type="button" onclick="showSection('credits')">Crédits et financements</button>
+  </div>
   <div class="finance-planner">      <section class="finance-panel" aria-labelledby="finance-calendar-title">
         <div class="finance-panel-heading"><h2 id="finance-calendar-title">Calendrier budgétaire</h2>
           <button type="button" onclick="editFinanceSchedule()">Ajouter</button></div>
@@ -214,7 +239,7 @@ content="Balance Beta">
       </section></div>
 </div></div>
 <div class="section" id="section-credits"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Crédits et financements</h1></header>
+  <header class="balance-heading"><h1 tabindex="-1">Crédits et financements</h1><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></header>
   <div class="finance-planner">      <section class="finance-panel" aria-labelledby="finance-credits-title">
         <div class="finance-panel-heading"><h2 id="finance-credits-title">Crédits &amp; Financements</h2>
           <button type="button" onclick="editFinanceSchedule(null, null, 'credit')">Ajouter un financement</button></div>
@@ -235,9 +260,6 @@ content="Balance Beta">
 <div class="section" id="section-plus"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Plus</h1></header>
   <div class="balance-menu">
-    <button type="button" onclick="showSection('revenus')">Revenus</button>
-    <button type="button" onclick="showSection('depenses')">Dépenses</button>
-    <button type="button" onclick="showSection('credits')">Crédits et financements</button>
     <button type="button" onclick="showSection('atelier')">Atelier</button>
     <button type="button" onclick="showSection('intelligence')">Balance Intelligence</button>
     <button type="button" onclick="showSection('settings')">Réglages</button>
@@ -255,7 +277,7 @@ content="Balance Beta">
     <div class="page-header revenus-header">
       <button
   class="back-btn-liquid"
-  onclick="showSection('resume')"
+  onclick="showSection('comptes')" aria-label="Retour aux comptes"
 >
   ‹
 </button>
@@ -296,7 +318,7 @@ content="Balance Beta">
     <div class="page-header revenus-header">
       <button
   class="back-btn-liquid"
-  onclick="showSection('resume')"
+  onclick="showSection('comptes')" aria-label="Retour aux comptes"
 >
   ‹
 </button>
@@ -837,6 +859,7 @@ content="Balance Beta">
 <!-- ========================= -->
 
 <script src="prevision.js" defer></script>
+<script src="flux.js" defer></script>
 <script src="demo.js" defer></script>
 <script src="financement.js" defer></script>
 <script src="stockage.js" defer></script>
@@ -847,6 +870,7 @@ content="Balance Beta">
 
 <script src="ui.js" defer></script>
 <script src="balance.js" defer></script>
+<script src="flux-ui.js" defer></script>
 
 <script src="revenus.js" defer></script>
 

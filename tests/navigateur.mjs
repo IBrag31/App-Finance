@@ -59,7 +59,7 @@ try {
     const targetUrl = new URL("?demo=1", process.env.FINANCE_UPGRADE_URL).href;
     await cdp("Page.navigate", {url: targetUrl});
     await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
-    assert.equal(await evaluate("document.title"), "Finance+ Beta");
+    assert.ok(["Finance+ Beta", "Balance Beta"].includes(await evaluate("document.title")));
     await until("Boolean(navigator.serviceWorker.controller)");
     await evaluate("financeStore.write({objectifRevenus: '3123'}).then(() => true)");
     const previousIds = await evaluate("financeAccounts().map(account => account.id)");
@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v1"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v3"), "cache bêta");
+      check(await caches.has("financeplus-beta-v4"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -365,10 +365,101 @@ try {
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, code: "Digit2", altKey: true}));
       check(document.querySelector("#section-comptes").classList.contains("active"), "raccourci Comptes");
       document.querySelector(".balance-quick").click();
-      check(document.querySelectorAll("#balance-quick-actions button").length === 3, "menu rapide");
+      check(document.querySelectorAll("#balance-quick-actions button").length === 4, "menu rapide");
       document.getElementById("closeModalBtn").click();
       selectBalanceAccount("");
       selectBalanceHorizon(30);
+      showSection("resume");
+    `);
+
+    await browserTest("virement interne, rapprochement des lignes importées et sauvegarde", `
+      const source = financeAccounts().find(row => row.usage === "salaire");
+      const destination = financeAccounts().find(row => row.usage === "variable");
+      const today = getDateAujourdhui(), previous = budgetDateOffset(today, -1);
+      const month = getMoisBudget();
+      const names = {debit: "Débit bancaire fictif", credit: "Crédit bancaire fictif"};
+      window.depensesDetail.push({id: financeId(), nom: names.debit, montant: 25, date: previous,
+        mois: month, type: "CB", compteId: source.id});
+      window.revenusDetail.push({id: financeId(), nom: names.credit, montant: 25, date: today,
+        mois: month, moisBudget: month, compteId: destination.id});
+      await saveAll();
+      refreshApp();
+      const sum = account => financeProjection(account, today, financeSchedules(), window.revenusDetail,
+        window.depensesDetail, today).real;
+      const before = [sum(source), sum(destination)];
+      showSection("comptes");
+      document.querySelector("[aria-labelledby=balance-transfers-title] .finance-panel-heading button").click();
+      const form = document.getElementById("finance-planner-form");
+      form.elements.nom.value = "Répartition test";
+      form.elements.source.value = source.id;
+      form.elements.destination.value = destination.id;
+      form.elements.montant.value = "25";
+      form.elements.debit.value = previous;
+      form.elements.credit.value = today;
+      form.requestSubmit();
+      const wait = async predicate => {
+        for (let attempt = 0; attempt < 50 && !predicate(); attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        check(predicate(), "enregistrement ou rendu");
+      };
+      const transferRow = () => [...document.querySelectorAll("#balance-transfers li")]
+        .find(row => row.firstElementChild.textContent.includes("Répartition test"));
+      const link = async label => {
+        [...transferRow().querySelectorAll("button")].find(button => button.textContent === label).click();
+        document.querySelector("#balance-transfer-matches li button").click();
+        await wait(() => document.getElementById("appModal").classList.contains("hidden"));
+      };
+      await wait(transferRow);
+      await link("Associer le débit");
+      await link("Associer le crédit");
+      check(sum(source) === before[0] && sum(destination) === before[1], "reclassement sans double comptage");
+      check(financeExternal(window.depensesDetail).every(row => row.nom !== names.debit), "débit exclu des dépenses");
+      check(financeExternal(window.revenusDetail).every(row => row.nom !== names.credit), "crédit exclu des revenus");
+      const transfer = financeTransfers().find(row => row.nom === "Répartition test");
+      check(transfer.debitId && transfer.creditId && transfer.debit !== transfer.credit, "deux lignes liées");
+      const password = "phrase de vérification des virements";
+      const decoded = await decryptFinance(JSON.parse(await encryptFinance(financeStore.snapshot(), password)), password);
+      check(JSON.parse(decoded.finance_virements).some(row => row.id === transfer.id && row.creditId), "transfert sauvegardé");
+      check(mergeFinance(financeStore.snapshot(), decoded).added === 0, "fusion sans duplication");
+    `);
+
+    await browserTest("assistant du salaire et ajustement de solde explicite", `
+      const source = financeAccounts().find(row => row.usage === "salaire");
+      showFinanceSalarySplit();
+      const assistant = document.getElementById("balance-salary-form");
+      assistant.elements.variableTarget.value = "450";
+      assistant.elements.savingsTarget.value = "250";
+      assistant.elements.reserve.value = "100";
+      assistant.requestSubmit();
+      check(document.getElementById("balance-salary-result").textContent.includes("Salaire reçu"), "cycle calculé");
+      check(document.getElementById("balance-salary-result").querySelectorAll("li").length >= 11, "minima et budget affichés");
+      const actions = document.querySelector("#balance-salary-actions button");
+      check(Boolean(actions), "solution sûre à enregistrer");
+      const previous = financeTransfers().length;
+      actions.click();
+      const wait = async predicate => {
+        for (let attempt = 0; attempt < 50 && !predicate(); attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        check(predicate(), "enregistrement ou rendu");
+      };
+      await wait(() => financeTransfers().length > previous && document.getElementById("appModal").classList.contains("hidden"));
+      check(financeTransfers().slice(previous).every(row => !row.debite && !row.credite), "propositions locales");
+      showFinanceStatement(source);
+      const form = document.getElementById("balance-statement-form");
+      const date = form.elements.date.value;
+      const initial = financeBankReconciliation(source, date, 0, financeFlowData()).calcule;
+      const count = window.depensesDetail.length + window.revenusDetail.length;
+      form.elements.solde.value = (initial - 1200) / 100;
+      form.requestSubmit();
+      check(document.getElementById("balance-statement-result").textContent.includes("Écart"), "écart signalé");
+      window.confirm = () => true;
+      [...document.querySelectorAll("#balance-statement-actions button")].find(button => button.textContent.includes("ajustement")).click();
+      await wait(() => financeStatements().some(row => row.ajuste) && document.getElementById("appModal").classList.contains("hidden"));
+      check(financeBankReconciliation(source, date, initial - 1200, financeFlowData()).calcule === initial - 1200, "écart résolu");
+      check(window.depensesDetail.length + window.revenusDetail.length === count, "historique préservé");
+      selectBalanceAccount("");
       showSection("resume");
     `);
 
@@ -398,6 +489,15 @@ try {
       if (output) {
         const screenshot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
         await writeFile(join(output, "balance-" + device + ".png"), Buffer.from(screenshot.data, "base64"));
+        if (device === "mac") {
+          await evaluate("showSection('comptes'); document.activeElement.blur()");
+          const accounts = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+          await writeFile(join(output, "balance-comptes.png"), Buffer.from(accounts.data, "base64"));
+          await evaluate("showFinanceSalarySplit(); document.getElementById('balance-salary-form').requestSubmit()");
+          const split = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+          await writeFile(join(output, "balance-repartition.png"), Buffer.from(split.data, "base64"));
+          await evaluate("closeModal(); showSection('resume')");
+        }
       }
     }
 

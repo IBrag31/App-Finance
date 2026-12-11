@@ -525,7 +525,7 @@
 
     const stats = Object.create(null);
 
-    window.depensesDetail.forEach(d => {
+    financeExternal(window.depensesDetail).forEach(d => {
 
       // Les transactions Apple Pay ne comptent
       // que pour le mois sélectionné
@@ -625,7 +625,7 @@
   function ouvrirCategorie(categorie){
 
     const depenses =
-    window.depensesDetail.filter(d => {
+    financeExternal(window.depensesDetail).filter(d => {
 
       if(
         d.type === "CB" &&
@@ -1502,7 +1502,7 @@
 
   function getDepensesDuMois(){
 
-    return window.depensesDetail.filter(d => {
+    return financeExternal(window.depensesDetail).filter(d => {
 
       // CB
       if(d.type === "CB"){

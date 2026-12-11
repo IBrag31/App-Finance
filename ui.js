@@ -98,7 +98,8 @@ function showSection(name) {
     section.inert = section !== target;
   }
   const primary = balancePrimarySections.includes(name) ? name :
-    name.startsWith("epargne-") ? "epargne" : "plus";
+    name.startsWith("epargne-") ? "epargne" : name === "credits" ? "calendrier" :
+      ["revenus", "depenses", "categorie-detail"].includes(name) || name.startsWith("depenses-") ? "comptes" : "plus";
   for (const control of document.querySelectorAll(".balance-nav [data-section]")) {
     if (control.dataset.section === primary) control.setAttribute("aria-current", "page");
     else control.removeAttribute("aria-current");

@@ -35,7 +35,8 @@ function reconcileCandidatesFinance(schedule, date, rows, cents = budgetCents(sc
 }
 
 function financeProjection(account, end, schedules, credits, expenses, asOf = getDateAujourdhui(), scenario) {
-  return budgetForecast({account, through: end, asOf, schedules, credits, expenses, scenario,
+  return budgetForecast({account, through: end, asOf, schedules, credits: financeExternal(credits),
+    expenses: financeExternal(expenses), scenario, ledger: financeLedger(),
     goals: window.objectifsEpargne, dateOf: financeDate, label: financeLabel});
 }
 
@@ -86,15 +87,20 @@ function financePlannerForm(title, body, save) {
 }
 
 function editFinanceAccount(account) {
+  const usages = Object.entries(financeAccountRoles).map(([key, label]) =>
+    `<option value="${key}" ${(account?.usage || "courant") === key ? "selected" : ""}>${label}</option>`).join("");
   financePlannerForm(account ? "Modifier le compte" : "Ajouter un compte", `
     <label>Nom <input class="modal-input" name="nom" maxlength="80" required value="${escapeFinance(account?.nom)}"></label>
+    <label>Usage <select class="modal-input" name="usage">${usages}</select></label>
     <label>Solde de fin de journée (€) <input class="modal-input" name="solde" type="number" step="0.01" required value="${escapeFinance(account?.solde)}"></label>
     <label>Date du solde <input class="modal-input" name="date" type="date" required value="${account?.date || getDateAujourdhui()}"></label>`,
   async data => {
     const nom = data.get("nom").trim(), solde = Number(data.get("solde")), date = data.get("date");
     if (!nom || !finiteFinance(solde) || !validDateFinance(date)) throw Error("Compte invalide");
     const accounts = financeAccounts();
-    const updated = {id: account?.id || financeId(), nom, solde, date};
+    const usage = data.get("usage");
+    if (!Object.hasOwn(financeAccountRoles, usage)) throw Error("Usage invalide.");
+    const updated = {...account, id: account?.id || financeId(), nom, solde, date, usage};
     await financeStore.write({finance_comptes: JSON.stringify(account
       ? accounts.map(item => item.id === account.id ? updated : item) : [...accounts, updated])});
   });
@@ -134,6 +140,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     };
     if (!updated.nom || !finiteFinance(updated.montant) || updated.montant <= 0 || !validDateFinance(updated.date) ||
       !financeAccounts().some(account => String(account.id) === updated.compteId)) throw Error("Échéance invalide");
+    if (updated.nature === "recurrente") updated.mensuelle = true;
     validateBudgetSchedule(updated);
     const schedules = financeSchedules();
     const linked = schedule && [...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule));
@@ -182,7 +189,7 @@ function plannerRowFinance(container, title, detail, actions) {
 
 function showFinanceReconciliation(schedule, date, original = date, cents) {
   const key = occurrenceKeyFinance(schedule, original);
-  const rows = budgetIncome(budgetKind(schedule)) ? window.revenusDetail : window.depensesDetail;
+  const rows = financeExternal(budgetIncome(budgetKind(schedule)) ? window.revenusDetail : window.depensesDetail);
   const candidates = reconcileCandidatesFinance(schedule, date, rows, cents);
   openModal("Rapprocher l’échéance", '<ul id="finance-matches" class="finance-list"></ul>');
   const list = document.getElementById("finance-matches");
@@ -258,7 +265,8 @@ function renderFinancePlanner() {
   const anchor = today.startsWith(month) ? today : month + "-01";
   const accounts = financeAccounts(), schedules = financeSchedules();
   syncBalanceFilters(accounts);
-  const credits = window.revenusDetail, expenses = window.depensesDetail;
+  renderFinanceFlows(accounts);
+  const credits = financeExternal(window.revenusDetail), expenses = financeExternal(window.depensesDetail);
   const balances = document.getElementById("finance-balances");
   const calendar = document.getElementById("finance-calendar");
   const repeats = document.getElementById("finance-recurring");
@@ -289,11 +297,12 @@ function renderFinancePlanner() {
     for (const cents of [monthly?.real, monthly?.forecast, monthly?.free, annual?.forecast]) {
       line.insertCell().textContent = cents == null ? "—" : money(cents);
     }
-    const detail = [];
-    if (monthly?.real != null) detail.push("Réel " + money(monthly.real));
-    if (monthly) detail.push("Fin du mois " + money(monthly.forecast), "Budget libre " + money(monthly.free));
+    const detail = [financeAccountRoles[account.usage || "courant"], "Référence " + account.date + " · " + euro(account.solde)];
+    const compactDetail = [];
+    if (monthly?.real != null) compactDetail.push("Réel " + money(monthly.real));
+    if (monthly) compactDetail.push("Fin du mois " + money(monthly.forecast), "Budget libre " + money(monthly.free));
     if (cycleResult) detail.push("Cycle du " + cycle.start + " au " + cycle.end + " · Libre " + money(cycleResult.free));
-    if (annual) detail.push("Fin d’année " + money(annual.forecast));
+    if (annual) compactDetail.push("Fin d’année " + money(annual.forecast));
     const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
     projections.set(String(account.id), {monthly, risk});
     if (risk) detail.push("Risque de découvert le " + risk);
@@ -303,7 +312,14 @@ function renderFinancePlanner() {
       if (delta) detail.push("Effet de la simulation ce mois " + money(delta));
     }
     plannerRowFinance(balances, account.nom, detail.join(" · ") || "Solde de référence postérieur à la période",
-      [["Modifier", () => editFinanceAccount(account)]]);
+      [["Mouvements", () => showFinanceAccountMovements(account)], ["Contrôler le solde", () => showFinanceStatement(account)],
+        ["Modifier", () => editFinanceAccount(account)]]);
+    if (compactDetail.length) {
+      const compact = document.createElement("small");
+      compact.className = "balance-account-compact";
+      compact.textContent = compactDetail.join(" · ");
+      balances.lastElementChild.firstElementChild.append(compact);
+    }
   }
   const history = budgetActualRows(credits, expenses, financeDate).filter(row => row.date <= today);
   const events = budgetOccurrences(schedules, month + "-01", end, history, financeLabel);
@@ -344,7 +360,15 @@ function renderFinancePlanner() {
   for (const entry of budgetActualRows(credits, expenses, financeDate)) {
     if (!entry.date.startsWith(month) || listedLinks.has(entry.link) || !balanceAccountMatches(entry.account)) continue;
     const kind = entry.income ? "Revenu" : budgetKinds[entry.row.type] || "Dépense courante";
-    calendarRows.push({date: entry.date, name: entry.name, detail: kind + " · " + euro(entry.cents / 100), actions: [["Modifier", () => entry.income ? modifierRevenu(entry.row) : modifierDepense(expenses.indexOf(entry.row))]]});
+    calendarRows.push({date: entry.date, name: entry.name, detail: kind + " · " + euro(entry.cents / 100), actions: [["Modifier", () => entry.income ? modifierRevenu(entry.row) : modifierDepense(window.depensesDetail.indexOf(entry.row))]]});
+  }
+  for (const entry of financeLedger()) {
+    if (!entry.date.startsWith(month) || !balanceAccountMatches(entry.account)) continue;
+    const account = accounts.find(row => sameFinanceId(row.id, entry.account));
+    const transfer = financeTransfers().find(row => row.id === entry.id);
+    calendarRows.push({date: entry.date, name: entry.name, detail: [account?.nom, balanceMoney(entry.cents),
+      entry.settled ? "Constaté" : "Prévu"].filter(Boolean).join(" · "),
+      actions: transfer ? [["Voir le virement", () => editFinanceTransfer(transfer)]] : []});
   }
   if (!calendarRows.length) plannerRowFinance(calendar, "Aucun mouvement pour ce mois", "", []);
   let dayList, previous;
@@ -365,7 +389,7 @@ function renderFinancePlanner() {
     }
     plannerRowFinance(dayList, row.name || "Opération", row.detail, row.actions);
   }
-  const recurring = recurringFinance(window.depensesDetail);
+  const recurring = recurringFinance(expenses);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);
   for (const row of recurring) {
     plannerRowFinance(repeats, row.nom, euro(Number(row.montant)) + " par mois",

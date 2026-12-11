@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 
 const context = createContext({console});
-for (const path of ["prevision.js", "stockage.js", "financement.js"]) {
+for (const path of ["prevision.js", "stockage.js", "financement.js", "flux.js"]) {
   runInContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context, {filename: path});
 }
 const {budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
-  budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights} = runInContext(`({
+  budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights, financeTransferLegs, financeLedger, financeSalarySplit, financeBankReconciliation} = runInContext(`({
     budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
-    budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights
+    budgetReadTempo, validateFinance, budgetExpenseAmount, budgetCreditDetails, budgetInsights, financeTransferLegs, financeLedger, financeSalarySplit, financeBankReconciliation
   })`, context);
 
 const account = {id: "a", solde: 1000, date: "2026-01-01"};
@@ -131,4 +131,77 @@ test("Finance+ Intelligence explique les alertes et ignore une estimation sans d
   assert.equal(Array.from(insights, item => item.kind).join(","), "overdraft,budget,installments,variance");
   assert.equal(insights.at(-1).cents, 1000);
   assert.equal(insights.find(item => item.kind === "installments").count, 2);
+});
+
+
+test("virement à dates distinctes, en transit puis soldé, sans revenu ni dépense", () => {
+  const b = {id: "b", date: account.date, solde: 100};
+  const transfer = {id: "t", source: "a", destination: "b", montant: 200, debit: "2026-01-10", credit: "2026-01-18",
+    debite: true, credite: true};
+  const ledger = financeTransferLegs([transfer]);
+  const source = project({ledger}), destination = project({ledger, account: b});
+  assert.equal(source.real, 80000);
+  assert.equal(destination.real, 10000);
+  assert.equal(source.forecast + destination.forecast, 110000);
+  assert.equal(source.flows[0].internal, true);
+  assert.equal(ledger[0].id, ledger[1].id);
+  assert.equal(ledger[0].cents + ledger[1].cents, 0);
+  assert.equal(project({ledger, account: {...account, date: transfer.debit, solde: 800}}).real, 80000);
+});
+
+test("virement encore prévu à la date du solde de référence", () => {
+  const transfer = {id: "t", source: "a", destination: "b", montant: 200, debit: account.date, credit: account.date,
+    debite: false, credite: false};
+  const source = project({ledger: financeTransferLegs([transfer])});
+  assert.equal(source.real, 100000);
+  assert.equal(source.forecast, 80000);
+  assert.equal(source.minimum, 80000);
+});
+
+test("répartition variable et minima datés avant le salaire suivant", () => {
+  const variable = {id: "b", date: account.date, solde: 60};
+  const savings = {id: "s", date: account.date, solde: 500};
+  const salary = rule({id: "salaire", nom: "Salaire", nature: "salaire", montant: 1500, date: "2026-01-05"});
+  const data = {dateOf, label, credits: [row("2026-01-05", 1500, {nom: "Employeur",
+    rapprochement: budgetOccurrenceKey(salary, "2026-01-05")})], expenses: [], ledger: [],
+    schedules: [salary, rule({id: "loyer", nature: "fixe", montant: 1050, date: "2026-01-20"}),
+      rule({id: "courses", compteId: "b", nature: "variable", montant: 160, date: "2026-01-25"})]};
+  const input = {salary: account, variable, savings, today: "2026-01-10", data,
+    transfers: [], variableTarget: 25000, savingsTarget: 10000, reserve: 40000};
+  const result = financeSalarySplit(input);
+  assert.equal(result.cycle.end, "2026-02-04");
+  assert.equal(result.received, 150000);
+  assert.equal(result.charges, 105000);
+  assert.equal(result.available, 6000);
+  assert.equal(result.variableSpend, 16000);
+  assert.equal(result.max, 95000);
+  assert.equal(result.amount, 19000);
+  assert.equal(result.minimums.find(row => row.account.id === "b").cycleCents, 6000);
+  assert.equal(result.minimums.find(row => row.account.id === "b").cents, 9000);
+  assert.equal(result.safe, true);
+  const retry = financeSalarySplit({...input, transfers: result.proposed, data: {...data, ledger: financeTransferLegs(result.proposed)}});
+  assert.equal(retry.proposed.length, 0);
+  const unsafe = financeSalarySplit({...input, reserve: 155000});
+  assert.equal(unsafe.max, 0);
+  assert.equal(unsafe.safe, false);
+});
+
+test("contrôle de solde et ajustement explicite sans revenu externe", () => {
+  const data = {dateOf, label, credits: [], expenses: [row("2026-01-05", 10)], schedules: [], ledger: []};
+  const observation = financeBankReconciliation(account, "2026-01-07", 97000, data);
+  assert.equal(observation.calcule, 99000);
+  assert.equal(project({...data, ledger: financeLedger([], [{...observation, ajuste: false}])}).real, 99000);
+  assert.equal(project({...data, ledger: financeLedger([], [{...observation, ajuste: true}])}).real, 97000);
+  assert.throws(() => financeBankReconciliation(account, "2025-12-31", 1, data), /précède/);
+});
+
+test("validation des liens et compatibilité des sauvegardes enrichies", () => {
+  const transfer = {id: "t", source: "a", destination: "b", montant: 10, debit: "2026-01-02", credit: "2026-01-03",
+    debite: true, credite: false, debitId: "import-a"};
+  const snapshot = {finance_virements: JSON.stringify([transfer]),
+    finance_rapprochements: JSON.stringify([{id: "obs", compteId: "a", date: "2026-01-04", calcule: 90000, constate: 89000, ajuste: true}])};
+  assert.equal(validateFinance(snapshot).finance_virements, snapshot.finance_virements);
+  assert.equal(validateFinance(snapshot).finance_rapprochements, snapshot.finance_rapprochements);
+  assert.throws(() => validateFinance({finance_virements: JSON.stringify([{...transfer, source: "b"}])}), /invalide/);
+  assert.throws(() => validateFinance({finance_virements: JSON.stringify([{...transfer, credite: true, debite: false}])}), /invalide/);
 });

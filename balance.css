@@ -207,3 +207,15 @@ body.theme-light .balance-metrics #depensesDisplay { color: #795919; }
 @media (min-width: 1120px) {
   .balance-heading .balance-brand { display: none; }
 }
+
+.balance-wealth dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin-top: .65rem; }
+.balance-wealth dt { color: var(--text-secondary); font-size: .84rem; }
+.balance-wealth dd { font-weight: 720; font-variant-numeric: tabular-nums; margin-top: .18rem; }
+.balance-wealth p:not(:empty) { margin-top: .7rem; }
+.balance-flow-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.balance-flux-fieldset { border: 1px solid var(--balance-line); border-radius: 14px; padding: .6rem; margin: .55rem 0; min-width: 0; }
+#balance-statement-result, #balance-salary-status { margin-block: .6rem; }
+.finance-balances .finance-list small { font-size: .88rem; font-weight: 500; }
+@media (min-width: 1120px) {
+  .finance-balances .finance-list .balance-account-compact { display: none; }
+}

@@ -92,7 +92,7 @@ function editEspeces(){
 
 function getRevenusDuMois(mois){
 
-  return window.revenusDetail
+  return financeExternal(window.revenusDetail)
 
     .filter(r => {
 
@@ -119,7 +119,7 @@ function getRevenusDuMois(mois){
 }
 
 function getTotalRevenus(){
-  return window.revenusDetail
+  return financeExternal(window.revenusDetail)
     .reduce((sum, r) => sum + (Number(r.montant) || 0), 0);
 }
 
@@ -143,7 +143,7 @@ function renderRevenusPage(){
   }
 
   // tri revenus
-  [...window.revenusDetail]
+  financeExternal(window.revenusDetail)
 
     .sort((a, b) =>
       String(b.mois || "").localeCompare(String(a.mois || ""))

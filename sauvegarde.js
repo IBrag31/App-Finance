@@ -108,13 +108,19 @@ function mergeFinance(current, incoming) {
       }
       if ((typeof row === "string" || row.id == null || typeof row.id === "number") && take(counts, match)) continue;
       if (row?.id != null && ids.has(String(row.id))) {
-        if (key === "finance_comptes" || key === "finance_echeances") {
+        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_rapprochements"].includes(key)) {
           conflicts++;
           continue;
         }
         row.financeRestoreId = identity(row);
         row.id = financeId();
         conflicts++;
+      }
+      if (key === "finance_virements" && rows.some(existing =>
+        (row.debitId && (row.debitId === existing.debitId || row.debitId === existing.creditId)) ||
+        (row.creditId && (row.creditId === existing.debitId || row.creditId === existing.creditId)))) {
+        conflicts++;
+        continue;
       }
       if (row?.id != null) ids.add(String(row.id));
       rows.push(row);

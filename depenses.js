@@ -6,7 +6,7 @@ console.log("depenses.js SYNC CLEAN ✅");
 
 function calculTotalDepenses(){
 
-  return window.depensesDetail.reduce(
+  return financeExternal(window.depensesDetail).reduce(
 
     (sum, d) => {
 
@@ -26,7 +26,7 @@ function calculTotalDepenses(){
 
 function calculTotalDepensesMois(){
 
-  return window.depensesDetail.reduce((sum, d) => {
+  return financeExternal(window.depensesDetail).reduce((sum, d) => {
 
     const valeur = budgetExpenseAmount(d);
 
@@ -81,6 +81,7 @@ function renderDepensesPage(){
   let totalCB = 0;
 
   window.depensesDetail.forEach((d, i) => {
+    if (isFinanceInternal(d)) return;
 
     // Les transactions Apple Pay
 // ne s'affichent que pour le mois sélectionné
@@ -352,7 +353,7 @@ setText(
 
 // Total dépenses communes
 const totalCommunes =
-  window.depensesDetail.reduce((sum, d) => {
+  financeExternal(window.depensesDetail).reduce((sum, d) => {
 
     // Apple Pay uniquement pour le mois sélectionné
     if(
@@ -495,6 +496,7 @@ function openAddDepense(){
         🛒 Variable
       </option>
 
+      <option value="recurrente">Récurrente</option>
       <option value="courante">Courante</option>
       <option value="exceptionnelle">Exceptionnelle</option>
     </select>
@@ -615,6 +617,7 @@ function modifierDepense(index){
           🛒 Variable
         </option>
 
+        <option value="recurrente" ${depense.type === "recurrente" ? "selected" : ""}>Récurrente</option>
         <option value="courante" ${depense.type === "courante" ? "selected" : ""}>Courante</option>
         <option value="exceptionnelle" ${depense.type === "exceptionnelle" ? "selected" : ""}>Exceptionnelle</option>
 

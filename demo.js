@@ -15,7 +15,7 @@ function financeDemoData(today = getDateAujourdhui()) {
     month.setUTCDate(Math.min(day, end.getUTCDate()));
     return month.toISOString().slice(0, 10);
   };
-  const main = "demo-courant", backup = "demo-secondaire";
+  const main = "demo-courant", backup = "demo-secondaire", savings = "demo-epargne";
   const opening = monthDate(-4, 1);
   const recent = monthDate(-1, 25);
   const salary = {id: "demo-salaire", nom: "Salaire fictif", nature: "salaire", compteId: main, date: monthDate(-3, 25), mensuelle: true, montant: 2250};
@@ -47,8 +47,12 @@ function financeDemoData(today = getDateAujourdhui()) {
     {id: "demo-reserve", nom: "Réserve voyage fictive", nature: "epargne", compteId: main, date: monthDate(0, 26), mensuelle: true, montant: 100, objectifId: "demo-voyage"},
     {id: "demo-imprevu", nom: "Réparation fictive", nature: "exceptionnelle", compteId: backup, date: monthDate(0, 20), mensuelle: false, montant: 310}];
   return {
-    finance_comptes: JSON.stringify([{id: main, nom: "Compte courant fictif", date: opening, solde: 1100},
-      {id: backup, nom: "Compte secondaire fictif", date: opening, solde: 120}]),
+    finance_comptes: JSON.stringify([{id: main, nom: "Compte courant fictif", date: opening, solde: 1100, usage: "salaire"},
+      {id: backup, nom: "Compte secondaire fictif", date: opening, solde: 120, usage: "variable"},
+      {id: savings, nom: "Compte d’épargne fictif", date: opening, solde: 500, usage: "epargne"}]),
+    finance_virements: JSON.stringify([{id: "demo-virement", nom: "Épargne fictive", source: main, destination: savings,
+      montant: 100, debit: monthDate(-1, 26), credit: monthDate(-1, 27), debite: true, credite: true}]),
+    finance_rapprochements: "[]",
     finance_echeances: JSON.stringify(schedules),
     revenusDetail: JSON.stringify(revenues), depensesDetail: JSON.stringify(expenses),
     epargneHistorique: JSON.stringify([{id: "demo-versement", mois: recent.slice(0, 7), montant: 150, type: "versement"}]),

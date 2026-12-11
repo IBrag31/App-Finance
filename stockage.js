@@ -8,7 +8,9 @@ const financeLists = {
   finance_objectifs_epargne: "objectifsEpargne",
   categoriesFinance: "categoriesPersonnalisees",
   finance_comptes: "comptes",
-  finance_echeances: "echeances"
+  finance_echeances: "echeances",
+  finance_virements: "virements",
+  finance_rapprochements: "rapprochements"
 };
 const financeScalars = ["especes", "objectifRevenus", "objectifDepenses", "objectifEpargne", "finance_theme"];
 const financeKeys = [...Object.keys(financeLists), ...financeScalars];
@@ -53,6 +55,9 @@ function validateFinance(data) {
           throw Error("Quote-part invalide");
         }
         if (key === "finance_echeances") validateBudgetSchedule(row);
+        if (key === "finance_virements") validateFinanceTransfer(row);
+        if (key === "finance_rapprochements") validateFinanceStatement(row);
+        if (key === "finance_comptes" && row.usage != null && !Object.hasOwn(financeAccountRoles, row.usage)) throw Error("Usage de compte invalide");
       }
     } else if (key === "finance_theme" ? !["auto", "light", "dark"].includes(data[key]) : !finiteFinance(data[key])) {
       throw Error("Paramètre invalide : " + key);

@@ -42,7 +42,7 @@ function openBalanceQuick() {
   const list = document.getElementById("balance-quick-actions");
   for (const [label, action] of [
     ["Nouvelle dépense", openAddDepense], ["Nouveau revenu", openAddRevenu],
-    ["Nouvelle échéance", () => editFinanceSchedule()]
+    ["Nouveau virement interne", () => editFinanceTransfer()], ["Nouvelle échéance", () => editFinanceSchedule()]
   ]) {
     const button = document.createElement("button");
     button.type = "button";
@@ -72,13 +72,25 @@ function renderBalanceSummary() {
   const today = getDateAujourdhui();
   const accounts = financeAccounts();
   const schedules = financeSchedules();
-  const credits = window.revenusDetail;
-  const expenses = window.depensesDetail;
+  const credits = financeExternal(window.revenusDetail);
+  const expenses = financeExternal(window.depensesDetail);
   syncBalanceFilters(accounts);
   const selected = accounts.filter(account => balanceAccountMatches(account.id));
   const eligible = selected.filter(account => account.date <= today);
   const project = date => eligible.map(account => financeProjection(account, date, schedules, credits, expenses, today,
     financeScenario?.compteId === String(account.id) ? financeScenario : null));
+  const known = accounts.filter(account => account.date <= today);
+  const partition = {current: 0, savings: 0};
+  for (const account of known) {
+    const value = financeProjection(account, today, schedules, credits, expenses, today)?.real;
+    partition[account.usage === "epargne" ? "savings" : "current"] += value ?? 0;
+  }
+  const inTransit = financeTransfers().filter(row => row.debite && row.debit <= today &&
+    (!row.credite || row.credit > today)).reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  document.getElementById("balance-current-total").textContent = known.length ? balanceMoney(partition.current) : "—";
+  document.getElementById("balance-savings-total").textContent = known.length ? balanceMoney(partition.savings) : "—";
+  document.getElementById("balance-wealth-total").textContent = known.length ? balanceMoney(partition.current + partition.savings + inTransit) : "—";
+  document.getElementById("balance-transit").textContent = inTransit ? "Inclus dans le patrimoine, en transit : " + balanceMoney(inTransit) : "";
   const real = eligible.length ? project(today).reduce((sum, item) => sum + item.real, 0) : null;
   balanceState.points = eligible.length ? Array.from({length: 7}, (_, index) => {
     const date = budgetDateOffset(today, Math.round(index * balanceState.horizon / 6));

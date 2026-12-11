@@ -2,7 +2,7 @@
 
 const budgetKinds = {
   salaire: "Salaire", revenu: "Autre revenu", fixe: "Dépense fixe",
-  variable: "Dépense variable", courante: "Dépense courante",
+  variable: "Dépense variable", recurrente: "Dépense récurrente", courante: "Dépense courante",
   exceptionnelle: "Dépense exceptionnelle", credit: "Échéance de crédit", epargne: "Épargne"
 };
 const budgetIncome = kind => kind === "salaire" || kind === "revenu";
@@ -114,7 +114,7 @@ function budgetActualRows(credits, expenses, dateOf) {
   }).filter(entry => entry.date && Number.isSafeInteger(entry.cents)));
 }
 
-function budgetForecast({account, schedules, credits, expenses, goals = [], asOf, through, dateOf, label, scenario}) {
+function budgetForecast({account, schedules, credits, expenses, goals = [], asOf, through, dateOf, label, scenario, ledger = []}) {
   if (through < account.date) return null;
   const belongs = id => String(id) === String(account.id);
   const current = asOf < through ? asOf : through;
@@ -125,6 +125,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   }
   const rules = schedules.filter(schedule => belongs(schedule.compteId));
   const occurrences = budgetOccurrences(rules, account.date, through, actual.filter(entry => entry.date <= current), label);
+  const occurrenceKinds = new Map(occurrences.map(event => [event.key, event.nature]));
   const opening = budgetCents(account.solde);
   let balance = opening, real = current >= account.date ? opening : null;
   let personalBalance = opening;
@@ -133,7 +134,8 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   for (const entry of actual) {
     if (entry.date <= account.date || entry.date > through) continue;
     const sign = entry.income ? 1 : -1;
-    flows.push({date: entry.date, cents: sign * entry.cents, personal: sign * entry.personal});
+    flows.push({date: entry.date, cents: sign * entry.cents, personal: sign * entry.personal,
+      settled: entry.date <= current, kind: occurrenceKinds.get(entry.link) || entry.row.type});
     if (entry.date <= current) real += sign * entry.cents;
   }
   for (const event of occurrences) {
@@ -151,7 +153,14 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
       }
     }
     const date = event.date < current ? current : event.date;
-    flows.push({date, cents: sign * cents, personal: sign * budgetPersonal(cents, event.schedule.quotePart)});
+    flows.push({date, cents: sign * cents, personal: sign * budgetPersonal(cents, event.schedule.quotePart), kind: event.nature});
+  }
+  for (const entry of ledger) {
+    if (!belongs(entry.account) || entry.date > through || (entry.settled && entry.date <= account.date)) continue;
+    const settled = entry.settled && entry.date <= current;
+    const date = settled ? entry.date : [entry.date, account.date, current].sort().at(-1);
+    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, settled});
+    if (settled) real += entry.cents;
   }
   if (scenario && scenario.date > account.date && scenario.date <= through) {
     const cents = budgetCents(scenario.montant);
@@ -165,15 +174,29 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     days.set(flow.date, day);
   }
   let overdraft = current <= account.date && opening < 0 ? account.date : null;
+  const timeline = [];
   for (const [date, day] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
     if (!overdraft && date > current && balance < 0) overdraft = current;
     balance += day.cents;
     personalBalance += day.personal;
+    timeline.push({date, cents: balance});
     if (!overdraft && date >= current && balance < 0) overdraft = date;
   }
   if (!overdraft && balance < 0) overdraft = current;
   return {real, forecast: balance, free: personalBalance,
-    overdraft, occurrences, linked};
+    overdraft, occurrences, linked, opening, timeline,
+    minimum: budgetMinimumBalance(opening, timeline, current < account.date ? account.date : current), flows};
+}
+
+function budgetMinimumBalance(opening, timeline, start) {
+  let balance = opening;
+  let minimum = Infinity;
+  for (const point of timeline) {
+    if (point.date > start && minimum === Infinity) minimum = balance;
+    balance = point.cents;
+    if (point.date >= start) minimum = Math.min(minimum, balance);
+  }
+  return Math.min(minimum, balance);
 }
 
 function budgetSalaryCycle(schedules, accountId, day, credits, dateOf) {

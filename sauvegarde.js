@@ -108,7 +108,7 @@ function mergeFinance(current, incoming) {
       }
       if ((typeof row === "string" || row.id == null || typeof row.id === "number") && take(counts, match)) continue;
       if (row?.id != null && ids.has(String(row.id))) {
-        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_rapprochements"].includes(key)) {
+        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
           conflicts++;
           continue;
         }
@@ -218,7 +218,7 @@ function restaurerDepuisIcloud() {
         setTimeout(() => previewFinanceRestore(incoming), 0);
       });
     } else {
-      previewFinanceRestore(legacyFinance(data));
+      return openFinanceMigration(data);
     }
   });
 }
@@ -231,7 +231,18 @@ async function restaurerPointFinance() {
       showToast("Aucun point de restauration disponible.");
       return;
     }
-    previewFinanceRestore(checkpoint);
+    openModal("Revenir au point local", '<p>Cette action restaure l’état exact enregistré avant la dernière restauration ou réinitialisation. L’état actuel deviendra le nouveau point local.</p><button class="balance-button" id="finance-confirm-checkpoint">Revenir à cet état</button>');
+    document.getElementById("finance-confirm-checkpoint").onclick = async event => {
+      event.target.disabled = true;
+      try {
+        await financeStore.write(validateFinance(checkpoint), true, true);
+        loadThemeSettings();
+        loadBudgetSettings();
+        refreshApp();
+        closeModal();
+        showToast("Point local restauré");
+      } catch (error) { showToast(error.message); }
+    };
   } catch (error) {
     showToast(error.message);
   }

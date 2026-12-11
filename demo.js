@@ -71,7 +71,7 @@ function initFinanceBeta() {
 
 async function resetFinanceDemo() {
   if (!financeDemoMode || !confirm("Rétablir les exemples fictifs et remplacer les modifications de cette démonstration ?")) return;
-  await financeStore.write(validateFinance(financeDemoData()), true);
+  await financeStore.write(validateFinance(financeDemoData()), true, true);
   window.moisSelectionne = getMoisActuel();
   clearFinanceScenario();
   loadBudgetSettings();

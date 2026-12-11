@@ -1,4 +1,3 @@
-console.log("epargne.js SYNC CLEAN ✅");
 
 // =========================
 // UTILS
@@ -7,7 +6,7 @@ console.log("epargne.js SYNC CLEAN ✅");
 function formatMois(moisStr){
 
   const [annee, mois] =
-    moisStr.split("-");
+    String(moisStr || "").split("-");
 
   const date =
     new Date(annee, mois - 1);
@@ -440,7 +439,7 @@ function validerEpargne(){
 
 if(!mois){
 
-  showToast?.("⚠️ Mois invalide");
+  showToast?.("Mois invalide");
 
   return;
 
@@ -449,7 +448,7 @@ if(!mois){
   // validation
   if(isNaN(montant) || montant <= 0){
 
-    showToast?.("⚠️ Montant invalide");
+    showToast?.("Montant invalide");
 
     return;
 
@@ -480,7 +479,7 @@ if(!mois){
 
   closeModal();
 
-  showToast?.("💶 Épargne ajoutée");
+  showToast?.("Épargne ajoutée");
 
 }
 
@@ -507,7 +506,7 @@ function validerRetraitEpargne(){
   // validation motif
   if(!motif){
 
-    showToast?.("⚠️ Motif du retrait obligatoire");
+    showToast?.("Motif du retrait obligatoire");
 
     return;
 
@@ -516,7 +515,7 @@ function validerRetraitEpargne(){
   // validation montant
   if(isNaN(montant) || montant <= 0){
 
-    showToast?.("⚠️ Montant invalide");
+    showToast?.("Montant invalide");
 
     return;
 
@@ -525,7 +524,7 @@ function validerRetraitEpargne(){
   // validation mois
   if(!mois){
 
-    showToast?.("⚠️ Mois invalide");
+    showToast?.("Mois invalide");
 
     return;
 
@@ -543,7 +542,7 @@ function validerRetraitEpargne(){
   if(montant > totalDisponible){
 
     showToast?.(
-      `⚠️ Épargne disponible : ${euro(totalDisponible)}`
+      `Épargne disponible : ${euro(totalDisponible)}`
     );
 
     return;
@@ -572,7 +571,7 @@ function validerRetraitEpargne(){
 
   closeModal();
 
-  showToast?.("💸 Retrait enregistré");
+  showToast?.("Retrait enregistré");
 
 }
 
@@ -635,7 +634,7 @@ function modifierEpargne(index){
         nouveauMontant <= 0
       ){
 
-        showToast?.("⚠️ Montant invalide");
+        showToast?.("Montant invalide");
 
         return;
 
@@ -652,7 +651,7 @@ function modifierEpargne(index){
 
       closeModal();
 
-      showToast?.("✏️ Épargne modifiée");
+      showToast?.("Épargne modifiée");
 
     });
 
@@ -670,7 +669,7 @@ function supprimerEpargne(index){
 
   refreshApp();
 
-  showToast?.("🗑️ Épargne supprimée");
+  showToast?.("Épargne supprimée");
 
 }
 
@@ -724,7 +723,7 @@ function openAddObjectifEpargne(){
 
       if(!nom || isNaN(cible) || cible <= 0){
 
-        showToast?.("⚠️ Données invalides");
+        showToast?.("Données invalides");
 
         return;
 
@@ -754,51 +753,11 @@ function openAddObjectifEpargne(){
 
       closeModal();
 
-      showToast?.("🎯 Objectif créé");
+      showToast?.("Objectif créé");
 
     });
 
 }
-
-function toggleEpargneMenu(){
-
-  const menu =
-    document.getElementById(
-      "epargneQuickMenu"
-    );
-
-  if(!menu) return;
-
-  menu.classList.toggle("show");
-
-}
-
-document.addEventListener(
-  "click",
-  (e) => {
-
-    const menu =
-      document.getElementById(
-        "epargneQuickMenu"
-      );
-
-    const wrapper =
-      document.querySelector(
-        ".epargne-add-wrapper"
-      );
-
-    if(
-      menu &&
-      wrapper &&
-      !wrapper.contains(e.target)
-    ){
-
-      menu.classList.remove("show");
-
-    }
-
-  }
-);
 
 function renderObjectifsEpargne(){
 
@@ -856,7 +815,7 @@ function renderObjectifsEpargne(){
     <div class="objectif-header">
 
       <div class="objectif-title">
-        ${escapeFinance(obj.emoji)} ${escapeFinance(obj.nom)}
+        ${balanceIcon("save")} ${escapeFinance(obj.nom)}
       </div>
 
     </div>
@@ -914,7 +873,7 @@ function renderObjectifsEpargne(){
     refreshApp();
 
     showToast?.(
-      "🗑️ Objectif supprimé"
+      "Objectif supprimé"
     );
 
   });
@@ -1055,7 +1014,7 @@ function ajouterObjectifEpargne(id){
           montant <= 0
         ){
           showToast?.(
-            "⚠️ Montant invalide"
+            "Montant invalide"
           );
           return;
         }
@@ -1072,7 +1031,7 @@ function ajouterObjectifEpargne(id){
         closeModal();
 
         showToast?.(
-          "💶 Objectif alimenté"
+          "Objectif alimenté"
         );
 
       }

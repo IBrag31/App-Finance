@@ -1,4 +1,3 @@
-console.log("atelier.js READY ✅");
 
 // =========================
 // DATA
@@ -36,7 +35,7 @@ function getAppareilsDuMois(){
 
   return window.atelier.filter(
 
-    a => a.date === mois
+    a => String(a.date || "").slice(0, 7) === mois
 
   );
 
@@ -139,64 +138,9 @@ function getMargeColor(marge){
 // ICONES
 // =========================
 
-function getAppareilIcon(nom){
-
-  const n =
-    String(nom || "")
-      .toLowerCase();
-
-  if(
-    n.includes("lave") ||
-    n.includes("machine")
-  ){
-    return "🧺";
-  }
-
-  if(
-    n.includes("frigo") ||
-    n.includes("réfrigérateur")
-  ){
-    return "🧊";
-  }
-
-  if(
-    n.includes("micro")
-  ){
-    return "📡";
-  }
-
-  if(
-    n.includes("aspirateur")
-  ){
-    return "🌀";
-  }
-
-  if(
-    n.includes("cafetière") ||
-    n.includes("cafe")
-  ){
-    return "☕";
-  }
-
-  if(
-    n.includes("four")
-  ){
-    return "🔥";
-  }
-
-  if(
-    n.includes("lave-vaisselle")
-  ){
-    return "🍽️";
-  }
-
-  return "🔧";
-
+function getAppareilIcon(nom) {
+  return balanceIcon(/iphone|tablet|ipad|téléphone|mac|ordinateur/i.test(String(nom)) ? "device" : "tools");
 }
-
-// =========================
-// RENDER
-// =========================
 
 function renderAtelier(){
 
@@ -265,7 +209,7 @@ function renderAtelier(){
       <div class="card">
 
         Aucun appareil
-        pour ce mois 📅
+        pour ce mois
 
       </div>
 
@@ -350,8 +294,8 @@ function renderAtelier(){
       "
     >
 
-      ${marge >= 0 ? "+" : ""}
-      ${euro(marge)}
+      ${Number(a.vente) > 0 ? (marge >= 0 ? "+" : "") + euro(marge) : "—"}
+      <small>${a.statut === "vendu" ? "Réalisé" : "Potentiel"}</small>
 
     </div>
 
@@ -373,13 +317,15 @@ function renderAtelier(){
 
     ${
       a.statut === "vendu"
-        ? "💰 Vendu"
+        ? "Vendu"
         : a.statut === "repare"
-        ? "✅ Réparé"
-        : "🔧 En réparation"
+        ? "Réparé"
+        : "En réparation"
     }
 
   </div>
+
+  <button class="balance-button atelier-link" type="button">Associer une transaction</button>
 
   <div class="atelier-infos">
 
@@ -391,6 +337,11 @@ function renderAtelier(){
     <div>
       Pièces :
       <strong>${euro(a.pieces)}</strong>
+    </div>
+
+    <div>
+      Frais annexes
+      <strong>${euro(a.frais || 0)}</strong>
     </div>
 
     <div>
@@ -408,6 +359,11 @@ function renderAtelier(){
 </div>
 
 `;
+
+row.querySelector(".atelier-link").onclick = event => {
+  event.stopPropagation();
+  showAtelierLinks(a);
+};
 
 row
   .querySelector(".atelier-edit")
@@ -571,11 +527,11 @@ function openAddAppareil(){
 >
 
   <div id="previewCoutTotal">
-    💰 Coût total : 0 €
+    Coût total : 0 €
   </div>
 
   <div id="previewMarge">
-    📈 Marge estimée : 0 €
+    Marge estimée : 0 €
   </div>
 
 </div>
@@ -586,15 +542,15 @@ function openAddAppareil(){
     >
 
       <option value="encours">
-        🔧 En cours
+        En cours
       </option>
 
       <option value="repare">
-        ✅ Réparé
+        Réparé
       </option>
 
       <option value="vendu">
-        💰 Vendu
+        Vendu
       </option>
 
     </select>
@@ -707,14 +663,14 @@ function updateAtelierPreview(prefix = ""){
   if(coutEl){
 
     coutEl.textContent =
-      `💰 Coût total : ${euro(coutTotal)}`;
+      `Coût total : ${euro(coutTotal)}`;
 
   }
 
   if(margeEl){
 
     margeEl.textContent =
-      `📈 Marge estimée : ${euro(marge)}`;
+      `Marge estimée : ${euro(marge)}`;
 
     margeEl.style.color =
       getMargeColor(marge);
@@ -771,10 +727,10 @@ function validerAppareil(){
   // validation
   if(
     !appareil ||
-    vente <= 0
+    [achat, pieces, frais, vente].some(value => !finiteFinance(value) || value < 0) || (statut === "vendu" && vente <= 0)
   ){
 
-    showToast?.("⚠️ Valeurs invalides");
+    showToast?.("Valeurs invalides");
 
     return;
 
@@ -812,7 +768,7 @@ function validerAppareil(){
 
   closeModal();
 
-  showToast?.("🛠️ Appareil ajouté");
+  showToast?.("Appareil ajouté");
 
 }
 
@@ -899,13 +855,13 @@ function voirDetailsAppareil(index){
         ${
           a.statut === "vendu"
 
-            ? "💰 Vendu"
+            ? "Vendu"
 
             : a.statut === "repare"
 
-            ? "✅ Réparé"
+            ? "Réparé"
 
-            : "🔧 En cours"
+            : "En cours"
         }
 
       </div>
@@ -1011,11 +967,11 @@ function modifierAppareil(index){
 >
 
   <div id="previewCoutTotal">
-    💰 Coût total : 0 €
+    Coût total : 0 €
   </div>
 
   <div id="previewMarge">
-    📈 Marge estimée : 0 €
+    Marge estimée : 0 €
   </div>
 
 </div>
@@ -1029,21 +985,21 @@ function modifierAppareil(index){
         value="encours"
         ${a.statut === "encours" ? "selected" : ""}
       >
-        🔧 En cours
+        En cours
       </option>
 
       <option
         value="repare"
         ${a.statut === "repare" ? "selected" : ""}
       >
-        ✅ Réparé
+        Réparé
       </option>
 
       <option
         value="vendu"
         ${a.statut === "vendu" ? "selected" : ""}
       >
-        💰 Vendu
+        Vendu
       </option>
 
     </select>
@@ -1135,10 +1091,10 @@ function modifierAppareil(index){
       // validation
       if(
         !appareil ||
-        vente <= 0
+        [achat, pieces, frais, vente].some(value => !finiteFinance(value) || value < 0) || (statut === "vendu" && vente <= 0)
       ){
 
-        showToast?.("⚠️ Valeurs invalides");
+        showToast?.("Valeurs invalides");
 
         return;
 
@@ -1169,7 +1125,7 @@ function modifierAppareil(index){
 
       closeModal();
 
-      showToast?.("✏️ Appareil modifié");
+      showToast?.("Appareil modifié");
 
     });
 
@@ -1187,7 +1143,7 @@ function supprimerAppareil(index){
 
   refreshApp();
 
-  showToast?.("🗑️ Appareil supprimé");
+  showToast?.("Appareil supprimé");
 
 }
 

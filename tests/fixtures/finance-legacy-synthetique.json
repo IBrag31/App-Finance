@@ -1,0 +1,25 @@
+{
+  "revenus": [
+    {"id": 31000.25, "nom": "Salaire fictif migration", "montant": 1850.25, "mois": "2026-03", "moisBudget": "2026-04"}
+  ],
+  "depenses": [
+    {"nom": "Assurance fictive", "montant": 48.26, "type": "fixe", "categorie": "🏠 Charges fictives", "commun": false},
+    {"id": 31001.125, "nom": "Courses fictives migration", "montant": 83.64, "type": "CB", "categorie": "🥕 Courses fictives", "commun": true, "date": "  03/04/2026   09:14  ", "mois": "2026-04", "carte": "Fortuneo"},
+    {"id": 31002.625, "nom": "Courses fictives migration", "montant": 83.64, "type": "CB", "categorie": "🥕 Courses fictives", "commun": true, "date": "2026-04-03T09:14:00+02:00", "carte": "Visa Classic"},
+    {"nom": "Déjeuner fictif migration", "montant": 14.45, "type": "CB", "categorie": "Repas fictifs", "commun": false, "date": "2026-04-06", "carte": "Swile"}
+  ],
+  "epargne": [
+    {"id": 31003, "type": "versement", "montant": 140.4, "mois": "2026-03"},
+    {"id": 31004, "type": "retrait", "montant": 20.25, "mois": "2026-04", "motif": "Motif fictif"}
+  ],
+  "especes": 53.42,
+  "atelier": [
+    {"id": 31005, "appareil": "Téléphone fictif migration", "achat": 100.25, "pieces": 22.4, "frais": 5.35, "vente": 175, "statut": "vendu", "date": "2026-04"},
+    {"id": 31006, "appareil": "Tablette fictive en cours", "achat": 20, "pieces": 10, "vente": 70, "statut": "encours", "date": "2026-04"},
+    {"id": 31007, "appareil": "Tablette fictive réparée", "achat": 25, "pieces": 10, "frais": 5, "vente": 85, "statut": "repare", "date": "2026-04"}
+  ],
+  "objectifsBudget": {"revenus": "1800.50", "depenses": "1300", "epargne": "150"},
+  "objectifsEpargne": [{"id": 31008, "nom": "Cagnotte fictive", "montant": 100, "cible": 800, "emoji": "🌱"}],
+  "categoriesPersonnalisees": ["🥕 Courses fictives", "Atelier fictif"],
+  "theme": "dark"
+}

@@ -219,3 +219,46 @@ body.theme-light .balance-metrics #depensesDisplay { color: #795919; }
 @media (min-width: 1120px) {
   .finance-balances .finance-list .balance-account-compact { display: none; }
 }
+
+/* Surfaces communes des modules et formulaires historiques */
+.balance-category-icon { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .45em; color: var(--color-revenus); }
+body.theme-light .balance-category-icon { color: #075e43; }
+.section-scroll { gap: 20px; }
+.section-scroll > .finance-panel + .finance-panel { margin-top: 4px; }
+.finance-panel, .card, .modal-box { padding: clamp(16px, 2vw, 20px); }
+.balance-metrics .card h2 { font-size: .92rem; color: var(--text-secondary); font-weight: 650; }
+.balance-metrics .card > strong { display: block; margin-top: .35rem; }
+.modal-box { background: var(--card-bg); color: var(--text-primary); border: 1px solid var(--card-border); backdrop-filter: blur(20px); }
+body.theme-light .modal-box { background: var(--card-bg); }
+.modal-header { padding-bottom: .65rem; }
+.modal-input, .balance-filters input, .balance-filters select {
+  min-width: 0; max-width: 100%; color: var(--text-primary); background: var(--bg-main);
+  border: 1px solid var(--card-border); border-radius: 12px; min-height: 44px; padding: .5rem .65rem;
+}
+body.theme-light .modal-input { color: var(--text-primary); background: var(--bg-main); }
+.modal-input::placeholder { color: var(--text-secondary); opacity: 1; }
+#modalContent { overflow-wrap: anywhere; }
+#modalContent fieldset { margin-block: .8rem; border: 1px solid var(--card-border); padding: 14px; border-radius: 14px; min-width: 0; }
+#modalContent fieldset legend { font-weight: 660; padding-inline: .35rem; }
+#modalContent p { margin-block: .55rem; }
+#modalContent label { display: block; margin-block: .38rem; }
+#modalContent [type="checkbox"] { accent-color: var(--balance-primary); }
+#modalContent .modal-button, .action-btn-liquid { border-radius: 13px; font-weight: 650; }
+#modalContent .modal-button { background: var(--balance-mint); color: var(--balance-emerald); min-height: 44px; }
+.balance-inline-actions, .balance-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; margin-block: .65rem; }
+.balance-filters > label { display: grid; min-width: 0; gap: .2rem; font-size: .85rem; }
+.balance-filters input, .balance-filters select { max-width: min(100%, 16rem); }
+.finance-panel p + ul { margin-top: .65rem; }
+:is(.atelier-content, .depense-content, .epargne-content, .objectif-content, .revenu-content) {
+  background: var(--card-bg); border: 1px solid var(--card-border); color: var(--text-primary);
+}
+body.theme-light :is(.atelier-content, .depense-content, .epargne-content, .objectif-content, .revenu-content) {
+  background: var(--card-bg); color: var(--text-primary);
+}
+.atelier-marge > small { display: block; color: var(--text-secondary); font-weight: 500; }
+.atelier-link { margin-block: .5rem; }
+#epargneTotalePage { color: var(--balance-mint); }
+#balance-expense-list li > div, #revenusList li > div { flex-basis: 18rem; }
+#epargneHistoriqueTotal { color: var(--balance-mint) !important; }
+body.theme-light #epargneHistoriqueTotal { color: var(--balance-emerald) !important; }
+.balance-nav [data-glyph] svg { color: inherit; }

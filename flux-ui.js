@@ -21,7 +21,7 @@ function financeWriteTransfers(rows) {
   return financeStore.write({finance_virements: JSON.stringify(rows)});
 }
 
-function editFinanceTransfer(transfer) {
+function editFinanceTransfer(transfer, preset = {}) {
   if (financeAccounts().length < 2) {
     showToast("Ajoutez au moins deux comptes.");
     return;
@@ -29,11 +29,11 @@ function editFinanceTransfer(transfer) {
   const today = financeFlowDate();
   const linked = Boolean(transfer?.debitId || transfer?.creditId);
   financePlannerForm(transfer ? "Modifier le virement" : "Nouveau virement interne", `
-    <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(transfer?.nom || "Virement interne")}"></label>
+    <label>Libellé ou motif <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(transfer?.nom || preset.nom || "Virement interne")}"></label>
     <fieldset class="balance-flux-fieldset" ${linked ? "disabled" : ""}>
       <legend>Comptes et dates d’opération</legend>
-      <label>Compte débité <select class="modal-input" name="source" required>${accountOptionsFinance(transfer?.source || balanceState.account)}</select></label>
-      <label>Compte crédité <select class="modal-input" name="destination" required>${accountOptionsFinance(transfer?.destination)}</select></label>
+      <label>Compte débité <select class="modal-input" name="source" required>${accountOptionsFinance(transfer?.source || preset.source || balanceState.account)}</select></label>
+      <label>Compte crédité <select class="modal-input" name="destination" required>${accountOptionsFinance(transfer?.destination || preset.destination)}</select></label>
       <label>Montant (€) <input class="modal-input" name="montant" type="number" step="0.01" min="0.01" required value="${escapeFinance(transfer?.montant)}"></label>
       <label>Date du débit <input class="modal-input" name="debit" type="date" required value="${transfer?.debit || today}"></label>
       <label>Date du crédit <input class="modal-input" name="credit" type="date" required value="${transfer?.credit || today}"></label>

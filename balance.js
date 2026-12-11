@@ -195,6 +195,9 @@ function inspectBalanceChart(index) {
 }
 
 function initBalanceUI() {
+  for (const control of document.querySelectorAll("[data-continuity-icon]")) {
+    control.insertAdjacentHTML("afterbegin", balanceIcon(control.dataset.continuityIcon));
+  }
   const glyphs = {
     home: '<path d="m3 10 9-7 9 7v10H3z M9 20v-6h6v6"/>',
     wallet: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/>',

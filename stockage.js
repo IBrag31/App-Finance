@@ -10,7 +10,10 @@ const financeLists = {
   finance_comptes: "comptes",
   finance_echeances: "echeances",
   finance_virements: "virements",
-  finance_rapprochements: "rapprochements"
+  finance_rapprochements: "rapprochements",
+  finance_migrations: "migrations",
+  finance_cash_history: "historiqueEspeces",
+  finance_category_icons: "iconesCategories"
 };
 const financeScalars = ["especes", "objectifRevenus", "objectifDepenses", "objectifEpargne", "finance_theme"];
 const financeKeys = [...Object.keys(financeLists), ...financeScalars];
@@ -57,6 +60,9 @@ function validateFinance(data) {
         if (key === "finance_echeances") validateBudgetSchedule(row);
         if (key === "finance_virements") validateFinanceTransfer(row);
         if (key === "finance_rapprochements") validateFinanceStatement(row);
+        if (key === "finance_migrations" && (typeof row.id !== "string" || !["ignorer", "importer"].includes(row.decision))) throw Error("Décision de migration invalide");
+        if (key === "finance_cash_history" && (!validDateFinance(row.date) || !Number.isSafeInteger(row.delta) || !Number.isSafeInteger(row.solde))) throw Error("Historique des espèces invalide");
+        if (key === "finance_category_icons" && (typeof row.nom !== "string" || typeof row.icone !== "string")) throw Error("Icône de catégorie invalide");
         if (key === "finance_comptes" && row.usage != null && !Object.hasOwn(financeAccountRoles, row.usage)) throw Error("Usage de compte invalide");
       }
     } else if (key === "finance_theme" ? !["auto", "light", "dark"].includes(data[key]) : !finiteFinance(data[key])) {
@@ -81,7 +87,7 @@ function validDateFinance(date) {
 function identifyFinance(data) {
   const seen = new Set();
   for (const key of Object.keys(financeLists)) {
-    if (!data[key] || key === "categoriesFinance") continue;
+    if (!data[key] || ["categoriesFinance", "finance_migrations"].includes(key)) continue;
     const rows = JSON.parse(data[key]);
     for (const row of rows) {
       if (row.id == null || row.id === "" || seen.has(String(row.id))) {
@@ -159,8 +165,8 @@ const financeStore = (() => {
     setItem(key, value) {
       this.write({[key]: String(value)});
     },
-    write(patch, checkpoint = false) {
-      values = {...values, ...patch};
+    write(patch, checkpoint = false, replace = false) {
+      values = replace ? {...patch} : {...values, ...patch};
       const next = values;
       const operation = pending.then(() => {
         if (failure) throw failure;

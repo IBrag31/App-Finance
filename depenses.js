@@ -1,4 +1,3 @@
-console.log("depenses.js SYNC CLEAN ✅");
 
 // =========================
 // CALCULS
@@ -24,30 +23,9 @@ function calculTotalDepenses(){
 // TOTAL DEPENSES MOIS
 // =========================
 
-function calculTotalDepensesMois(){
-
-  return financeExternal(window.depensesDetail).reduce((sum, d) => {
-
-    const valeur = budgetExpenseAmount(d);
-
-    // Les dépenses CB ne comptent
-    // que pour le mois sélectionné
-    if(d.type === "CB"){
-
-      return d.mois === getMoisBudget()
-
-        ? sum + valeur
-
-        : sum;
-
-    }
-
-    // Les dépenses fixes et variables
-    // restent permanentes
-    return sum + valeur;
-
-  }, 0);
-
+function calculTotalDepensesMois() {
+  return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() &&
+    (financeDate(row) || row.type !== "fixe")).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
 }
 
 // =========================
@@ -147,7 +125,7 @@ opacity:.7;
 font-size:12px;
 margin-top:2px;
 ">
-${escapeFinance(d.categorie || "📦 Autre")}
+${balanceIcon(financeCategoryIcon(d.categorie || "📦 Autre"))}${escapeFinance(balancePlainLabel(d.categorie || "📦 Autre"))}
 </div>
 
     ${
@@ -158,7 +136,7 @@ ${escapeFinance(d.categorie || "📦 Autre")}
             font-size:12px;
             margin-top:2px;
           ">
-            👥 Dépense commune
+            Dépense commune
           </div>
         `
         : ""
@@ -414,7 +392,7 @@ document
   // validation
   if(!nom || isNaN(montant) || montant <= 0){
 
-    showToast?.("⚠️ Valeur invalide");
+    showToast?.("Valeur invalide");
 
     return;
 
@@ -457,7 +435,7 @@ document
 
   closeModal();
 
-  showToast?.("💸 Dépense ajoutée");
+  showToast?.("Dépense ajoutée");
 
 }
 
@@ -489,11 +467,11 @@ function openAddDepense(){
     >
 
       <option value="fixe">
-        📦 Fixe
+        Fixe
       </option>
 
       <option value="variable">
-        🛒 Variable
+        Variable
       </option>
 
       <option value="recurrente">Récurrente</option>
@@ -509,7 +487,7 @@ function openAddDepense(){
       ${window.getCategoriesFinance().map(cat => `
 
         <option value="${escapeFinance(cat)}">
-          ${escapeFinance(cat)}
+          ${escapeFinance(balancePlainLabel(cat))}
         </option>
 
       `).join("")}
@@ -607,14 +585,14 @@ function modifierDepense(index){
           value="fixe"
           ${depense.type === "fixe" ? "selected" : ""}
         >
-          📦 Fixe
+          Fixe
         </option>
 
         <option
           value="variable"
           ${depense.type === "variable" ? "selected" : ""}
         >
-          🛒 Variable
+          Variable
         </option>
 
         <option value="recurrente" ${depense.type === "recurrente" ? "selected" : ""}>Récurrente</option>
@@ -657,7 +635,7 @@ function modifierDepense(index){
       value="${escapeFinance(cat)}"
       ${depense.categorie === cat ? "selected" : ""}
     >
-      ${escapeFinance(cat)}
+      ${escapeFinance(balancePlainLabel(cat))}
     </option>
 
   `).join("")}
@@ -733,7 +711,7 @@ function modifierDepense(index){
         nouveauMontant <= 0
       ){
 
-        showToast?.("⚠️ Valeur invalide");
+        showToast?.("Valeur invalide");
 
         return;
 
@@ -775,7 +753,7 @@ function modifierDepense(index){
 
       closeModal();
 
-      showToast?.("✏️ Dépense modifiée");
+      showToast?.("Dépense modifiée");
 
     });
 
@@ -792,7 +770,7 @@ function supprimerDepense(index){
   saveAll();
   refreshApp();
 
-  showToast?.("🗑️ Dépense supprimée");
+  showToast?.("Dépense supprimée");
   
 }
 

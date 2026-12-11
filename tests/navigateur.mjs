@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {cp, mkdir, readdir, writeFile} from "node:fs/promises";
+import {cp, mkdir, readFile, readdir, writeFile} from "node:fs/promises";
 import {join} from "node:path";
 
 const endpoint = process.env.FINANCE_CDP || "http://127.0.0.1:9331";
@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v4"), "cache bêta");
+      check(await caches.has("financeplus-beta-v5"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -463,6 +463,97 @@ try {
       showSection("resume");
     `);
 
+    const legacy = JSON.parse(await readFile(new URL("./fixtures/finance-legacy-synthetique.json", import.meta.url), "utf8"));
+    await browserTest("assistant historique, ambiguïtés, affectations et réimportation", `
+      const legacy = ${JSON.stringify(legacy)};
+      const base = financeStore.snapshot();
+      const contents = await prepareFinanceMigration({}, legacy);
+      check(contents.rows.some(item => item.ambiguity), "doublon potentiel");
+      check(contents.rows.find(item => item.payment === "Swile").row.date === "2026-04-06", "Swile reconnu");
+      check(contents.rows.find(item => item.payment === "Fortuneo").row.date === "2026-04-03", "date française");
+      check(contents.rows.find(item => item.payment === "Visa Classic").row.heure === "09:14:00", "date ISO et heure");
+      const decisions = new Map(contents.rows.filter(item => item.ambiguity).map(item => [item.id, {decision: "ignorer"}]));
+      const initial = financeMigrationPayload(contents, decisions);
+      check(initial.objectifRevenus === "1800.50" && initial.especes === "53.42", "montants historiques");
+      check(JSON.parse(initial.categoriesFinance).includes("🥕 Courses fictives"), "catégories intactes");
+      check(!Object.hasOwn(JSON.parse(initial.epargneHistorique)[0], "date"), "aucune valeur inventée");
+      await openFinanceMigration(legacy);
+      const form = document.getElementById("migration-form");
+      form.elements.nom.value = "Compte test migration";
+      form.elements.solde.value = "640";
+      form.elements.date.value = "2026-04-05";
+      document.getElementById("migration-add-account").click();
+      const select = form.querySelector('[data-migration-payment="Fortuneo"]');
+      select.selectedIndex = select.options.length - 1;
+      check(form.querySelector('select[name^="decision-"]').required, "confirmation requise");
+      for (const decision of form.querySelectorAll('select[name^="decision-"]')) decision.value = "ignorer";
+      form.elements.confirm.checked = true;
+      form.requestSubmit();
+      for (let attempt = 0; attempt < 50 && !financeStore.getItem("finance_migrations"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      await financeStore.settled();
+      check(document.getElementById("appModal").classList.contains("hidden"), "restauration terminée");
+      const expense = window.depensesDetail.find(row => row.nom === "Courses fictives migration");
+      const swile = window.depensesDetail.find(row => row.nom === "Déjeuner fictif migration");
+      const revenue = window.revenusDetail.find(row => row.nom === "Salaire fictif migration");
+      const account = financeAccounts().find(row => row.nom === "Compte test migration");
+      check(expense && expense.id.startsWith("finance-legacy-") && expense.financeLegacyId === 31001.125, "identifiant stable");
+      check(budgetExpenseAmount(expense) === 41.82, "quote-part historique");
+      check(expense.compteId === account.id && !swile.compteId, "affectations confirmées");
+      check(revenue.mois === "2026-03" && revenue.moisBudget === "2026-04", "mois distincts");
+      check(financeBankReconciliation(account, "2026-04-06", 64000, financeFlowData()).calcule === 64000, "référence sans double compte");
+      check(window.epargneHistorique.some(row => row.type === "retrait" && row.motif === "Motif fictif"), "retrait historique");
+      check(calculMarge(window.atelier.find(row => row.appareil === "Téléphone fictif migration")) === 47, "marge");
+      const again = await prepareFinanceMigration(financeStore.snapshot(), legacy);
+      check(again.rows.every(row => row.processed), "même fichier déjà traité");
+      check(!financeMigrationPayload(again, new Map()).depensesDetail, "aucune réécriture après réimport");
+      const before = await financeStore.checkpoint();
+      check(canonicalFinance(before) === canonicalFinance(base), "point avant restauration");
+      showSection("revenus");
+      modifierRevenu(revenue);
+      const income = document.getElementById("finance-planner-form");
+      income.elements.moisBudget.value = "2026-05";
+      income.requestSubmit();
+      await financeStore.settled();
+      check(window.revenusDetail.find(row => row.id === revenue.id).moisBudget === "2026-05", "mois budgétaire modifiable");
+      showSection("epargne");
+      const cashStart = window.especes;
+      editEspeces("ajout");
+      const cash = document.getElementById("finance-planner-form");
+      cash.elements.montant.value = "12.34";
+      cash.requestSubmit();
+      await financeStore.settled();
+      check(financeCashHistory().at(-1).delta === 1234, "historique espèces");
+      editEspeces("retrait");
+      const withdrawal = document.getElementById("finance-planner-form");
+      withdrawal.elements.montant.value = "2.34";
+      withdrawal.requestSubmit();
+      await financeStore.settled();
+      check(financeCashHistory().at(-1).delta === -234, "retrait d’espèces");
+      const tracked = window.atelier.find(row => row.appareil === "Téléphone fictif migration");
+      const eligibleIncome = window.revenusDetail.find(row => row.id === revenue.id);
+      showAtelierLinks(tracked);
+      const atelier = document.getElementById("finance-planner-form");
+      const transactions = window.revenusDetail.length + window.depensesDetail.length;
+      atelier.elements.vente.value = eligibleIncome.id;
+      atelier.requestSubmit();
+      await financeStore.settled();
+      check(window.atelier.find(row => row.id === tracked.id).venteTransactionId === eligibleIncome.id &&
+        window.revenusDetail.length + window.depensesDetail.length === transactions, "liaison Atelier sans écriture bancaire");
+      await financeStore.write(base, true, true);
+      refreshApp();
+      check(!financeStore.getItem("finance_migrations") && window.especes === cashStart, "retour exact aux données précédentes");
+    `);
+
+    await browserTest("navigation sur les modules historiques et le menu Plus", `
+      for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",
+        "credits","analyses","intelligence","importation","sauvegardes","settings","apropos"]) {
+        showSection(section);
+        check(document.querySelector(".section.active").id === "section-" + section, "navigation " + section);
+        check(!document.querySelector(".section.active").inert, "panneau interactif " + section);
+      }
+      showSection("resume");
+    `);
+
     await evaluate("document.activeElement.blur()");
     await until("Number(getComputedStyle(document.getElementById('toast')).opacity) < 0.02");
     await cdp("Page.navigate", {url: new URL("index.html?demo=1", url).href});
@@ -485,11 +576,29 @@ try {
         check(document.documentElement.scrollWidth <= innerWidth + 1, "sans débordement horizontal");
         check(hero.getBoundingClientRect().width > 250 && document.querySelector("#balance-chart svg"), "contenu principal visible");
         check(parseFloat(getComputedStyle(document.getElementById("section-resume")).animationDuration) < .001, "animations réduites");
+        for (const page of ["revenus", "depenses", "epargne", "atelier", "plus", "settings"]) {
+          showSection(page);
+          const active = document.querySelector(".section.active");
+          check(active.scrollWidth <= active.clientWidth + 1, "sans débordement : " + page);
+        }
+        showSection("resume");
+        document.activeElement.blur();
       `);
       if (output) {
         const screenshot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
         await writeFile(join(output, "balance-" + device + ".png"), Buffer.from(screenshot.data, "base64"));
         if (device === "mac") {
+          for (const view of ["revenus", "depenses", "epargne", "atelier", "plus"]) {
+            await evaluate(`showSection("${view}"); document.activeElement.blur()`);
+            const shot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+            await writeFile(join(output, "balance-" + view + ".png"), Buffer.from(shot.data, "base64"));
+          }
+        }
+        if (device === "mac") {
+          await evaluate(`openFinanceMigration(${JSON.stringify(legacy)})`);
+          const migration = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+          await writeFile(join(output, "balance-migration.png"), Buffer.from(migration.data, "base64"));
+          await evaluate("closeModal()");
           await evaluate("showSection('comptes'); document.activeElement.blur()");
           const accounts = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
           await writeFile(join(output, "balance-comptes.png"), Buffer.from(accounts.data, "base64"));

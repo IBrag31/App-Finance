@@ -193,9 +193,12 @@
 
   renderObjectifsEpargne?.();
 
-  renderEspeces?.();
+  renderContinuitySavings();
+  renderContinuityExpenses();
 
   renderAtelier?.();
+  document.getElementById("balance-atelier-month").value = getMoisBudget();
+  renderContinuityAtelier();
 
   renderCategoriesFinance?.();
 
@@ -527,14 +530,7 @@
 
     financeExternal(window.depensesDetail).forEach(d => {
 
-      // Les transactions Apple Pay ne comptent
-      // que pour le mois sélectionné
-      if(
-        d.type === "CB" &&
-        d.mois !== getMoisBudget()
-      ){
-        return;
-      }
+      if (financeExpensePeriod(d) !== getMoisBudget() || (d.type === "fixe" && !financeDate(d))) return;
 
       const categorie =
         d.categorie || "📦 Autre";
@@ -593,7 +589,7 @@
     >
 
       <div>
-        <strong>${escapeFinance(categorie)}</strong>
+        <strong>${balanceIcon(financeCategoryIcon(categorie))}${escapeFinance(balancePlainLabel(categorie))}</strong>
       </div>
 
       <div>
@@ -789,7 +785,7 @@
       : 0;
 
     const epargneTotale =
-    getTotalEpargne() + window.especes;
+    balanceSavingsTotal();
 
     const epargneMois =
       getEpargneDuMois(mois);
@@ -963,21 +959,7 @@
       euro(epargneTotale)
     );
 
-    // style épargne
-    const ep =
-      document.getElementById(
-        "epargneTotalePage"
-      );
 
-    if(ep){
-
-      ep.style.color = "#3b82f6";
-
-      ep.style.fontSize = "28px";
-
-      ep.style.fontWeight = "700";
-
-    }
 
   }
 
@@ -1386,7 +1368,7 @@
             "
           >
 
-            <span>${escapeFinance(cat)}</span>
+            <span>${balanceIcon(financeCategoryIcon(cat))}${escapeFinance(balancePlainLabel(cat))}</span>
 
             <button
               onclick="

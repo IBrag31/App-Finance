@@ -1,6 +1,13 @@
 "use strict";
 
 function dateImportFinance(value) {
+  value = value.trim().replace(/\s+/g, " ");
+  const iso = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/.exec(value);
+  if (iso) {
+    const [, date, hour, minute, second = "00"] = iso;
+    return validDateFinance(date) && +hour <= 23 && +minute <= 59 && +second <= 59
+      ? {date, heure: [hour, minute, second].join(":")} : null;
+  }
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value);
   if (!match) return validDateFinance(value) ? {date: value, heure: ""} : null;
   const [, day, month, year, hour, minute, second = "00"] = match;

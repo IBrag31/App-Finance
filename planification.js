@@ -72,7 +72,7 @@ function financePlannerForm(title, body, save) {
   const form = document.getElementById("finance-planner-form");
   form.onsubmit = async event => {
     event.preventDefault();
-    const button = form.querySelector("button");
+    const button = form.querySelector('button:not([type="button"])');
     button.disabled = true;
     try {
       await save(new FormData(form));

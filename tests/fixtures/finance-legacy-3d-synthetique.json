@@ -1,0 +1,1543 @@
+{
+  "revenus": [
+    {
+      "id": 31000.25,
+      "nom": "Salaire fictif migration",
+      "montant": 1850.25,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40000.25,
+      "nom": "Revenu d’essai 1",
+      "montant": 50.0,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40001.25,
+      "nom": "Revenu d’essai 2",
+      "montant": 53.11,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40002.25,
+      "nom": "Revenu d’essai 3",
+      "montant": 56.22,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40003.25,
+      "nom": "Revenu d’essai 4",
+      "montant": 59.33,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40004.25,
+      "nom": "Revenu d’essai 5",
+      "montant": 62.44,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40005.25,
+      "nom": "Revenu d’essai 6",
+      "montant": 65.55,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40006.25,
+      "nom": "Revenu d’essai 7",
+      "montant": 68.66,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40007.25,
+      "nom": "Revenu d’essai 8",
+      "montant": 71.77,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40008.25,
+      "nom": "Revenu d’essai 9",
+      "montant": 74.88,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    }
+  ],
+  "depenses": [
+    {
+      "nom": "Assurance fictive",
+      "montant": 48.26,
+      "type": "fixe",
+      "categorie": "🏠 Charges fictives",
+      "commun": false
+    },
+    {
+      "id": 31001.125,
+      "nom": "Courses fictives migration",
+      "montant": 83.64,
+      "type": "CB",
+      "categorie": "🥕 Courses fictives",
+      "commun": true,
+      "date": "  03/04/2026   09:14  ",
+      "mois": "2026-04",
+      "carte": "Fortuneo"
+    },
+    {
+      "id": 31002.625,
+      "nom": "Courses fictives migration",
+      "montant": 83.64,
+      "type": "CB",
+      "categorie": "🥕 Courses fictives",
+      "commun": true,
+      "date": "2026-04-03T09:14:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Déjeuner fictif migration",
+      "montant": 14.45,
+      "type": "CB",
+      "categorie": "Repas fictifs",
+      "commun": false,
+      "date": "2026-04-06",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50001.125,
+      "date": " 02/04/2026   09:01 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50002.125,
+      "date": "2026-04-03T09:02:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50003.125,
+      "date": " 04/04/2026   09:03 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50004.125,
+      "date": "2026-04-05T09:04:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50005.125
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50006.125,
+      "date": "2026-04-07T09:06:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 08/04/2026   09:07 "
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50008.125,
+      "date": "2026-04-09T09:08:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50009.125,
+      "date": " 10/04/2026   09:09 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50010.125
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50011.125,
+      "date": " 12/04/2026   09:11 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50012.125,
+      "date": "2026-04-13T09:12:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50013.125,
+      "date": " 14/04/2026   09:13 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": "2026-04-15T09:14:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50015.125,
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50016.125,
+      "date": "2026-04-17T09:16:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50017.125,
+      "date": " 18/04/2026   09:17 "
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50018.125,
+      "date": "2026-04-19T09:18:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50019.125,
+      "date": " 20/04/2026   09:19 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50020.125
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 22/04/2026   09:21 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50022.125,
+      "date": "2026-04-01T09:22:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50023.125,
+      "date": " 02/04/2026   09:23 "
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50024.125,
+      "date": "2026-04-03T09:24:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50025.125
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50026.125,
+      "date": "2026-04-05T09:26:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50027.125,
+      "date": " 06/04/2026   09:27 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": "2026-04-07T09:28:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50029.125,
+      "date": " 08/04/2026   09:29 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50030.125,
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50031.125,
+      "date": " 10/04/2026   09:31 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50032.125,
+      "date": "2026-04-11T09:32:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50033.125,
+      "date": " 12/04/2026   09:33 ",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50034.125,
+      "date": "2026-04-13T09:34:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04"
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50036.125,
+      "date": "2026-04-15T09:36:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50037.125,
+      "date": " 16/04/2026   09:37 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50038.125,
+      "date": "2026-04-17T09:38:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50039.125,
+      "date": " 18/04/2026   09:39 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50040.125
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50041.125,
+      "date": " 20/04/2026   09:41 "
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "date": "2026-04-21T09:42:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50043.125,
+      "date": " 22/04/2026   09:43 "
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50044.125,
+      "date": "2026-04-01T09:44:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50045.125,
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50046.125,
+      "date": "2026-04-03T09:46:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50047.125,
+      "date": " 04/04/2026   09:47 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50048.125,
+      "date": "2026-04-05T09:48:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 06/04/2026   09:49 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50050.125
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50051.125,
+      "date": " 08/04/2026   09:51 ",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50052.125,
+      "date": "2026-04-09T09:52:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50053.125,
+      "date": " 10/04/2026   09:53 "
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50054.125,
+      "date": "2026-04-11T09:54:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50055.125
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": "2026-04-13T09:56:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50057.125,
+      "date": " 14/04/2026   09:57 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50058.125,
+      "date": "2026-04-15T09:58:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50059.125,
+      "date": " 16/04/2026   09:59 "
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50060.125,
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50061.125,
+      "date": " 18/04/2026   09:01 "
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50062.125,
+      "date": "2026-04-19T09:02:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 20/04/2026   09:03 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50064.125,
+      "date": "2026-04-21T09:04:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50065.125
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50066.125,
+      "date": "2026-04-01T09:06:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50067.125,
+      "date": " 02/04/2026   09:07 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50068.125,
+      "date": "2026-04-03T09:08:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50069.125,
+      "date": " 04/04/2026   09:09 ",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50071.125,
+      "date": " 06/04/2026   09:11 "
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50072.125,
+      "date": "2026-04-07T09:12:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50073.125,
+      "date": " 08/04/2026   09:13 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50074.125,
+      "date": "2026-04-09T09:14:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50075.125,
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50076.125,
+      "date": "2026-04-11T09:16:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 12/04/2026   09:17 "
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50078.125,
+      "date": "2026-04-13T09:18:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50079.125,
+      "date": " 14/04/2026   09:19 "
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50080.125
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50081.125,
+      "date": " 16/04/2026   09:21 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50082.125,
+      "date": "2026-04-17T09:22:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50083.125,
+      "date": " 18/04/2026   09:23 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "date": "2026-04-19T09:24:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50085.125
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50086.125,
+      "date": "2026-04-21T09:26:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50087.125,
+      "date": " 22/04/2026   09:27 ",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50088.125,
+      "date": "2026-04-01T09:28:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50089.125,
+      "date": " 02/04/2026   09:29 "
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50090.125,
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 04/04/2026   09:31 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50092.125,
+      "date": "2026-04-05T09:32:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50093.125,
+      "date": " 06/04/2026   09:33 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50094.125,
+      "date": "2026-04-07T09:34:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50095.125
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50096.125,
+      "date": "2026-04-09T09:36:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50097.125,
+      "date": " 10/04/2026   09:37 "
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": "2026-04-11T09:38:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50099.125,
+      "date": " 12/04/2026   09:39 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50100.125
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50101.125,
+      "date": " 14/04/2026   09:41 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50102.125,
+      "date": "2026-04-15T09:42:00+02:00",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50103.125,
+      "date": " 16/04/2026   09:43 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50104.125,
+      "date": "2026-04-17T09:44:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50106.125,
+      "date": "2026-04-19T09:46:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50107.125,
+      "date": " 20/04/2026   09:47 "
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50108.125,
+      "date": "2026-04-21T09:48:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50109.125,
+      "date": " 22/04/2026   09:49 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50110.125
+    },
+    {
+      "nom": "Commerce d’essai 4",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50111.125,
+      "date": " 02/04/2026   09:51 ",
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 5",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": "2026-04-03T09:52:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 6",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50113.125,
+      "date": " 04/04/2026   09:53 "
+    },
+    {
+      "nom": "Commerce d’essai 7",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50114.125,
+      "date": "2026-04-05T09:54:00+02:00",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 8",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50115.125
+    },
+    {
+      "nom": "Commerce d’essai 9",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50116.125,
+      "date": "2026-04-07T09:56:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 10",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50117.125,
+      "date": " 08/04/2026   09:57 ",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 11",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50118.125,
+      "date": "2026-04-09T09:58:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 12",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "date": " 10/04/2026   09:59 "
+    },
+    {
+      "nom": "Commerce d’essai 13",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "id": 50120.125,
+      "carte": "Visa Classic"
+    },
+    {
+      "nom": "Commerce d’essai 14",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50121.125,
+      "date": " 12/04/2026   09:01 "
+    },
+    {
+      "nom": "Commerce d’essai 15",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50122.125,
+      "date": "2026-04-13T09:02:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 16",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50123.125,
+      "date": " 14/04/2026   09:03 ",
+      "carte": "Swile"
+    },
+    {
+      "nom": "Commerce d’essai 17",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50124.125,
+      "date": "2026-04-15T09:04:00+02:00"
+    },
+    {
+      "nom": "Commerce d’essai 18",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50125.125
+    },
+    {
+      "nom": "Commerce d’essai 1",
+      "montant": 12.5,
+      "type": "CB",
+      "categorie": "🛒 Courses fictives",
+      "commun": true,
+      "mois": "2026-04",
+      "date": "2026-04-17T09:06:00+02:00",
+      "carte": "Fortuneo"
+    },
+    {
+      "nom": "Commerce d’essai 2",
+      "montant": 24.07,
+      "type": "variable",
+      "categorie": "📱 Téléphonie fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50127.125,
+      "date": " 18/04/2026   09:07 "
+    },
+    {
+      "nom": "Commerce d’essai 3",
+      "montant": 8.35,
+      "type": "fixe",
+      "categorie": "☕ Restauration fictive",
+      "commun": false,
+      "mois": "2026-04",
+      "id": 50128.125,
+      "date": "2026-04-19T09:08:00+02:00"
+    }
+  ],
+  "epargne": [
+    {
+      "id": 31003,
+      "type": "versement",
+      "montant": 140.4,
+      "mois": "2026-03"
+    },
+    {
+      "id": 31004,
+      "type": "retrait",
+      "montant": 20.25,
+      "mois": "2026-04",
+      "motif": "Motif fictif"
+    },
+    {
+      "id": 60000,
+      "type": "retrait",
+      "montant": 10.55,
+      "mois": "2026-04",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60001,
+      "type": "versement",
+      "montant": 11.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60002,
+      "type": "versement",
+      "montant": 12.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60003,
+      "type": "retrait",
+      "montant": 13.55,
+      "mois": "2026-03",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60004,
+      "type": "versement",
+      "montant": 14.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60005,
+      "type": "versement",
+      "montant": 15.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60006,
+      "type": "retrait",
+      "montant": 16.55,
+      "mois": "2026-04",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60007,
+      "type": "versement",
+      "montant": 17.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60008,
+      "type": "versement",
+      "montant": 18.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60009,
+      "type": "retrait",
+      "montant": 19.55,
+      "mois": "2026-03",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60010,
+      "type": "versement",
+      "montant": 20.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60011,
+      "type": "versement",
+      "montant": 21.55,
+      "mois": "2026-03"
+    }
+  ],
+  "especes": 53.42,
+  "atelier": [
+    {
+      "id": 31005,
+      "appareil": "Téléphone fictif migration",
+      "achat": 100.25,
+      "pieces": 22.4,
+      "frais": 5.35,
+      "vente": 175,
+      "statut": "vendu",
+      "date": "2026-04"
+    },
+    {
+      "id": 31006,
+      "appareil": "Tablette fictive en cours",
+      "achat": 20,
+      "pieces": 10,
+      "vente": 70,
+      "statut": "encours",
+      "date": "2026-04"
+    },
+    {
+      "id": 31007,
+      "appareil": "Tablette fictive réparée",
+      "achat": 25,
+      "pieces": 10,
+      "frais": 5,
+      "vente": 85,
+      "statut": "repare",
+      "date": "2026-04"
+    }
+  ],
+  "objectifsBudget": {
+    "revenus": "1800.50",
+    "depenses": "1300",
+    "epargne": "150"
+  },
+  "objectifsEpargne": [
+    {
+      "id": 31008,
+      "nom": "Cagnotte fictive",
+      "montant": 100,
+      "cible": 800,
+      "emoji": "🌱"
+    }
+  ],
+  "categoriesPersonnalisees": [
+    "🥕 Courses fictives",
+    "Atelier fictif"
+  ],
+  "theme": "dark"
+}

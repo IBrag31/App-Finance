@@ -55,10 +55,30 @@ function renderRevenusPage() {
   if (!rows.length) plannerRowFinance(list, "Aucun revenu pour cette période", "", []);
   for (const row of rows) {
     const account = financeAccounts().find(item => sameFinanceId(item.id, row.compteId));
-    const detail = [euro(row.montant), row.mois ? "Perçu " + formatMois(row.mois) : "Mois de perception inconnu",
-      (row.moisBudget || row.mois) ? "Budget " + formatMois(row.moisBudget || row.mois) : "",
-      account?.nom || "Sans compte", row.rapprochement ? "Rapproché" : ""].filter(Boolean).join(" · ");
-    plannerRowFinance(list, row.nom || "Revenu", detail, [["Modifier", () => modifierRevenu(row)]]);
+    plannerRowFinance(list, row.nom || "Revenu", "", [["Modifier", () => modifierRevenu(row)]]);
+    const entry = list.lastElementChild.firstElementChild;
+    const primary = document.createElement("p");
+    primary.className = "balance-income-primary";
+    const amount = document.createElement("strong");
+    amount.textContent = euro(row.montant);
+    const bank = document.createElement("span");
+    bank.textContent = account?.nom || "Sans compte";
+    primary.append(amount, bank);
+    const details = document.createElement("details");
+    details.innerHTML = "<summary>Détails du revenu</summary>";
+    const dates = document.createElement("dl");
+    for (const [label, value] of [
+      ["Perception", row.mois ? formatMois(row.mois) : "Non renseignée"],
+      ["Mois budgétaire", row.moisBudget || row.mois ? formatMois(row.moisBudget || row.mois) : "Non renseigné"],
+      ["Statut", row.rapprochement ? "Rapproché" : "Enregistré"]
+    ]) {
+      const term = document.createElement("dt"), definition = document.createElement("dd");
+      term.textContent = label;
+      definition.textContent = value;
+      dates.append(term, definition);
+    }
+    details.append(dates);
+    entry.append(primary, details);
   }
   setText("revenusMois", euro(getRevenusDuMois(month)));
   setText("revenusPage", euro(getTotalRevenus()));

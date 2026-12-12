@@ -171,7 +171,7 @@ ${estRetrait && e.motif ? `
 <div style="
   opacity:0.8;
   font-size:13px;
-  color:${estRetrait ? "#f97316" : "#3b82f6"};
+  color:${estRetrait ? "var(--balance-gold)" : "var(--color-epargne)"};
   margin-top:2px;
 ">
 
@@ -305,7 +305,7 @@ row.addEventListener(
     .getElementById("epargneHistoriqueTotal")
     ?.style.setProperty(
       "color",
-      "#3b82f6"
+      "var(--color-epargne)"
     );
 
 }
@@ -579,82 +579,24 @@ function validerRetraitEpargne(){
 // MODIFIER
 // =========================
 
-function modifierEpargne(index){
-
-  const e =
-    window.epargneHistorique[index];
-
-  if(!e) return;
-
-  openModal("Modifier épargne", `
-
-    <input
-      id="editEpargneMontant"
-      class="modal-input"
-      type="number"
-      inputmode="decimal"
-      value="${escapeFinance(e.montant)}"
-    >
-
-    <button
-      id="btnSaveEpargne"
-      class="modal-button"
-    >
-      Enregistrer
-    </button>
-
-  `);
-
-  // focus iPhone
-  setTimeout(() => {
-
-    document
-      .getElementById("editEpargneMontant")
-      ?.focus();
-
-  }, 120);
-
-  // sauvegarde
-  document
-    .getElementById("btnSaveEpargne")
-    ?.addEventListener("click", () => {
-
-      const nouveauMontant =
-        parseFloat(
-
-          document
-            .getElementById("editEpargneMontant")
-            ?.value
-
-        );
-
-      // validation
-      if(
-        isNaN(nouveauMontant) ||
-        nouveauMontant <= 0
-      ){
-
-        showToast?.("Montant invalide");
-
-        return;
-
-      }
-
-      // update
-      window.epargneHistorique[index].montant =
-
-        Math.round(nouveauMontant * 100) / 100;
-
-      saveAll();
-
-      refreshApp();
-
-      closeModal();
-
-      showToast?.("Épargne modifiée");
-
-    });
-
+function modifierEpargne(index) {
+  const operation = window.epargneHistorique[index];
+  if (!operation) return;
+  financePlannerForm("Modifier l’opération d’épargne", `
+    <label>Montant (€)<input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(operation.montant)}"></label>
+    <label>Mois<input class="modal-input" name="mois" type="month" required value="${escapeFinance(operation.mois)}"></label>
+    ${operation.type === "retrait" ? `<label>Motif du retrait<textarea class="modal-input" name="motif" maxlength="160" required>${escapeFinance(operation.motif)}</textarea></label>` : ""}`,
+  async data => {
+    const montant = Number(data.get("montant"));
+    const mois = data.get("mois");
+    const motif = data.get("motif")?.trim();
+    if (!finiteFinance(montant) || budgetCents(montant) <= 0 || !validDateFinance(mois + "-01") ||
+      (operation.type === "retrait" && !motif)) throw Error("Vérifiez le montant, le mois et le motif du retrait.");
+    const updated = {...operation, montant: budgetCents(montant) / 100, mois};
+    if (operation.type === "retrait") updated.motif = motif;
+    await financeStore.write({epargneHistorique: JSON.stringify(window.epargneHistorique.map(row =>
+      row === operation ? updated : row))});
+  });
 }
 
 // =========================

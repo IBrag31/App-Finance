@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v5"), "cache bêta");
+      check(await caches.has("financeplus-beta-v6"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -463,85 +463,194 @@ try {
       showSection("resume");
     `);
 
-    const legacy = JSON.parse(await readFile(new URL("./fixtures/finance-legacy-synthetique.json", import.meta.url), "utf8"));
-    await browserTest("assistant historique, ambiguïtés, affectations et réimportation", `
-      const legacy = ${JSON.stringify(legacy)};
-      const base = financeStore.snapshot();
-      const contents = await prepareFinanceMigration({}, legacy);
-      check(contents.rows.some(item => item.ambiguity), "doublon potentiel");
-      check(contents.rows.find(item => item.payment === "Swile").row.date === "2026-04-06", "Swile reconnu");
-      check(contents.rows.find(item => item.payment === "Fortuneo").row.date === "2026-04-03", "date française");
-      check(contents.rows.find(item => item.payment === "Visa Classic").row.heure === "09:14:00", "date ISO et heure");
-      const decisions = new Map(contents.rows.filter(item => item.ambiguity).map(item => [item.id, {decision: "ignorer"}]));
-      const initial = financeMigrationPayload(contents, decisions);
-      check(initial.objectifRevenus === "1800.50" && initial.especes === "53.42", "montants historiques");
-      check(JSON.parse(initial.categoriesFinance).includes("🥕 Courses fictives"), "catégories intactes");
-      check(!Object.hasOwn(JSON.parse(initial.epargneHistorique)[0], "date"), "aucune valeur inventée");
-      await openFinanceMigration(legacy);
+    const legacy = JSON.parse(await readFile(new URL("./fixtures/finance-legacy-3d-synthetique.json", import.meta.url), "utf8"));
+    const legacyExpression = JSON.stringify(legacy);
+    const demoBaseline = await evaluate("financeStore.snapshot()");
+    await browserTest("restauration complète du fichier volumineux sur base vide", `
+      const legacy = ${legacyExpression};
+      await financeStore.restore(financeStore.snapshot(), {});
+      const prepared = await prepareFinanceMigration(financeStore.snapshot(), legacy);
+      check(prepared.rows.length === 161, "10 + 133 + 14 + 3 + 1 lignes");
+      check(prepared.rows.some(item => migrationPayment(item.row) === "Fortuneo" &&
+        item.row.date === "2026-04-03" && item.row.heure === "09:14:00"), "dates françaises");
+      check(prepared.rows.some(item => migrationPayment(item.row) === "Visa Classic" && item.row.heure === "09:14:00"), "dates ISO");
+      const originalClick = HTMLInputElement.prototype.click;
+      HTMLInputElement.prototype.click = function() {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([JSON.stringify(legacy)], "finance-fictif.json", {type:"application/json"}));
+        this.files = transfer.files;
+        this.dispatchEvent(new Event("change"));
+      };
+      try { restaurerDepuisIcloud(); } finally { HTMLInputElement.prototype.click = originalClick; }
+      for (let attempt = 0; attempt < 100 && !document.getElementById("migration-form"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
       const form = document.getElementById("migration-form");
-      form.elements.nom.value = "Compte test migration";
-      form.elements.solde.value = "640";
-      form.elements.date.value = "2026-04-05";
-      document.getElementById("migration-add-account").click();
-      const select = form.querySelector('[data-migration-payment="Fortuneo"]');
-      select.selectedIndex = select.options.length - 1;
-      check(form.querySelector('select[name^="decision-"]').required, "confirmation requise");
-      for (const decision of form.querySelectorAll('select[name^="decision-"]')) decision.value = "ignorer";
-      form.elements.confirm.checked = true;
+      check(form && form.elements.mode.value === "complete", "mode recommandé depuis le fichier local");
+      check(document.getElementById("migration-review").hidden, "aucun tri manuel");
       form.requestSubmit();
-      for (let attempt = 0; attempt < 50 && !financeStore.getItem("finance_migrations"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
-      await financeStore.settled();
-      check(document.getElementById("appModal").classList.contains("hidden"), "restauration terminée");
-      const expense = window.depensesDetail.find(row => row.nom === "Courses fictives migration");
-      const swile = window.depensesDetail.find(row => row.nom === "Déjeuner fictif migration");
-      const revenue = window.revenusDetail.find(row => row.nom === "Salaire fictif migration");
-      const account = financeAccounts().find(row => row.nom === "Compte test migration");
-      check(expense && expense.id.startsWith("finance-legacy-") && expense.financeLegacyId === 31001.125, "identifiant stable");
-      check(budgetExpenseAmount(expense) === 41.82, "quote-part historique");
-      check(expense.compteId === account.id && !swile.compteId, "affectations confirmées");
-      check(revenue.mois === "2026-03" && revenue.moisBudget === "2026-04", "mois distincts");
-      check(financeBankReconciliation(account, "2026-04-06", 64000, financeFlowData()).calcule === 64000, "référence sans double compte");
-      check(window.epargneHistorique.some(row => row.type === "retrait" && row.motif === "Motif fictif"), "retrait historique");
-      check(calculMarge(window.atelier.find(row => row.appareil === "Téléphone fictif migration")) === 47, "marge");
-      const again = await prepareFinanceMigration(financeStore.snapshot(), legacy);
-      check(again.rows.every(row => row.processed), "même fichier déjà traité");
-      check(!financeMigrationPayload(again, new Map()).depensesDetail, "aucune réécriture après réimport");
-      const before = await financeStore.checkpoint();
-      check(canonicalFinance(before) === canonicalFinance(base), "point avant restauration");
-      showSection("revenus");
-      modifierRevenu(revenue);
-      const income = document.getElementById("finance-planner-form");
-      income.elements.moisBudget.value = "2026-05";
-      income.requestSubmit();
-      await financeStore.settled();
-      check(window.revenusDetail.find(row => row.id === revenue.id).moisBudget === "2026-05", "mois budgétaire modifiable");
-      showSection("epargne");
-      const cashStart = window.especes;
-      editEspeces("ajout");
-      const cash = document.getElementById("finance-planner-form");
-      cash.elements.montant.value = "12.34";
-      cash.requestSubmit();
-      await financeStore.settled();
-      check(financeCashHistory().at(-1).delta === 1234, "historique espèces");
-      editEspeces("retrait");
-      const withdrawal = document.getElementById("finance-planner-form");
-      withdrawal.elements.montant.value = "2.34";
-      withdrawal.requestSubmit();
-      await financeStore.settled();
-      check(financeCashHistory().at(-1).delta === -234, "retrait d’espèces");
-      const tracked = window.atelier.find(row => row.appareil === "Téléphone fictif migration");
-      const eligibleIncome = window.revenusDetail.find(row => row.id === revenue.id);
-      showAtelierLinks(tracked);
-      const atelier = document.getElementById("finance-planner-form");
-      const transactions = window.revenusDetail.length + window.depensesDetail.length;
-      atelier.elements.vente.value = eligibleIncome.id;
-      atelier.requestSubmit();
-      await financeStore.settled();
-      check(window.atelier.find(row => row.id === tracked.id).venteTransactionId === eligibleIncome.id &&
-        window.revenusDetail.length + window.depensesDetail.length === transactions, "liaison Atelier sans écriture bancaire");
-      await financeStore.write(base, true, true);
+    `);
+    await until("document.getElementById('migration-outcome')?.textContent.includes('vérifiées')");
+    await browserTest("lignes, montants, espèces et réimportation sans double comptage", `
+      check(window.revenusDetail.length === 10 && window.depensesDetail.length === 133 &&
+        window.epargneHistorique.length === 14 && window.atelier.length === 3, "volumes exacts");
+      check(window.depensesDetail.filter(row => row.nom === "Courses fictives migration").length === 2, "achats similaires conservés");
+      const d = window.depensesDetail.find(row => row.financeLegacyId === 31001.125);
+      check(d.id.startsWith("finance-legacy-") && budgetExpenseAmount(d) === 41.82, "ID décimal et quote-part");
+      check(window.depensesDetail.every(row => !row.compteId), "aucune affectation bancaire automatique");
+      check(window.categoriesPersonnalisees.includes("🥕 Courses fictives"), "catégories personnalisées");
+      check(window.especes === 53.42 && financeStore.getItem("objectifRevenus") === "1800.50" &&
+        financeStore.getItem("objectifDepenses") === "1300" && financeStore.getItem("objectifEpargne") === "150", "scalaires restaurés");
+      const previous = await financeStore.checkpoint();
+      check(!Object.keys(previous).length, "point précédant l’écriture");
+      const again = await prepareFinanceMigration(financeStore.snapshot(), ${legacyExpression});
+      check(again.rows.every(row => row.processed), "identifiants reconnus");
+      check(financeMigrationPayload(again, "fusion").added === 0, "réimportation sans duplication");
+      check(canonicalFinance(again.snapshot) === canonicalFinance(financeMigrationPayload(again, "complete").values), "restauration identique");
+    `);
+    await cdp("Page.reload");
+    await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
+    assert.equal(await evaluate("window.depensesDetail.length"), 133);
+    assert.equal(await evaluate("window.especes"), 53.42);
+    console.log("OK import volumineux conservé après rechargement");
+
+    await browserTest("fusion prudente, solde de référence et annulation", `
+      const legacy = ${legacyExpression};
+      const snapshot = financeStore.snapshot();
+      const modified = {depenses: [{...legacy.depenses[1], id: 70001.25}, {...legacy.depenses[1], id: 70002.25,
+        date: " 03/04/2026 10:15 ", carte: "Visa Classic"}]};
+      const candidate = await prepareFinanceMigration(snapshot, modified);
+      check(candidate.rows[0].status === "identique" && candidate.rows[1].status === "similaire", "distinction des conflits");
+      check(financeMigrationPayload(candidate, "fusion").added === 2, "conservation par défaut");
+      check(financeMigrationPayload(candidate, "fusion", new Set([candidate.rows[0].id])).added === 1, "exception volontaire");
+      await openFinanceMigration(modified);
+      const form = document.getElementById("migration-form");
+      form.elements.mode.value = "fusion";
+      form.elements.mode[1].dispatchEvent(new Event("change", {bubbles:true}));
+      check(!document.getElementById("migration-review").hidden, "revue facultative en fusion");
+      closeModal();
+      check(canonicalFinance(snapshot) === canonicalFinance(financeStore.snapshot()), "annulation sans écriture");
+      await openFinanceMigration(modified);
+      const fusion = document.getElementById("migration-form");
+      fusion.elements.mode.value = "fusion";
+      fusion.elements.mode[1].dispatchEvent(new Event("change", {bubbles:true}));
+      document.getElementById("migration-ignore-identical").click();
+      fusion.requestSubmit();
+      for (let attempt = 0; attempt < 100 && !document.getElementById("migration-outcome"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      check(window.depensesDetail.length === 134 && document.getElementById("migration-outcome")?.textContent.includes("ignorées"), "fusion enregistrée et revue groupée");
+      const mergedAgain = await prepareFinanceMigration(financeStore.snapshot(), modified);
+      check(financeMigrationPayload(mergedAgain, "fusion").added === 0, "fusion idempotente et décisions mémorisées");
+      const account = {id: "test-reference-3d", nom:"Compte d’essai", usage:"courant", date:"2026-04-05", solde:640};
+      await financeStore.write({finance_comptes: JSON.stringify([account])});
       refreshApp();
-      check(!financeStore.getItem("finance_migrations") && window.especes === cashStart, "retour exact aux données précédentes");
+      openFinanceMigrationFollowup();
+      const assignment = document.getElementById("migration-assignment");
+      assignment.elements.Fortuneo.value = account.id;
+      assignment.requestSubmit();
+      const started = Date.now();
+      while (document.getElementById("appModal").dataset.busy === "true" && Date.now() - started < 2500) await new Promise(resolve => setTimeout(resolve, 10));
+      check(window.depensesDetail.find(row => row.financeLegacyId === 31001.125).compteId === account.id, "affectation groupée facultative");
+      check(window.depensesDetail.filter(row => migrationPayment(row) === "Swile").every(row => !row.compteId), "Swile non débité automatiquement");
+      check(financeBankReconciliation(account, "2026-04-05", 64000, financeFlowData()).calcule === 64000, "référence sans double compte");
+    `);
+
+    await browserTest("remplacement partiel, liens bancaires et transaction interrompue", `
+      const base = ${JSON.stringify(demoBaseline)};
+      await financeStore.restore(financeStore.snapshot(), {...base, objectifRevenus: "0", especes: "0"});
+      const before = financeStore.snapshot();
+      const checkpoint = await financeStore.checkpoint();
+      const prepared = await prepareFinanceMigration(before, ${legacyExpression});
+      const result = financeMigrationPayload(prepared, "complete");
+      check(result.values.finance_comptes === before.finance_comptes &&
+        result.values.finance_echeances === before.finance_echeances &&
+        result.values.finance_virements === before.finance_virements, "données Balance préservées");
+      check(result.retained > 0 && result.warnings === 0, "liens protégés");
+      check(result.values.objectifRevenus === "1800.50" && result.values.especes === "53.42", "remplacement des zéros");
+      const nativePut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function(value, key) {
+        if (key === "current") throw Error("Échec fictif après création du point de retour");
+        return nativePut.call(this, value, key);
+      };
+      let rejected = false;
+      try { await financeStore.restore(before, result.values); } catch { rejected = true; }
+      finally { IDBObjectStore.prototype.put = nativePut; }
+      check(rejected && canonicalFinance(before) === canonicalFinance(financeStore.snapshot()), "ancienne base toujours visible");
+      check(canonicalFinance(checkpoint) === canonicalFinance(await financeStore.checkpoint()), "point de retour intact après interruption");
+      await openFinanceMigration(${legacyExpression});
+      document.getElementById("migration-form").requestSubmit();
+    `);
+    await until("document.getElementById('migration-outcome')?.textContent.includes('conservées')");
+    await evaluate("restaurerPointFinance()");
+    await until("document.getElementById('finance-confirm-checkpoint')");
+    await evaluate("document.getElementById('finance-confirm-checkpoint').click()");
+    await until("document.getElementById('modalTitle').textContent === 'Point local restauré'");
+    assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "0");
+    assert.equal(await evaluate("window.especes"), 0);
+    await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(demoBaseline)}).then(() => { closeModal(); refreshApp(); })`);
+    console.log("OK retour au point local après remplacement complet");
+
+    await browserTest("objectifs, alarmes, icônes et édition du registre d’épargne", `
+      const snapshot = financeStore.snapshot();
+      check(!document.querySelector("#section-resume .budget-card-new") &&
+        !document.querySelector("#section-resume .balance-metrics"), "composants redondants retirés");
+      showSection("resume");
+      document.querySelector("[data-objective='objectifRevenus'] button").click();
+      check(document.querySelector(".section.active").id === "section-revenus", "accès revenus");
+      showSection("resume");
+      document.querySelector("[data-objective='objectifDepenses'] button").click();
+      check(document.querySelector(".section.active").id === "section-depenses", "accès dépenses");
+      check(financeCategoryIcon("Impôts et taxes") !== financeCategoryIcon("Banque") &&
+        financeCategoryIcon("Carburant") !== financeCategoryIcon("Automobile") &&
+        financeCategoryIcon("Hôtel") !== financeCategoryIcon("Vacances"), "icônes distinctes");
+      check(balanceObjectiveProgress(250, 100).progress === 100 && balanceObjectiveProgress(250, 100).remaining === -150 &&
+        balanceObjectiveProgress(0, 0).percent === null, "bornes et objectif non défini");
+      editBalanceObjectives();
+      const form = document.getElementById("finance-planner-form");
+      form.elements.objectifRevenus.value = "0";
+      form.elements.objectifDepenses.value = "0.01";
+      form.elements.objectifEpargne.value = "350";
+      form.requestSubmit();
+      for (let attempt = 0; attempt < 50 && !document.querySelector("[data-objective='objectifRevenus']").textContent.includes("non défini"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      check(document.querySelector("[data-objective='objectifRevenus']").textContent.includes("non défini") &&
+        financeStore.getItem("objectifEpargne") === "350", "objectifs modifiés");
+      await financeStore.write({epargneHistorique: JSON.stringify([...window.epargneHistorique,
+        {id:"retrait-fictif-3d", montant:20, type:"retrait", mois:"2026-04", motif:"Motif fictif"}])});
+      refreshApp();
+      modifierEpargne(window.epargneHistorique.length - 1);
+      const saving = document.getElementById("finance-planner-form");
+      saving.elements.montant.value = "34.5";
+      saving.elements.mois.value = "2026-03";
+      saving.elements.motif.value = "Motif corrigé fictif";
+      saving.requestSubmit();
+      await financeStore.settled();
+      const updated = JSON.parse(financeStore.getItem("epargneHistorique")).at(-1);
+      check(updated.mois === "2026-03" && updated.montant === 34.5 && updated.motif === "Motif corrigé fictif" &&
+        !Object.hasOwn(updated, "date"), "retrait édité sans date inventée");
+      await financeStore.restore(financeStore.snapshot(), snapshot);
+      closeModal();
+      refreshApp();
+      showSection("resume");
+    `);
+
+    await browserTest("Atelier attend la fin de l’écriture et garde l’erreur visible", `
+      const originalWrite = financeStore.write;
+      const originalToast = window.showToast;
+      const notifications = [];
+      window.showToast = message => notifications.push(message);
+      let finish;
+      financeStore.write = () => new Promise(resolve => { finish = resolve; });
+      const operation = persistAtelier(window.atelier, "Succès fictif");
+      check(notifications.length === 0, "pas de succès avant écriture");
+      finish();
+      await operation;
+      check(notifications[0] === "Succès fictif", "succès après confirmation");
+      financeStore.write = () => Promise.reject(Error("Écriture fictive refusée"));
+      try {
+        await persistAtelier(window.atelier, "Succès à exclure");
+        check(notifications.length === 1 && document.getElementById("atelier-save-error").textContent.includes("refusée"), "erreur persistante");
+      } finally {
+        financeStore.write = originalWrite;
+        window.showToast = originalToast;
+        closeModal();
+      }
     `);
 
     await browserTest("navigation sur les modules historiques et le menu Plus", `

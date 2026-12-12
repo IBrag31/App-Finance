@@ -29,6 +29,9 @@ body.theme-light {
   --text-primary: #12392e;
   --text-secondary: #355b4e;
   --balance-line: rgba(6, 61, 48, .23);
+  --color-revenus: #075e43;
+  --color-epargne: #196452;
+  --color-depenses: #735820;
   color-scheme: light;
 }
 body { background: var(--bg-main); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
@@ -117,8 +120,7 @@ body.theme-light .balance-chart-dots { fill: #06734f; }
 .balance-metrics span { font-size: .86rem; color: var(--text-secondary); }
 .balance-metrics strong { font-size: clamp(1.05rem, 2.4vw, 1.4rem); font-variant-numeric: tabular-nums; }
 .balance-metrics small { color: var(--text-secondary); font-size: .72rem; }
-#balance-goals progress { accent-color: #70dcac; width: 100%; height: 8px; margin-top: .5rem; }
-#balance-upcoming li > div, #balance-goals li > div { flex-basis: 9rem; }
+#balance-upcoming li > div { flex-basis: 9rem; }
 .balance-secondary .finance-list li { padding: 8px 0; }
 .finance-planner { margin: 0; }
 .finance-panel { color: var(--text-primary); }
@@ -153,8 +155,7 @@ body.theme-light .balance-chart-dots { fill: #06734f; }
   box-shadow: 0 8px 16px #042c255c; font-size: 1.55rem;
 }
 .balance-quick span + span { display: none; }
-.balance-masked .budget-value, .balance-masked .budget-card-new progress,
-.balance-masked .budget-card-new .progress-bar, .balance-masked .objectif-progress,
+.balance-masked .objectif-progress,
 .balance-masked .objectif-percent { visibility: hidden; }
 #toast { z-index: 60; bottom: calc(124px + env(safe-area-inset-bottom)); }
 .modal-box { max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; }
@@ -198,12 +199,6 @@ body.theme-light .balance-chart-dots { fill: #06734f; }
 }
 .balance-metrics > button { justify-items: start; box-shadow: none; }
 .balance-metrics > button span { opacity: 1; }
-.balance-metrics #revenusDisplay, .balance-metrics #epargneMoisDisplay { color: var(--color-revenus); }
-.balance-metrics #depensesDisplay { color: var(--color-depenses); }
-.balance-metrics #atelierResumeValue { color: var(--text-primary); }
-body.theme-light .balance-metrics #revenusDisplay,
-body.theme-light .balance-metrics #epargneMoisDisplay { color: #075e43; }
-body.theme-light .balance-metrics #depensesDisplay { color: #795919; }
 @media (min-width: 1120px) {
   .balance-heading .balance-brand { display: none; }
 }
@@ -262,3 +257,61 @@ body.theme-light :is(.atelier-content, .depense-content, .epargne-content, .obje
 #epargneHistoriqueTotal { color: var(--balance-mint) !important; }
 body.theme-light #epargneHistoriqueTotal { color: var(--balance-emerald) !important; }
 .balance-nav [data-glyph] svg { color: inherit; }
+
+:root {
+  --balance-section-gap: 24px;
+  --balance-space: 16px;
+  --balance-alert: #ffd1c2;
+}
+body.theme-light { --balance-alert: #8b291d; }
+.section-scroll { gap: var(--balance-section-gap); }
+.section-scroll > .finance-panel + .finance-panel { margin-top: 0; }
+.balance-objectives-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--balance-space);
+}
+.balance-objective { display: grid; align-content: start; gap: .55rem; min-width: 0; padding-block: .7rem; }
+.finance-panel .balance-objective-link {
+  display: flex; align-items: center; justify-self: start;
+  border-color: transparent; padding-inline-start: 0; background: transparent;
+  font-weight: 720; text-align: start;
+}
+.balance-objective-amount { font-size: 1.5rem; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.balance-objective-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: .5rem; }
+.balance-objective-progress progress { display: block; width: 100%; max-width: 100%; height: .45rem; accent-color: var(--balance-mint); }
+body.theme-light .balance-objective-progress progress { accent-color: var(--balance-primary); }
+.balance-objective-progress span { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.balance-warning { color: var(--balance-alert); font-weight: 700; opacity: 1 !important; }
+.balance-income-primary { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: baseline; margin-top: .35rem; }
+.balance-income-primary span, #revenusList dl { color: var(--text-secondary); font-size: .85rem; }
+#revenusList details { margin-top: .35rem; }
+#revenusList dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem .7rem; }
+#balance-objectives-month, #migration-form select {
+  min-height: 44px; max-width: 100%; padding: .4rem; border-radius: 12px;
+  color: var(--text-primary); background: var(--bg-main); border: 1px solid var(--card-border);
+}
+#migration-review label { display: inline-flex; gap: .35rem; align-items: center; }
+#modalContent > progress { width: 100%; height: .55rem; accent-color: var(--balance-mint); }
+@media (max-width: 759px) {
+  .balance-nav { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(40px, .75fr); }
+  .balance-nav .balance-quick { position: static; width: auto; min-width: 0; min-height: 49px; box-shadow: none; }
+  .balance-objective + .balance-objective { border-top: 1px solid var(--balance-line); }
+}
+#appModal:has(#migration-form) .modal-box { width: min(100%, 560px); max-width: 560px; }
+#migration-form > fieldset { margin-block: .4rem; }
+#migration-form .migration-caption { color: var(--text-secondary); font-size: .79rem; }
+#migration-counts li, #migration-parameters li { padding-block: .45rem; }
+#migration-counts li > div, #migration-parameters li > div {
+  display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem;
+}
+#migration-form > details { margin-top: .55rem; }
+#migration-form summary { cursor: pointer; min-height: 34px; padding-block: .3rem; }
+.migration-footer {
+  position: sticky; bottom: -16px;
+  padding: .55rem 0 max(.65rem, env(safe-area-inset-bottom));
+  background: var(--card-bg);
+  border-top: 1px solid var(--card-border);
+}
+.migration-footer p { color: var(--text-secondary); font-size: .84rem; }
+.migration-footer p:empty { display: none; }

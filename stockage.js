@@ -101,7 +101,7 @@ function identifyFinance(data) {
 }
 
 const financeStore = (() => {
-  let db, revision, values = {}, pending = Promise.resolve(), failure;
+  let db, revision, values = {}, pending = Promise.resolve(), failure, restoring = false;
   function change(update) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("state", "readwrite");
@@ -165,7 +165,38 @@ const financeStore = (() => {
     setItem(key, value) {
       this.write({[key]: String(value)});
     },
+    restore(expected, next) {
+      if (restoring) return Promise.reject(Error("Une restauration est déjà en cours."));
+      const validated = validateFinance(next);
+      restoring = true;
+      const operation = pending.then(() => {
+        if (failure) throw failure;
+        if (canonicalFinance(expected) !== canonicalFinance(values)) throw Error("Les données ont changé. Rouvrez la sauvegarde.");
+        return change((current, store) => {
+          if (current.revision !== revision || canonicalFinance(current.values) !== canonicalFinance(expected)) {
+            throw Error("Les données ont changé dans une autre fenêtre. Rechargez Balance avant de réessayer.");
+          }
+          if (canonicalFinance(expected) === canonicalFinance(validated)) return {stored: current};
+          const result = {};
+          store.put(current, "before-restore");
+          store.put({revision: revision + 1, values: validated}, "current");
+          const verification = store.get("current");
+          verification.onsuccess = () => {
+            result.stored = verification.result;
+            if (canonicalFinance(result.stored?.values) !== canonicalFinance(validated)) store.transaction.abort();
+          };
+          return result;
+        }).then(({stored}) => {
+          values = stored.values;
+          revision = stored.revision;
+          return {...values};
+        });
+      }).finally(() => { restoring = false; });
+      pending = operation.catch(() => {});
+      return operation;
+    },
     write(patch, checkpoint = false, replace = false) {
+      if (restoring) return Promise.reject(Error("Une restauration est déjà en cours."));
       values = replace ? {...patch} : {...values, ...patch};
       const next = values;
       const operation = pending.then(() => {

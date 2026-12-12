@@ -120,23 +120,29 @@ function getMargeMoyenne(){
 // COULEURS
 // =========================
 
-function getMargeColor(marge){
-
-  if(marge < 0){
-    return "#ef4444";
-  }
-
-  if(marge < 40){
-    return "#f97316";
-  }
-
-  return "#22c55e";
-
+function getMargeColor(marge) {
+  return marge < 0 ? "var(--balance-alert)" : "var(--color-revenus)";
 }
 
-// =========================
-// ICONES
-// =========================
+async function persistAtelier(items, success, close = true) {
+  if (persistAtelier.pending) return;
+  persistAtelier.pending = true;
+  const modalOpen = !document.getElementById("appModal").classList.contains("hidden");
+  if (modalOpen) setBalanceModalBusy(true);
+  try {
+    await financeStore.write({atelier: JSON.stringify(items)});
+    refreshApp();
+    if (modalOpen) setBalanceModalBusy(false);
+    if (close) closeModal();
+    showToast(success);
+  } catch (error) {
+    openModal("Enregistrement Atelier échoué", '<p id="atelier-save-error" role="alert"></p>');
+    document.getElementById("atelier-save-error").textContent = error.message || "Impossible d’enregistrer cet appareil.";
+  } finally {
+    persistAtelier.pending = false;
+    if (modalOpen) setBalanceModalBusy(false);
+  }
+}
 
 function getAppareilIcon(nom) {
   return balanceIcon(/iphone|tablet|ipad|téléphone|mac|ordinateur/i.test(String(nom)) ? "device" : "tools");
@@ -736,40 +742,8 @@ function validerAppareil(){
 
   }
 
-  // sécurité
-  if(!Array.isArray(window.atelier)){
-    window.atelier = [];
-  }
-
-  // ajout
-  window.atelier.push({
-
-    id: financeId(),
-
-    appareil,
-
-    achat,
-
-    pieces,
-
-    frais,
-
-    vente,
-
-    statut,
-
-    date: getMoisBudget()
-
-  });
-
-  saveAll();
-
-  refreshApp();
-
-  closeModal();
-
-  showToast?.("Appareil ajouté");
-
+  return persistAtelier([...window.atelier, {id: financeId(), appareil, achat, pieces, frais,
+    vente, statut, date: getMoisBudget()}], "Appareil ajouté");
 }
 
 function voirDetailsAppareil(index){
@@ -1100,32 +1074,8 @@ function modifierAppareil(index){
 
       }
 
-      // update
-      window.atelier[index] = {
-
-        ...window.atelier[index],
-
-        appareil,
-
-        achat,
-
-        pieces,
-
-        frais,
-
-        vente,
-
-        statut
-
-      };
-
-      saveAll();
-
-      refreshApp();
-
-      closeModal();
-
-      showToast?.("Appareil modifié");
+      const updated = {...window.atelier[index], appareil, achat, pieces, frais, vente, statut};
+      return persistAtelier(window.atelier.map((row, i) => i === index ? updated : row), "Appareil modifié");
 
     });
 
@@ -1135,16 +1085,8 @@ function modifierAppareil(index){
 // DELETE
 // =========================
 
-function supprimerAppareil(index){
-
-  window.atelier.splice(index,1);
-
-  saveAll();
-
-  refreshApp();
-
-  showToast?.("Appareil supprimé");
-
+function supprimerAppareil(index) {
+  return persistAtelier(window.atelier.filter((_, position) => position !== index), "Appareil supprimé");
 }
 
 document.addEventListener(

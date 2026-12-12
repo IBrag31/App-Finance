@@ -183,67 +183,99 @@ function financePickFile(accept, action) {
   input.click();
 }
 
+async function runFinanceRestore(snapshot, next) {
+  migrationProgress("Restauration en cours", "Vérification des modifications.");
+  setBalanceModalBusy(true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  document.getElementById("migration-stage").textContent = "Écriture du point de retour et vérification IndexedDB.";
+  await financeStore.restore(snapshot, next);
+  document.getElementById("migration-stage").textContent = "Mise à jour des écrans.";
+  try {
+    loadThemeSettings();
+    refreshApp();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function previewFinanceRestore(incoming) {
   const snapshot = financeStore.snapshot();
   const result = mergeFinance(snapshot, normalizeFinanceLegacy(incoming));
   const count = "Éléments à ajouter : " + result.added + ". Conflits : " + result.conflicts + ".";
-  openModal("Fusionner la sauvegarde", `<p>${count}</p>
-    <p>Les paramètres et soldes de référence locaux priment. Les opérations divergentes sont conservées séparément.</p>
-    <button id="finance-apply-restore" class="action-btn-liquid">Fusionner</button><p role="status"></p>`);
+  openModal("Fusionner la sauvegarde chiffrée", `<p>${count}</p>
+    <p>Les paramètres et soldes de référence locaux priment.</p>
+    <button id="finance-apply-restore" class="modal-button">Confirmer la fusion</button>`);
   document.getElementById("finance-apply-restore").onclick = async event => {
     event.target.disabled = true;
     try {
-      if (canonicalFinance(snapshot) !== canonicalFinance(financeStore.snapshot())) {
-        throw Error("Les données ont changé. Ouvrez à nouveau le fichier.");
-      }
-      if (canonicalFinance(snapshot) !== canonicalFinance(result.values)) await financeStore.write(result.values, true);
-      loadBudgetSettings();
-      loadThemeSettings();
-      refreshApp();
-      closeModal();
-      showToast("Sauvegarde fusionnée");
+      const refreshed = await runFinanceRestore(snapshot, result.values);
+      openModal("Fusion terminée", `<p role="status">${count} ${refreshed ? "Écriture vérifiée." : "Écriture vérifiée. Rechargez Balance pour actualiser les écrans."}</p>`);
     } catch (error) {
-      event.target.nextElementSibling.textContent = error.message;
-      event.target.disabled = false;
+      migrationFailure(error);
+    } finally {
+      setBalanceModalBusy(false);
     }
   };
 }
 
 function restaurerDepuisIcloud() {
-  financePickFile(".json,application/json", text => {
-    const data = JSON.parse(text);
-    if (data && Object.hasOwn(data, "format")) {
-      financePassword("Ouvrir la sauvegarde", async password => {
-        const incoming = await decryptFinance(data, password);
-        setTimeout(() => previewFinanceRestore(incoming), 0);
-      });
-    } else {
-      return openFinanceMigration(data);
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json,public.json";
+  input.hidden = true;
+  document.body.append(input);
+  input.oncancel = () => input.remove();
+  input.onchange = async () => {
+    const file = input.files[0];
+    input.remove();
+    if (!file) return;
+    migrationProgress("Lecture de la sauvegarde", "Lecture locale du fichier sélectionné.");
+    setBalanceModalBusy(true);
+    try {
+      if (file.size > financeLimit) throw Error("Le fichier dépasse la limite de restauration.");
+      const text = await file.text();
+      let data;
+      try { data = JSON.parse(text.replace(/^\uFEFF/, "")); }
+      catch { throw Error("Le fichier n’est pas un JSON valide."); }
+      if (data && Object.hasOwn(data, "format")) {
+        financePassword("Ouvrir la sauvegarde", async password => {
+          const incoming = await decryptFinance(data, password);
+          setTimeout(() => previewFinanceRestore(incoming), 0);
+        });
+      } else {
+        await openFinanceMigration(data);
+      }
+    } catch (error) {
+      migrationFailure(error);
+    } finally {
+      setBalanceModalBusy(false);
     }
-  });
+  };
+  input.click();
 }
-
 
 async function restaurerPointFinance() {
   try {
     const checkpoint = await financeStore.checkpoint();
     if (!checkpoint) {
-      showToast("Aucun point de restauration disponible.");
+      openModal("Point local", '<p role="status">Aucun point de restauration disponible.</p>');
       return;
     }
-    openModal("Revenir au point local", '<p>Cette action restaure l’état exact enregistré avant la dernière restauration ou réinitialisation. L’état actuel deviendra le nouveau point local.</p><button class="balance-button" id="finance-confirm-checkpoint">Revenir à cet état</button>');
+    const snapshot = financeStore.snapshot();
+    openModal("Revenir au point local", '<p>L’état actuel deviendra le nouveau point local.</p><button class="balance-button" id="finance-confirm-checkpoint">Revenir à cet état</button>');
     document.getElementById("finance-confirm-checkpoint").onclick = async event => {
       event.target.disabled = true;
       try {
-        await financeStore.write(validateFinance(checkpoint), true, true);
-        loadThemeSettings();
-        loadBudgetSettings();
-        refreshApp();
-        closeModal();
-        showToast("Point local restauré");
-      } catch (error) { showToast(error.message); }
+        const refreshed = await runFinanceRestore(snapshot, checkpoint);
+        openModal("Point local restauré", `<p role="status">${refreshed ? "Écriture vérifiée." : "Écriture vérifiée. Rechargez Balance pour actualiser les écrans."}</p>`);
+      } catch (error) {
+        migrationFailure(error);
+      } finally {
+        setBalanceModalBusy(false);
+      }
     };
   } catch (error) {
-    showToast(error.message);
+    migrationFailure(error);
   }
 }

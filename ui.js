@@ -28,12 +28,19 @@ function openModal(title, contentHTML){
 
 }
 
+function setBalanceModalBusy(busy) {
+  const modal = document.getElementById("appModal");
+  modal.dataset.busy = String(busy);
+  modal.setAttribute("aria-busy", String(busy));
+  document.getElementById("closeModalBtn").disabled = busy;
+}
+
 function closeModal(){
 
   const modal =
     document.getElementById("appModal");
 
-  if(!modal) return;
+  if (!modal || modal.dataset.busy === "true") return;
 
   modal.classList.add("hidden");
   if (balanceModalTrigger?.isConnected) balanceModalTrigger.focus();

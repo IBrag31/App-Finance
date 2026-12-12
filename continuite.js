@@ -11,6 +11,18 @@ const continuityIcons = {
   tools: ['Atelier', '<path d="m15 4 5 5-11 11H4v-5zM13 6l5 5"/>'],
   save: ['Épargne', '<path d="m12 3 8 6-8 12L4 9zM4 9h16"/>'],
   chart: ['Analyses', '<path d="M4 3v17h17M8 15l4-5 4 3 5-6"/>'],
+  wifi: ['Internet et téléphonie', '<path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0"/><circle cx="12" cy="21" r="1"/>'],
+  fuel: ['Carburant', '<path d="M3 22h12M5 22V4h8v18M5 10h8m0 4h3v4a2 2 0 0 0 4 0V9l-3-3"/>'],
+  cart: ['Courses', '<path d="M3 4h3l3 11h10l2-8H7"/><circle cx="10" cy="20" r="1"/><circle cx="19" cy="20" r="1"/>'],
+  restaurant: ['Restauration', '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m13 0V3c-3 2-4 5-4 10h4"/>'],
+  cycle: ['Abonnements', '<path d="M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5m5 6a9 9 0 0 1-15 5l-3-3m0 5v-5h5"/>'],
+  bank: ['Banque', '<path d="m3 9 9-5 9 5H3m0 11h18M6 12v5m6-5v5m6-5v5"/>'],
+  tax: ['Impôts et taxes', '<path d="M5 3h10l4 4v14H5zM9 10h6m-6 4h6m-6 4h4"/>'],
+  credit: ['Financements', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/>'],
+  plane: ['Vacances', '<path d="m3 12 8 1 6-9h3l-3 9 4 2v3l-6-2-4 4H8l2-5-7-1z"/>'],
+  hotel: ['Hôtels', '<path d="M3 20V7m18 13v-7H3m3 0V9h5v4m0-3h8a2 2 0 0 1 2 2"/>'],
+  toll: ['Péages', '<path d="M4 21V8h4v13m0-12 12 5 1-3L9 6m5 4-1 3"/>'],
+  pet: ['Animaux', '<path d="M8 16c2-5 6-5 8 0 5 5-13 5-8 0z"/><circle cx="6" cy="11" r="1.5"/><circle cx="10" cy="7" r="1.5"/><circle cx="14" cy="7" r="1.5"/><circle cx="18" cy="11" r="1.5"/>'],
   folder: ['Catégorie', '<path d="M3 6h7l2 3h9v11H3z"/>'],
   history: ['Historique', '<path d="M3 12a9 9 0 1 1 3 7m-3-7V5m0 7h7m2-5v5l4 2"/>']
 };
@@ -27,8 +39,14 @@ function financeCategoryIcon(category) {
   const saved = JSON.parse(financeStore.getItem("finance_category_icons") || "[]").find(row => row.nom === category);
   if (saved) return saved.icone;
   const normalized = financeLabel(category);
-  return Object.entries({home: /logement|maison|loyer/, bolt: /energie|electricite/, bag: /course|shopping|restauration/,
-    car: /transport|carburant/, heart: /sante/, wallet: /banque|financ/}).find(([, pattern]) => pattern.test(normalized))?.[0] || "folder";
+  return Object.entries({
+    home: /logement|loyer|maison/, bolt: /energie|electricite|edf|gaz/, wifi: /internet|telephon|reseau|fibre/,
+    fuel: /carburant|essence|gazole/, toll: /peage|autoroute/, car: /auto|transport|voiture/,
+    cart: /course|supermarche|alimentation/, restaurant: /restaur|cafe|repas/, bag: /shopping|vetement|achat/,
+    cycle: /abonnement/, tax: /impot|taxe/, credit: /financ|credit|pret/, bank: /banque/,
+    device: /electron|appareil|informatique/, hotel: /hotel|hebergement/, plane: /vacance|voyage/,
+    tools: /bricolage|travaux/, heart: /sante|pharmacie/, pet: /animau|veterinaire/
+  }).find(([, pattern]) => pattern.test(normalized))?.[0] || "folder";
 }
 
 function editFinanceCategoryIcon(category) {
@@ -185,4 +203,61 @@ function renderContinuityAtelier() {
   const margin = balanceAtelierMargins(getAppareilsDuMois());
   setText("atelierRealise", euro(margin.realise));
   setText("atelierPotentiel", euro(margin.potentiel));
+}
+
+const balanceObjectiveFields = [
+  ["objectifRevenus", "Revenus", "wallet", "Objectif mensuel", () => getRevenusDuMois(getMoisBudget()), "revenus"],
+  ["objectifDepenses", "Dépenses", "bag", "Plafond mensuel", () => calculTotalDepensesMois(), "depenses"],
+  ["objectifEpargne", "Épargne", "save", "Objectif global", balanceSavingsTotal, "epargne"]
+];
+
+function balanceObjectiveProgress(actual, target) {
+  const valid = Number.isFinite(target) && target > 0;
+  if (!valid) return {percent: null, progress: 0, remaining: null};
+  const ratio = actual / target * 100;
+  return {percent: Math.round(ratio), progress: Math.max(0, Math.min(100, ratio)),
+    remaining: (budgetCents(target) - budgetCents(actual)) / 100};
+}
+
+function renderBalanceObjectives() {
+  const list = document.getElementById("balance-objectives-list");
+  document.getElementById("balance-objectives-month").value = getMoisBudget();
+  list.replaceChildren();
+  for (const [key, title, icon, caption, calculate, route] of balanceObjectiveFields) {
+    const actual = calculate(), target = Number(financeStore.getItem(key) || 0);
+    const metric = balanceObjectiveProgress(actual, target);
+    const row = document.createElement("article");
+    row.className = "balance-objective";
+    row.dataset.objective = key;
+    const surplus = metric.remaining != null && metric.remaining < 0 && route === "depenses";
+    row.innerHTML = `
+      <button class="balance-objective-link" type="button">${balanceIcon(icon)}${title}</button>
+      <strong class="balance-objective-amount">${euro(actual)}</strong>
+      <p>${metric.percent == null ? "Objectif non défini" : caption + " · " + euro(target)}</p>`;
+    row.querySelector("button").onclick = () => showSection(route);
+    if (metric.percent != null && !balanceState.masked) {
+      row.insertAdjacentHTML("beforeend", `<div class="balance-objective-progress">
+        <progress max="100" value="${metric.progress}" aria-label="Progression de l’objectif ${title}"></progress>
+        <span>${metric.percent} %</span></div>`);
+      if (route === "depenses") {
+        row.insertAdjacentHTML("beforeend", `<p class="${surplus ? "balance-warning" : ""}">${surplus ? "Dépassement" : "Budget restant"} · ${euro(Math.abs(metric.remaining))}</p>`);
+      }
+    }
+    list.append(row);
+  }
+}
+
+function editBalanceObjectives() {
+  financePlannerForm("Modifier les objectifs", balanceObjectiveFields.map(([key, title, , caption]) =>
+    `<label>${title} · ${caption}<input class="modal-input" name="${key}" type="number" min="0" step="0.01"
+      placeholder="Non défini" value="${escapeFinance(financeStore.getItem(key) || "")}"></label>`).join(""),
+  async data => {
+    const patch = {};
+    for (const [key] of balanceObjectiveFields) {
+      const value = data.get(key) || "0";
+      if (!finiteFinance(value) || Number(value) < 0) throw Error("Indiquez un montant positif ou laissez le champ vide.");
+      patch[key] = String(budgetCents(value) / 100);
+    }
+    await financeStore.write(patch);
+  });
 }

@@ -74,7 +74,6 @@ async function resetFinanceDemo() {
   await financeStore.write(validateFinance(financeDemoData()), true, true);
   window.moisSelectionne = getMoisActuel();
   clearFinanceScenario();
-  loadBudgetSettings();
   loadThemeSettings();
   showToast("Démonstration réinitialisée");
 }

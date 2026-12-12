@@ -99,7 +99,6 @@ function renderBalanceSummary() {
   }) : [];
   const forecast = balanceState.points.at(-1)?.cents ?? null;
   document.getElementById("balance-total").textContent = real === null ? "—" : balanceMoney(real);
-  document.getElementById("balance-real").textContent = real === null ? "—" : balanceMoney(real);
   document.getElementById("balance-forecast").textContent = forecast === null ? "—" : balanceMoney(forecast);
   document.getElementById("balance-period-label").textContent = balanceState.horizon;
   document.getElementById("balance-availability").textContent = !selected.length
@@ -110,22 +109,6 @@ function renderBalanceSummary() {
   }
   renderBalanceChart();
   renderBalanceUpcoming(today, schedules, credits, expenses);
-  const goals = document.getElementById("balance-goals");
-  goals.replaceChildren();
-  if (!window.objectifsEpargne.length) plannerRowFinance(goals, "Aucun objectif d’épargne", "", []);
-  for (const goal of window.objectifsEpargne) {
-    const target = Number(goal.cible);
-    const saved = Number(goal.montant);
-    const progress = target > 0 ? Math.max(0, Math.min(100, Math.round(saved / target * 100))) : 0;
-    plannerRowFinance(goals, goal.nom, balanceState.masked ? "Montants masqués" : euro(saved) + " sur " + euro(target), []);
-    if (!balanceState.masked) {
-      const meter = document.createElement("progress");
-      meter.max = 100;
-      meter.value = progress;
-      meter.setAttribute("aria-label", "Progression de " + goal.nom);
-      goals.lastElementChild.firstElementChild.append(meter);
-    }
-  }
   const alertCount = document.querySelectorAll("#finance-insights li[data-insight]").length;
   document.getElementById("balance-insight-summary").textContent = alertCount
     ? new Intl.NumberFormat("fr-FR").format(alertCount) + (alertCount === 1 ? " alerte à examiner" : " alertes à examiner")

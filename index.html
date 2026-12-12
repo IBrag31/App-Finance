@@ -403,33 +403,54 @@ content="Balance Beta">
 <!-- ========================= -->
 
 <div class="section" id="section-epargne"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Épargne</h1><button class="balance-button" type="button" onclick="openAddObjectifEpargne()">Ajouter un objectif</button></header>
-  <section class="balance-hero"><h2>Épargne bancaire et espèces</h2><div class="balance-hero-total" id="epargneTotalePage">—</div></section>
-  <div class="balance-summary">
-    <section class="finance-panel">
-      <h2>Épargne bancaire</h2><ul class="finance-list" id="balance-savings-accounts"></ul>
-      <div id="balance-lep-cards"></div>
-    </section>
-    <section class="finance-panel">
-      <h2>Argent liquide</h2><strong id="especesValue">—</strong>
-      <div class="balance-inline-actions">
-        <button type="button" onclick="editEspeces()">Modifier le solde</button>
-        <button type="button" onclick="editEspeces('ajout')">Ajouter</button>
-        <button type="button" onclick="editEspeces('retrait')">Retirer</button>
-      </div>
-      <ul class="finance-list" id="balance-cash-history"></ul>
-    </section>
-  </div>
-  <section class="finance-panel">
-    <h2>Registre historique d’épargne</h2>
-    <p>Versements et retraits suivis par mois, hors solde des comptes bancaires. Ce mois : <span id="epargneMoisPage"></span>.</p>
-    <div class="balance-inline-actions">
-      <button onclick="openAddVersementEpargne()">Enregistrer un versement</button>
-      <button onclick="openRetraitEpargne()">Enregistrer un retrait</button>
-      <button onclick="showSection('epargne-historique')">Historique · <span id="epargneHistoriqueTotal">—</span></button>
-    </div>
+  <header class="balance-heading"><h1 tabindex="-1"><span data-continuity-icon="save"></span>Épargne</h1></header>
+  <section class="balance-hero balance-savings-summary" aria-labelledby="balance-savings-title">
+    <h2 id="balance-savings-title"><span data-continuity-icon="save"></span>Épargne totale</h2>
+    <div class="balance-hero-total" id="epargneTotalePage">—</div>
+    <div class="balance-wealth-bar" id="balance-savings-bar" aria-hidden="true"></div>
+    <dl class="balance-savings-breakdown">
+      <div><dt>Épargne bancaire</dt><dd id="balance-savings-bank">—</dd></div>
+      <div><dt>Espèces</dt><dd id="balance-savings-cash">—</dd></div>
+    </dl>
   </section>
-  <section class="finance-panel"><h2>Objectifs d’épargne</h2><div id="objectifsEpargneList"></div></section>
+  <section class="finance-panel" aria-labelledby="balance-bank-savings-title">
+    <h2 id="balance-bank-savings-title"><span data-continuity-icon="bank"></span>Épargne bancaire</h2>
+    <ul class="finance-list" id="balance-savings-accounts"></ul>
+    <div id="balance-lep-cards"></div>
+    <details class="balance-savings-details">
+      <summary>Registre historique d’épargne</summary>
+      <p>Opérations suivies par mois, hors solde bancaire. Ce mois · <span id="epargneMoisPage"></span>.</p>
+      <div class="balance-inline-actions">
+        <button type="button" class="balance-button" onclick="openAddVersementEpargne()">Enregistrer un versement</button>
+        <button type="button" class="balance-button" onclick="openRetraitEpargne()">Enregistrer un retrait</button>
+        <button type="button" class="balance-button" onclick="showSection('epargne-historique')">Historique · <span id="epargneHistoriqueTotal">—</span></button>
+      </div>
+    </details>
+  </section>
+  <section class="finance-panel" aria-labelledby="balance-savings-goal-title">
+    <div class="balance-panel-heading">
+      <h2 id="balance-savings-goal-title"><span data-continuity-icon="progress"></span>Objectif d’épargne</h2>
+      <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier l’objectif global d’épargne" onclick="editBalanceObjectives('objectifEpargne')"></button>
+    </div>
+    <div id="balance-savings-goal"></div>
+    <details class="balance-savings-details">
+      <summary>Objectifs individuels</summary>
+      <button class="balance-button" type="button" onclick="openAddObjectifEpargne()">Ajouter un objectif</button>
+      <div id="objectifsEpargneList"></div>
+    </details>
+  </section>
+  <section class="finance-panel" aria-labelledby="balance-cash-title">
+    <h2 id="balance-cash-title"><span data-continuity-icon="cash"></span>Espèces</h2>
+    <strong class="balance-hero-total balance-savings-amount" id="especesValue">—</strong>
+    <p>Épargne en argent liquide</p>
+    <div class="balance-action-grid">
+      <button class="balance-button" data-continuity-icon="in" type="button" onclick="editEspeces('ajout')">Ajouter</button>
+      <button class="balance-button" data-continuity-icon="out" type="button" onclick="editEspeces('retrait')">Retirer</button>
+      <button class="balance-button" data-continuity-icon="history" type="button" onclick="showBalanceCashHistory()">Historique</button>
+    </div>
+    <button class="balance-button" type="button" onclick="editEspeces()">Corriger le solde</button>
+    <ul class="finance-list" id="balance-cash-history" hidden></ul>
+  </section>
 </div></div>
 
 <!-- ========================= -->

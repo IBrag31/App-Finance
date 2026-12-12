@@ -1,6 +1,8 @@
 "use strict";
 
 const continuityIcons = {
+  in: ['Entrée', '<path d="M12 3v13m-5-5 5 5 5-5M4 20h16"/>'],
+  out: ['Sortie', '<path d="M12 17V4m-5 5 5-5 5 5M4 20h16"/>'],
   progress: ['Progression', '<path d="M3 5h18M3 12h18M3 19h18" opacity=".4"/><path d="M3 5h14M3 12h9M3 19h5" stroke-width="3"/>'],
   cash: ['Espèces', '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>'],
   edit: ['Modifier', '<path d="m15 4 5 5-11 11H4v-5zM13 6l5 5"/>'],
@@ -13,7 +15,7 @@ const continuityIcons = {
   heart: ['Santé', '<path d="M12 20 4 12C-1 6 8 2 12 8c4-6 13-2 8 4z"/>'],
   device: ['Appareil', '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 19h4"/>'],
   tools: ['Atelier', '<path d="m15 4 5 5-11 11H4v-5zM13 6l5 5"/>'],
-  save: ['Épargne', '<path d="m12 3 8 6-8 12L4 9zM4 9h16"/>'],
+  save: ['Épargne', '<path d="M4 11a7 7 0 0 1 11-5l4-2v5l2 2v4h-3l-2 2v3h-3v-2H8v2H5v-4a6 6 0 0 1-1-5zm0 1H3a2 2 0 0 1 0-4m6-1h4m4 4h.01"/>'],
   chart: ['Analyses', '<path d="M4 3v17h17M8 15l4-5 4 3 5-6"/>'],
   wifi: ['Internet et téléphonie', '<path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0"/><circle cx="12" cy="21" r="1"/>'],
   fuel: ['Carburant', '<path d="M3 22h12M5 22V4h8v18M5 10h8m0 4h3v4a2 2 0 0 0 4 0V9l-3-3"/>'],
@@ -123,12 +125,45 @@ function renderContinuitySavings() {
         ["Retrait", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait épargne"})],
         ["Activer le suivi LEP", () => editFinanceLEP(account)]]);
   }
-  setText("especesValue", euro(window.especes));
-  setText("epargneTotalePage", euro(accounts.reduce((sum, row) => sum + (row.actual ?? 0), budgetCents(window.especes)) / 100));
+  const bank = accounts.reduce((sum, row) => sum + (row.actual ?? 0), 0);
+  const liquid = budgetCents(window.especes);
+  setText("especesValue", balanceMoney(liquid));
+  setText("epargneTotalePage", balanceMoney(bank + liquid));
+  setText("balance-savings-bank", balanceMoney(bank));
+  setText("balance-savings-cash", balanceMoney(liquid));
+  const bar = document.getElementById("balance-savings-bar");
+  bar.replaceChildren();
+  if (!balanceState.masked) for (const [color, amount] of [["wealth-savings", bank], ["wealth-current", liquid]]) {
+    if (amount <= 0) continue;
+    const segment = document.createElement("span");
+    segment.className = color;
+    segment.style.flexGrow = amount;
+    bar.append(segment);
+  }
+  renderBalanceSavingsGoal((bank + liquid) / 100);
   const history = financeCashHistory().slice().reverse();
   if (!history.length) plannerRowFinance(cash, "Aucune nouvelle opération d’espèces", "Le solde historique est conservé.", []);
   for (const row of history) plannerRowFinance(cash, row.motif || ({solde: "Ajustement", ajout: "Ajout", retrait: "Retrait"}[row.type]),
     balanceFormatDate(row.date) + " · " + balanceMoney(row.delta) + " · Solde " + balanceMoney(row.solde), []);
+}
+
+function showBalanceCashHistory() {
+  openModal("Historique des espèces", '<ul class="finance-list" id="balance-cash-modal"></ul>');
+  document.getElementById("balance-cash-modal").append(
+    ...Array.from(document.getElementById("balance-cash-history").children, row => row.cloneNode(true)));
+}
+
+function renderBalanceSavingsGoal(actual) {
+  const target = Number(financeStore.getItem("objectifEpargne") || 0);
+  const {percent, progress, remaining} = balanceObjectiveProgress(actual, target);
+  const visible = percent != null && !balanceState.masked;
+  const note = remaining === 0 ? "Objectif atteint" : remaining < 0
+    ? "Objectif dépassé de " + euro(-remaining) : "Reste à épargner · " + euro(remaining);
+  document.getElementById("balance-savings-goal").innerHTML = `
+    <div class="balance-objective-heading"><strong class="balance-hero-total balance-savings-amount">${euro(actual)}</strong>
+      ${visible ? `<strong>${percent} %</strong>` : ""}</div>
+    <p>${percent == null ? "Objectif non défini" : "Objectif global · " + euro(target)}</p>
+    ${visible ? `<div class="balance-objective-progress"><progress value="${progress}" max="100" aria-label="Progression de l’objectif d’épargne"></progress></div><p>${note}</p>` : ""}`;
 }
 
 function financeExpensePeriod(row) {
@@ -268,13 +303,14 @@ function renderBalanceObjectives() {
   }
 }
 
-function editBalanceObjectives() {
-  financePlannerForm("Modifier les objectifs", balanceObjectiveFields.map(([key, title, , caption]) =>
+function editBalanceObjectives(only) {
+  const fields = only ? balanceObjectiveFields.filter(([key]) => key === only) : balanceObjectiveFields;
+  financePlannerForm(only ? "Modifier l’objectif d’épargne" : "Modifier les objectifs", fields.map(([key, title, , caption]) =>
     `<label>${title} · ${caption}<input class="modal-input" name="${key}" type="number" min="0" step="0.01"
       placeholder="Non défini" value="${escapeFinance(financeStore.getItem(key) || "")}"></label>`).join(""),
   async data => {
     const patch = {};
-    for (const [key] of balanceObjectiveFields) {
+    for (const [key] of fields) {
       const value = data.get(key) || "0";
       if (!finiteFinance(value) || Number(value) < 0) throw Error("Indiquez un montant positif ou laissez le champ vide.");
       patch[key] = String(budgetCents(value) / 100);

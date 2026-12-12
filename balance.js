@@ -385,10 +385,10 @@ function initBalanceUI() {
     home: '<path d="m3 10 9-7 9 7v10H3z M9 20v-6h6v6"/>',
     wallet: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8h2m4 0h2"/>',
-    saving: '<path d="m12 3 8 6-8 12L4 9zM4 9h16"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
   };
   for (const node of document.querySelectorAll("[data-glyph]")) {
+    if (node.dataset.glyph === "saving") { node.innerHTML = balanceIcon("save"); continue; }
     node.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${glyphs[node.dataset.glyph]}</svg>`;
   }
   document.addEventListener("keydown", event => {

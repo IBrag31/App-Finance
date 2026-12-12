@@ -500,3 +500,16 @@ html:has(body.theme-light) { background: var(--balance-light-bg); color-scheme: 
 .balance-calendar-options:not(:empty) { display: flex; justify-content: flex-end; }
 #balance-week .balance-action-grid button { width: 100%; }
 #balance-month-grid .balance-action-grid { display: flex; justify-content: flex-end; }
+
+#section-epargne h1 .balance-category-icon { color: var(--balance-gold); width: .66em; height: .66em; }
+.balance-nav [data-glyph="saving"] svg { color: inherit; margin: 0; }
+.balance-savings-summary .balance-wealth-bar span { flex-basis: 0; }
+.balance-savings-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-block: .65rem 0; }
+.balance-savings-breakdown dt { color: var(--text-secondary); }
+.balance-savings-breakdown dd { margin: .2rem 0 0; font-weight: 720; overflow-wrap: anywhere; }
+.balance-savings-amount { display: block; font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--balance-mint); margin-block: .35rem; }
+.balance-savings-details { border-top: 1px solid var(--balance-content-border); margin-top: .75rem; padding-top: .55rem; }
+.balance-savings-details > summary { cursor: pointer; min-height: var(--balance-touch); padding-block: .65rem; }
+.balance-savings-details .balance-inline-actions { flex-wrap: wrap; }
+#balance-savings-goal .balance-objective-progress { margin-block: .6rem; }
+.balance-lep-card .balance-action-grid .balance-category-icon { color: var(--balance-gold); }

@@ -52,10 +52,16 @@ function lepSavingsOverview(account, actual, today = getDateAujourdhui(), additi
   const currentKnown = actual != null && reference <= today;
   const counted = savings.credited.filter(item => String(item.year) === year).reduce((sum, item) => sum + item.cents, 0);
   const latest = savings.credited.sort((a, b) => b.date.localeCompare(a.date))[0];
+  const currentYear = known.years[year];
+  const missing = [];
+  if (!openingKnown) missing.push("Capital au 1er janvier ou solde de référence antérieur à l’année");
+  if (!lepLatestRate(lep, first) || currentYear?.missing) missing.push("Taux applicables depuis janvier");
+  if (savings.uncertain) missing.push("Mouvements ou dates bancaires à vérifier");
+  if (!currentKnown) missing.push("Solde de référence actuel");
   return {
-    year, actual, rate: lepLatestRate(lep, today), credited: counted, latest, openingKnown, start: known.start,
+    year, actual, missing, rate: lepLatestRate(lep, today), credited: counted, latest, openingKnown, start: known.start,
     approximate: !manual || !openingKnown || annual.missing || future.missing || savings.uncertain,
-    acquired: currentKnown && openingKnown && known.years[year]?.periods ? known.years[year].estimated : null,
+    acquired: !missing.length && currentYear?.periods ? currentYear.estimated : null,
     annual: currentKnown && annual.years[year]?.periods ? annual.years[year].estimated : null,
     future: currentKnown && future.periods > known.periods ? Math.max(0, future.estimated - known.estimated) : null,
     capital: currentKnown && future.periods > 0 ? future.capital : null
@@ -188,41 +194,56 @@ function recordFinanceLEPInterest(account) {
 function renderFinanceLEPCard(container, account, actual) {
   const metrics = lepSavingsOverview(account, actual);
   const card = document.createElement("article");
-  card.className = "finance-panel balance-lep-card";
+  card.className = "balance-lep-card";
   const display = cents => cents == null ? "Indisponible" : balanceMoney(cents);
   const percent = actual == null ? null : Math.max(0, Math.min(100, actual / lepCeiling * 100));
   card.innerHTML = `
     <div class="balance-panel-heading"><h3>${balanceIcon("save")}${escapeFinance(account.nom)}</h3><span>${escapeFinance(account.lep.banque)}</span></div>
-    <p>Capital actuel</p><strong class="balance-hero-total">${display(actual)}</strong>
-    ${percent == null || balanceState.masked ? "" : `<progress max="100" value="${percent}" aria-label="Plafond des versements"></progress>
+    <p>Capital actuel</p><strong class="balance-hero-total balance-savings-amount">${display(actual)}</strong>
+    <p>Taux annuel configuré · ${metrics.rate ? (metrics.rate.bps / 100).toLocaleString("fr-FR") + " %" : "Non applicable à cette date"}</p>
+    <div class="balance-action-grid"></div>
+    ${percent == null || balanceState.masked ? "" : `<div class="balance-objective-progress"><progress max="100" value="${percent}" aria-label="Plafond des versements"></progress></div>
       <p>${actual >= lepCeiling ? "Plafond des versements atteint" : "Capacité de versement " + balanceMoney(lepAvailableDeposit(actual))} · plafond 10 000 €</p>`}
+    <h3>Intérêts du LEP</h3>
     <dl class="balance-lep-values">
-      <div><dt>Taux annuel configuré</dt><dd>${metrics.rate ? (metrics.rate.bps / 100).toLocaleString("fr-FR") + " %" : "Non applicable à cette date"}</dd></div>
+      <div><dt>Intérêts estimés acquis depuis janvier</dt><dd>${metrics.missing.length ? "Historique à compléter" : metrics.acquired == null ? "Aucune quinzaine terminée" : display(metrics.acquired)}</dd></div>
       <div><dt>Intérêts crédités · ${metrics.year}</dt><dd>${display(metrics.credited)}</dd></div>
-      <div><dt>Intérêts estimés acquis depuis janvier</dt><dd>${display(metrics.acquired)}</dd></div>
       <div><dt>Intérêts estimés au 31 décembre</dt><dd>${display(metrics.annual)}</dd></div>
       <div><dt>Intérêts estimés · 12 prochains mois</dt><dd>${display(metrics.future)}</dd></div>
       <div><dt>Capital projeté · 12 mois</dt><dd>${display(metrics.capital)}</dd></div>
     </dl>
-    <p>${metrics.latest ? "Dernier crédit constaté : " + display(metrics.latest.cents) + " · " + balanceFormatDate(metrics.latest.date) + ". " : ""}
-      ${metrics.approximate ? "Estimations partielles ou approximatives selon les dates et taux saisis. " : ""}Les taux futurs ne sont pas garantis.</p>
-    <div class="balance-inline-actions"></div>`;
-  const actions = card.querySelector(".balance-inline-actions");
-  for (const [label, action] of [
-    ["Historique", () => showFinanceAccountMovements(account)],
-    ["Versement", () => editFinanceTransfer(null, {destination: account.id, nom: "Versement LEP"})],
-    ["Retrait", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait LEP"})],
-    ["Taux et capital d’ouverture", () => editFinanceLEP(account)],
-    ["Dates de valeur", () => editLEPValueDate(account)],
-    ["Intérêts crédités", () => recordFinanceLEPInterest(account)],
-    ["Simuler", () => openFinanceLEPSimulator(account, actual)]
-  ]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.onclick = action;
-    actions.append(button);
-  }
+    ${metrics.missing.length ? `<p>${metrics.missing.join(" · ")}</p><button class="balance-button" data-complete type="button">Compléter l’historique</button>` : ""}
+    <p>${metrics.latest ? "Dernier crédit constaté · " + display(metrics.latest.cents) + " · " + balanceFormatDate(metrics.latest.date) + ". " : ""}
+      ${metrics.approximate ? "Les projections dépendent des mouvements et des taux saisis. " : ""}Les taux futurs restent hypothétiques.</p>
+    <button class="balance-button" data-simulate type="button">Simuler mes intérêts</button>
+    <details class="balance-savings-details"><summary>Paramètres du livret</summary><div class="balance-inline-actions"></div></details>`;
+  const addActions = (parent, actions) => {
+    for (const [label, icon, action] of actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "balance-button";
+      button.innerHTML = balanceIcon(icon) + label;
+      button.onclick = action;
+      parent.append(button);
+    }
+  };
+  addActions(card.querySelector(".balance-action-grid"), [
+    ["Versement", "in", () => editFinanceTransfer(null, {destination: account.id, nom: "Versement LEP"})],
+    ["Retrait", "out", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait LEP"})],
+    ["Historique", "history", () => showFinanceAccountMovements(account)]
+  ]);
+  addActions(card.querySelector(".balance-inline-actions"), [
+    ["Taux et capital d’ouverture", "edit", () => editFinanceLEP(account)],
+    ["Dates de valeur", "history", () => editLEPValueDate(account)],
+    ["Intérêts crédités", "cash", () => recordFinanceLEPInterest(account)]
+  ]);
+  const complete = card.querySelector("[data-complete]");
+  if (complete) complete.onclick = () => {
+    const settings = card.querySelector("details");
+    settings.open = true;
+    settings.querySelector("button").focus();
+  };
+  card.querySelector("[data-simulate]").onclick = () => openFinanceLEPSimulator(account, actual);
   container.append(card);
 }
 

@@ -204,16 +204,17 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     day.personal += flow.personal;
     days.set(flow.date, day);
   }
-  let overdraft = current <= account.date && opening < 0 ? account.date : null;
+  const limit = -budgetCents(account.decouvert || 0);
+  let overdraft = current <= account.date && opening < limit ? account.date : null;
   const timeline = [];
   for (const [date, day] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
-    if (!overdraft && date > current && balance < 0) overdraft = current;
+    if (!overdraft && date > current && balance < limit) overdraft = current;
     balance += day.cents;
     personalBalance += day.personal;
     timeline.push({date, cents: balance});
-    if (!overdraft && date >= current && balance < 0) overdraft = date;
+    if (!overdraft && date >= current && balance < limit) overdraft = date;
   }
-  if (!overdraft && balance < 0) overdraft = current;
+  if (!overdraft && balance < limit) overdraft = current;
   return {real, forecast: balance, free: personalBalance,
     overdraft, occurrences, linked, opening, timeline,
     minimum: budgetMinimumBalance(opening, timeline, current < account.date ? account.date : current), flows};

@@ -17,7 +17,13 @@ const balanceMonthLabel = month => {
 const balanceDateLabel = date => balanceFormatDate(date, balanceDateText);
 
 function balanceAccountMatches(id) {
-  return !balanceState.account || String(id) === balanceState.account;
+  const filter = balanceState.account;
+  if (!filter) return true;
+  if (filter === "@personnel" || filter === "@joint") {
+    const account = financeAccounts().find(row => sameFinanceId(row.id, id));
+    return Boolean(account) && (filter === "@joint" ? financeJoint(account) : financePersonal(account));
+  }
+  return sameFinanceId(id, filter);
 }
 
 function selectBalanceAccount(id) {
@@ -67,10 +73,10 @@ function openBalanceQuick() {
 }
 
 function syncBalanceFilters(accounts) {
-  if (balanceState.account && !accounts.some(account => String(account.id) === balanceState.account)) balanceState.account = "";
-  const options = '<option value="">Tous les comptes</option>' + accounts.map(account =>
+  if (balanceState.account && !balanceState.account.startsWith("@") && !accounts.some(account => String(account.id) === balanceState.account)) balanceState.account = "";
+  const options = '<option value="">Tous les comptes suivis</option><option value="@personnel">Comptes personnels</option><option value="@joint">Compte joint</option>' + accounts.map(account =>
     `<option value="${escapeFinance(account.id)}">${escapeFinance(account.nom)}</option>`).join("");
-  for (const id of ["balance-calendar-account"]) {
+  for (const id of ["balance-calendar-account", "balance-week-account"]) {
     const select = document.getElementById(id);
     if (select.innerHTML !== options) select.innerHTML = options;
     select.value = balanceState.account;
@@ -79,11 +85,12 @@ function syncBalanceFilters(accounts) {
 
 function renderBalanceSummary() {
   const today = getDateAujourdhui();
-  const accounts = financeAccounts();
+  const allAccounts = financeAccounts();
+  const accounts = allAccounts.filter(financePersonal);
   const schedules = financeSchedules();
   const credits = financeExternal(window.revenusDetail);
   const expenses = financeExternal(window.depensesDetail);
-  syncBalanceFilters(accounts);
+  syncBalanceFilters(allAccounts);
   const selected = accounts.filter(balanceCurrentAccount);
   const eligible = selected.filter(account => account.date <= today);
   const through = budgetDateOffset(today, balanceState.horizon);
@@ -188,7 +195,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
   for (const entry of financeLedger(transfers)) {
     if (entry.date < from || entry.date > through || !accountFilter(entry.account)) continue;
     const transfer = transfers.find(row => row.id === entry.id);
-    rows.push({date: entry.date, title: entry.name, cents: entry.cents, account: entry.account, icon: "cycle",
+    rows.push({date: entry.date, title: entry.name, cents: entry.cents, account: entry.account, icon: entry.participation ? "people" : "cycle",
       state: entry.settled && entry.date <= today ? "Constaté" : "Prévu",
       actions: transfer ? [["Voir le virement", () => editFinanceTransfer(transfer)]] : []});
   }
@@ -286,7 +293,7 @@ function renderBalanceUpcoming(today) {
   const state = balanceCalendar;
   state.week ||= balanceWeekStart(today);
   const last = budgetDateOffset(state.week, 6);
-  const rows = balanceCalendarEvents(state.week, last).filter(row => row.due);
+  const rows = balanceCalendarEvents(state.week, last, balanceAccountMatches).filter(row => row.due);
   state.weekDay ||= rows.find(row => row.date >= today)?.date || (today >= state.week && today <= last ? today : state.week);
   const selected = state.allWeek ? rows : rows.filter(row => row.date === state.weekDay);
   balanceCalendarGrid(document.getElementById("balance-week"), {first: state.week, days: 7, weekly: true, selected: state.weekDay,

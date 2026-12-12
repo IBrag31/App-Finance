@@ -104,7 +104,7 @@ function financeSalarySplit({salary, variable, savings, today, data, transfers, 
     (linkedSalaryKeys.has(row.rapprochement) || /^salaire\b/i.test(String(row.nom || "").trim())))
     .reduce((sum, row) => sum + budgetCents(row.montant), 0);
   const ledgers = extra => [...data.ledger, ...financeTransferLegs(extra)];
-  const project = (account, extra = []) => budgetForecast({...data, account, asOf: today, through: cycle.end, ledger: ledgers(extra)});
+  const project = (account, extra = []) => budgetForecast({...data, account, asOf: today, through: cycle.end, ledger: [...ledgers(extra), ...(data.contributions?.(account.date, cycle.end) || [])]});
   const base = project(salary), available = project(variable), savingsBase = project(savings);
   if ([base, available, savingsBase].some(value => value?.real == null)) throw Error("Renseignez un solde de référence actuel pour chaque compte.");
   const priorSavings = transfers.filter(row => sameFinanceId(row.source, salary.id) &&
@@ -131,6 +131,8 @@ function financeSalarySplit({salary, variable, savings, today, data, transfers, 
   });
   const charges = base.flows.filter(flow => !flow.settled && flow.date >= today && flow.cents < 0 &&
     ["fixe", "recurrente", "credit"].includes(flow.kind)).reduce((sum, flow) => sum - flow.cents, 0);
-  return {cycle, received, charges, available: available.real, variableSpend, need, savingsAmount, reserve, max, amount, proposed, minimums,
+  const participation = base.flows.filter(flow => flow.participation && !flow.settled && flow.cents < 0)
+    .reduce((sum, flow) => sum - flow.cents, 0);
+  return {cycle, received, charges, participation, available: available.real, variableSpend, need, savingsAmount, reserve, max, amount, proposed, minimums,
     safe: minimums[0].cents >= reserve && minimums.slice(1).every(row => row.cents >= 0)};
 }

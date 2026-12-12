@@ -98,7 +98,7 @@ function editEspeces(mode = "solde") {
 function balanceBankSavings() {
   const data = financeFlowData();
   const date = getDateAujourdhui();
-  return financeAccounts().filter(row => row.usage === "epargne").map(account => ({
+  return financeAccounts().filter(row => row.usage === "epargne" && financePersonal(row)).map(account => ({
     account, actual: budgetForecast({...data, account, asOf: date, through: date})?.real
   }));
 }

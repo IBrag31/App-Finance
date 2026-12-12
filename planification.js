@@ -293,8 +293,8 @@ function showFinanceReconciliation(schedule, date, original = date, cents) {
 let financeScenario = null;
 
 function financePurchasePreview(purchase, accounts, today, cash, project) {
-  const payer = accounts.find(row => sameFinanceId(row.id, purchase.compteId) && balanceCurrentAccount(row));
-  const saver = accounts.find(row => sameFinanceId(row.id, purchase.savingsId) && !balanceCurrentAccount(row));
+  const payer = accounts.find(row => sameFinanceId(row.id, purchase.compteId) && financePersonal(row) && balanceCurrentAccount(row));
+  const saver = accounts.find(row => sameFinanceId(row.id, purchase.savingsId) && financePersonal(row) && !balanceCurrentAccount(row));
   const {cents, savings, liquid, date, debit, credit} = purchase;
   const bankPayment = cents - liquid;
   if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(liquid) || !Number.isSafeInteger(savings) || cents <= 0 ||
@@ -311,7 +311,7 @@ function financePurchasePreview(purchase, accounts, today, cash, project) {
     categorie: purchase.category, nature: purchase.exceptional ? "exceptionnelle" : "courante", exceptionnelle: purchase.exceptional,
     frequence: "ponctuelle", mensuelle: false} : null;
   const extras = [...legs, ...(payment && !purchase.existingPayment ? [{account: payment.compteId, date, cents: -bankPayment, settled: false}] : [])];
-  const eligible = accounts.filter(account => account.date <= today);
+  const eligible = accounts.filter(account => financePersonal(account) && account.date <= today);
   const before = balanceWealth(eligible.map(account => ({usage: account.usage,
     cents: project(account, date, []).forecast})), cash);
   const after = balanceWealth(eligible.map(account => ({usage: account.usage,
@@ -423,7 +423,7 @@ function confirmFinancePurchase(purchase) {
 function editFinanceScenario() {
   const old = financeScenario || {};
   const today = getDateAujourdhui();
-  const options = (use, id) => '<option value="">Choisir</option>' + financeAccounts().filter(row => balanceCurrentAccount(row) === use)
+  const options = (use, id) => '<option value="">Choisir</option>' + financeAccounts().filter(row => financePersonal(row) && balanceCurrentAccount(row) === use)
     .map(row => `<option value="${escapeFinance(row.id)}" ${sameFinanceId(id, row.id) ? "selected" : ""}>${escapeFinance(row.nom)}</option>`).join("");
   const input = (name, value) => `<input class="modal-input" name="${name}" type="number" step="0.01" min="0" value="${value ?? ""}">`;
   financePlannerForm("Simuler une dépense", `
@@ -588,7 +588,7 @@ function renderFinancePlanner() {
     const money = cents => euro(cents / 100);
     const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
     const nearRisk = project(budgetDateOffset(today, balanceState.horizon))?.overdraft;
-    if (balanceCurrentAccount(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
+    if (balanceCurrentAccount(account) || financeJoint(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
     const current = project(today);
     const card = document.createElement("li");
     card.className = "balance-bank-card";
@@ -618,7 +618,7 @@ function renderFinancePlanner() {
   const posted = new Map([...credits, ...expenses].filter(row => row.rapprochement).map(row => [row.rapprochement, row]));
   const financings = renderFinanceCredits(schedules, accounts, expenses, today);
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
-  renderFinanceIntelligence(budgetInsights({accounts: accounts.filter(balanceCurrentAccount), projections, financings, events, posted: completed}));
+  renderFinanceIntelligence(budgetInsights({accounts: accounts.filter(account => balanceCurrentAccount(account) || financeJoint(account)), projections, financings, events, posted: completed}));
   renderBalanceMonthly();
   const recurring = recurringFinance(expenses);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);

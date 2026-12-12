@@ -9,7 +9,7 @@
 
 function getRevenusDuMois(mois){
 
-  return financeExternal(window.revenusDetail)
+  return financeExternal(window.revenusDetail).filter(row => !financeJoint(financeAccounts().find(account => sameFinanceId(account.id, row.compteId))))
 
     .filter(r => {
 
@@ -36,7 +36,7 @@ function getRevenusDuMois(mois){
 }
 
 function getTotalRevenus(){
-  return financeExternal(window.revenusDetail)
+  return financeExternal(window.revenusDetail).filter(row => !financeJoint(financeAccounts().find(account => sameFinanceId(account.id, row.compteId))))
     .reduce((sum, r) => sum + (Number(r.montant) || 0), 0);
 }
 

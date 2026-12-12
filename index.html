@@ -104,6 +104,7 @@ content="Balance Beta">
     </section>
     <section class="finance-panel" aria-labelledby="balance-upcoming-title">
       <div class="balance-panel-heading"><h2 id="balance-upcoming-title"><span data-continuity-icon="cycle"></span>Prochaines échéances</h2></div>
+      <label class="balance-calendar-tools"><span class="balance-sr">Périmètre des échéances</span><select id="balance-week-account" onchange="selectBalanceAccount(this.value)"></select></label>
       <div id="balance-week"></div>
       <ul class="finance-list" id="balance-upcoming"></ul>
       <p id="balance-week-total"></p>
@@ -117,7 +118,7 @@ content="Balance Beta">
             <button type="button" data-days="90" aria-pressed="false" onclick="selectBalanceHorizon(90)">90 j</button>
           </div>
         </div>
-        <p class="balance-forecast-scope">Comptes courants uniquement</p>
+        <p class="balance-forecast-scope">Comptes courants personnels uniquement</p>
         <p>Solde actuel <strong id="balance-total">—</strong></p><p id="balance-availability" role="status"></p>
         <p>Solde prévu à <span id="balance-period-label">30</span> jours <strong id="balance-forecast">—</strong></p>
         <div id="balance-chart"></div>

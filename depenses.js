@@ -25,6 +25,7 @@ function calculTotalDepenses(){
 
 function calculTotalDepensesMois() {
   return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() && !financeExpenseExceptional(row) &&
+    (row.commun || !financeJoint(financeAccounts().find(account => sameFinanceId(account.id, row.compteId)))) &&
     financeDate(row) <= getDateAujourdhui() && (financeDate(row) || row.type !== "fixe")).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
 }
 

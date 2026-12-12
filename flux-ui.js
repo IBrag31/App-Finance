@@ -5,7 +5,8 @@ const financeFlowDate = () => getDateAujourdhui();
 function financeFlowData() {
   return {schedules: financeSchedules(), credits: financeExternal(window.revenusDetail),
     expenses: financeExternal(window.depensesDetail), goals: window.objectifsEpargne, dateOf: financeDate,
-    label: financeLabel, ledger: financeLedger()};
+    label: financeLabel, ledger: financeLedger(), contributions: (from, through) =>
+      financeContributionLegs(financeContributions(), financeTransfers(), from, through)};
 }
 
 function financeLegCandidates(transfer, debit) {
@@ -194,7 +195,7 @@ function showFinanceSalarySplit() {
   const calculate = () => {
     const roles = Object.fromEntries(["salary", "variable", "savings"].map(role => [role,
       financeAccounts().find(account => sameFinanceId(account.id, form.elements[role].value))]));
-    if (Object.values(roles).some(row => !row) || new Set(Object.values(roles).map(row => row.id)).size !== 3 ||
+    if (Object.values(roles).some(row => !row || financeJoint(row)) || new Set(Object.values(roles).map(row => row.id)).size !== 3 ||
       roles.savings.usage !== "epargne" || roles.salary.usage === "epargne" || roles.variable.usage === "epargne") {
       throw Error("Choisissez deux comptes courants distincts et un compte d’épargne.");
     }
@@ -212,7 +213,7 @@ function showFinanceSalarySplit() {
       const result = calculate();
       status.textContent = "Cycle du " + result.cycle.start + " au " + result.cycle.end;
       for (const [label, cents] of [
-        ["Salaire reçu", result.received], ["Charges restantes", result.charges], ["Solde disponible sur le compte variable", result.available],
+        ["Salaire reçu", result.received], ["Charges personnelles restantes", result.charges], ["Participation au compte joint", result.participation], ["Solde disponible sur le compte variable", result.available],
         ["Dépenses variables prévues sur le compte", result.variableSpend], ["Besoin de financement variable", result.need], ["Versement d’épargne à prévoir", result.savingsAmount],
         ["Réserve de sécurité", result.reserve], ["Maximum transférable", result.max], ["Virement variable proposé", result.amount]
       ]) plannerRowFinance(details, label, balanceMoney(cents), []);

@@ -4,6 +4,8 @@ const balanceState = {account: "", horizon: 30, marker: 6, masked: false, points
 const balanceMoney = cents => euro(cents / 100);
 const balancePrimarySections = ["resume", "comptes", "calendrier", "epargne", "plus"];
 const balanceDateText = new Intl.DateTimeFormat("fr-FR", {day: "numeric", month: "short", timeZone: "UTC"});
+const balanceMonthText = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric", timeZone: "UTC"});
+const balanceMonthLabel = month => balanceMonthText.format(new Date(month + "-01T00:00:00Z"));
 const balanceDateLabel = date => balanceDateText.format(new Date(date + "T00:00:00Z"));
 
 function balanceAccountMatches(id) {
@@ -60,7 +62,7 @@ function syncBalanceFilters(accounts) {
   if (balanceState.account && !accounts.some(account => String(account.id) === balanceState.account)) balanceState.account = "";
   const options = '<option value="">Tous les comptes</option>' + accounts.map(account =>
     `<option value="${escapeFinance(account.id)}">${escapeFinance(account.nom)}</option>`).join("");
-  for (const id of ["balance-account", "balance-calendar-account"]) {
+  for (const id of ["balance-calendar-account"]) {
     const select = document.getElementById(id);
     if (select.innerHTML !== options) select.innerHTML = options;
     select.value = balanceState.account;
@@ -80,17 +82,24 @@ function renderBalanceSummary() {
   const project = date => eligible.map(account => financeProjection(account, date, schedules, credits, expenses, today,
     financeScenario?.compteId === String(account.id) ? financeScenario : null));
   const known = accounts.filter(account => account.date <= today);
-  const partition = {current: 0, savings: 0};
-  for (const account of known) {
-    const value = financeProjection(account, today, schedules, credits, expenses, today)?.real;
-    partition[account.usage === "epargne" ? "savings" : "current"] += value ?? 0;
+  const partition = balanceWealth(known.map(account => ({usage: account.usage,
+    cents: financeProjection(account, today, schedules, credits, expenses, today)?.real ?? 0})), budgetCents(window.especes));
+  for (const [id, value] of Object.entries(partition)) {
+    document.getElementById("balance-" + id + "-total").textContent = balanceMoney(value);
   }
-  const inTransit = financeTransfers().filter(row => row.debite && row.debit <= today &&
-    (!row.credite || row.credit > today)).reduce((sum, row) => sum + budgetCents(row.montant), 0);
-  document.getElementById("balance-current-total").textContent = known.length ? balanceMoney(partition.current) : "—";
-  document.getElementById("balance-savings-total").textContent = known.length ? balanceMoney(partition.savings) : "—";
-  document.getElementById("balance-wealth-total").textContent = known.length ? balanceMoney(partition.current + partition.savings + inTransit) : "—";
-  document.getElementById("balance-transit").textContent = inTransit ? "Inclus dans le patrimoine, en transit : " + balanceMoney(inTransit) : "";
+  const bar = document.getElementById("balance-wealth-bar");
+  bar.replaceChildren();
+  const segments = ["current", "savings", "cash"];
+  if (!balanceState.masked) for (const key of segments.filter(key => partition[key] > 0)) {
+    const segment = document.createElement("span");
+    segment.className = "wealth-" + key;
+    segment.style.flexGrow = partition[key];
+    bar.append(segment);
+  }
+  document.getElementById("balance-wealth-note").textContent =
+    known.length < accounts.length ? "Certains soldes de référence sont postérieurs à aujourd’hui."
+      : !accounts.length ? "Aucun compte bancaire configuré."
+      : !balanceState.masked && segments.some(key => partition[key] < 0) ? "La barre répartit les avoirs positifs." : "";
   const real = eligible.length ? project(today).reduce((sum, item) => sum + item.real, 0) : null;
   balanceState.points = eligible.length ? Array.from({length: 7}, (_, index) => {
     const date = budgetDateOffset(today, Math.round(index * balanceState.horizon / 6));

@@ -74,33 +74,33 @@ content="Balance Beta">
       </div>
       <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
     </header>
-    <div class="balance-summary">
-      <section class="balance-hero" aria-labelledby="balance-hero-label">
-        <div class="balance-panel-heading">
-          <h2 id="balance-hero-label">Solde bancaire consolidé</h2>
-          <label class="balance-filter"><span class="balance-sr">Compte du résumé</span><select id="balance-account" onchange="selectBalanceAccount(this.value)"></select></label>
-        </div>
-        <div class="balance-hero-total" id="balance-total">—</div>
-        <p id="balance-availability" role="status"></p>
+    <section class="balance-hero balance-wealth" aria-labelledby="balance-wealth-title">
+      <h2 id="balance-wealth-title"><span data-continuity-icon="wallet"></span>Patrimoine financier</h2>
+      <div class="balance-hero-total" id="balance-wealth-total">—</div>
+      <div class="balance-wealth-bar" id="balance-wealth-bar" aria-hidden="true"></div>
+      <dl>
+        <div><dt><span data-continuity-icon="bank"></span>Comptes courants</dt><dd id="balance-current-total">—</dd></div>
+        <div><dt><span data-continuity-icon="save"></span>Épargne bancaire</dt><dd id="balance-savings-total">—</dd></div>
+        <div><dt><span data-continuity-icon="cash"></span>Espèces</dt><dd id="balance-cash-total">—</dd></div>
+      </dl>
+      <p id="balance-wealth-note"></p>
+      <div class="balance-inline-actions">
+        <button class="balance-button" type="button" onclick="showSection('comptes')">Mes comptes</button>
         <button class="balance-button" type="button" onclick="editFinanceScenario()">Simuler une dépense</button>
         <button class="balance-button" type="button" id="finance-scenario-clear" onclick="clearFinanceScenario()" hidden>Effacer la simulation</button>
-        <p id="finance-scenario-status" role="status"></p>
-      </section>
-
-    <section class="finance-panel balance-wealth" aria-labelledby="balance-wealth-title">
-      <div class="balance-panel-heading"><h2 id="balance-wealth-title">Patrimoine financier</h2><button class="balance-button" type="button" onclick="showSection('comptes')">Voir les comptes</button></div>
-      <dl><div><dt>Comptes courants</dt><dd id="balance-current-total">—</dd></div>
-        <div><dt>Comptes d’épargne</dt><dd id="balance-savings-total">—</dd></div>
-        <div><dt>Total financier</dt><dd id="balance-wealth-total">—</dd></div></dl>
-      <p id="balance-transit"></p>
+      </div>
+      <p id="finance-scenario-status" role="status"></p>
     </section>
-    </div>
     <section class="finance-panel balance-objectives" aria-labelledby="balance-objectives-title">
       <div class="balance-panel-heading">
         <h2 id="balance-objectives-title">Objectifs</h2>
         <div class="balance-inline-actions">
-          <label><span class="balance-sr">Mois des objectifs</span><input id="balance-objectives-month" type="month" onchange="selectBalanceMonth(this.value)"></label>
-          <button type="button" class="balance-button" onclick="editBalanceObjectives()">Modifier</button>
+          <div class="balance-period" role="group" aria-label="Mois des objectifs">
+            <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
+            <span id="balance-objectives-month" aria-live="polite"></span>
+            <button type="button" class="balance-button" onclick="changerMois(1)" aria-label="Mois suivant">›</button>
+          </div>
+          <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier les objectifs" onclick="editBalanceObjectives()"></button>
         </div>
       </div>
       <div id="balance-objectives-list" class="balance-objectives-list"></div>
@@ -118,6 +118,7 @@ content="Balance Beta">
             <button type="button" data-days="90" aria-pressed="false" onclick="selectBalanceHorizon(90)">90 j</button>
           </div>
         </div>
+        <p>Solde actuel <strong id="balance-total">—</strong></p><p id="balance-availability" role="status"></p>
         <p>Solde prévu à <span id="balance-period-label">30</span> jours <strong id="balance-forecast">—</strong></p>
         <div id="balance-chart"></div>
         <label id="balance-chart-control" hidden><span class="balance-sr">Date du graphique</span><input id="balance-chart-day" type="range" min="0" max="6" step="1" value="6" oninput="inspectBalanceChart(this.value)"></label>

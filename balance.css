@@ -369,3 +369,29 @@ body.theme-light .balance-chart-dots { fill: #77e4b7; }
 .balance-lep-values dt { color: var(--text-secondary); font-size: .85rem; }
 .balance-lep-values dd { margin-top: .25rem; font-weight: 720; font-variant-numeric: tabular-nums; }
 .balance-lep-card .balance-lep-values dd { color: var(--balance-gold); }
+
+.balance-wealth { --wealth-cash: #a7ccb5; }
+.balance-wealth dl { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: .75rem; }
+.balance-wealth dt, .balance-objective-heading, .balance-period { display: flex; align-items: center; gap: .35rem; }
+.balance-wealth dd { margin-inline: 0; overflow-wrap: anywhere; }
+.balance-wealth-bar { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(235, 255, 246, .22); }
+.balance-wealth-bar span { flex-basis: 0; }
+.wealth-current { background: var(--balance-mint); }
+.wealth-savings { background: #d4b77d; }
+.wealth-cash { background: var(--wealth-cash); }
+.balance-objective { gap: .32rem; }
+.balance-objective-heading { justify-content: space-between; }
+.balance-period span { text-align: center; }
+.balance-period button, .balance-icon-button { min-width: 44px; min-height: 44px; }
+.balance-period button { padding: .25rem; }
+.balance-period span::first-letter { text-transform: uppercase; }
+.balance-objective-progress { display: block; }
+.balance-objective-progress progress {
+  appearance: none; border: 0; height: 7px; border-radius: 999px;
+  background: rgba(235, 255, 246, .24); overflow: hidden; color: #d4b77d;
+}
+.balance-objective-progress progress::-webkit-progress-bar { background: transparent; }
+.balance-objective-progress progress::-webkit-progress-value { background: #d4b77d; border-radius: 999px; }
+.balance-objective-progress progress::-moz-progress-bar { background: #d4b77d; border-radius: 999px; }
+:is(.balance-objectives, .balance-wealth) .balance-category-icon,
+body.theme-light :is(.balance-objectives, .balance-wealth) .balance-category-icon { color: #d4b77d; }

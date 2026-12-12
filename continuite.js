@@ -1,6 +1,9 @@
 "use strict";
 
 const continuityIcons = {
+  cash: ['Espèces', '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>'],
+  edit: ['Modifier', '<path d="m15 4 5 5-11 11H4v-5zM13 6l5 5"/>'],
+  people: ['Dépense commune', '<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5"/>'],
   wallet: ['Portefeuille', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/>'],
   home: ['Logement', '<path d="m3 10 9-7 9 7v10H3z M9 20v-6h6v6"/>'],
   bolt: ['Énergie', '<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>'],
@@ -234,7 +237,7 @@ function balanceObjectiveProgress(actual, target) {
 
 function renderBalanceObjectives() {
   const list = document.getElementById("balance-objectives-list");
-  document.getElementById("balance-objectives-month").value = getMoisBudget();
+  document.getElementById("balance-objectives-month").textContent = balanceMonthLabel(getMoisBudget());
   list.replaceChildren();
   for (const [key, title, icon, caption, calculate, route] of balanceObjectiveFields) {
     const actual = calculate(), target = Number(financeStore.getItem(key) || 0);
@@ -244,18 +247,22 @@ function renderBalanceObjectives() {
     row.dataset.objective = key;
     const surplus = metric.remaining != null && metric.remaining < 0 && route === "depenses";
     row.innerHTML = `
-      <button class="balance-objective-link" type="button">${balanceIcon(icon)}${title}</button>
+      <div class="balance-objective-heading">
+        <button class="balance-objective-link" type="button">${balanceIcon(icon)}${title}</button>
+        <span class="${surplus ? "balance-warning" : ""}">${metric.percent == null || balanceState.masked ? "" : metric.percent + " %"}</span>
+      </div>
       <strong class="balance-objective-amount">${euro(actual)}</strong>
       <p>${metric.percent == null ? "Objectif non défini" : caption + " · " + euro(target)}</p>`;
     row.querySelector("button").onclick = () => showSection(route);
     if (metric.percent != null && !balanceState.masked) {
-      row.insertAdjacentHTML("beforeend", `<div class="balance-objective-progress">
-        <progress max="100" value="${metric.progress}" aria-label="Progression de l’objectif ${title}"></progress>
-        <span>${metric.percent} %</span></div>`);
-      if (route === "depenses") {
-        row.insertAdjacentHTML("beforeend", `<p class="${surplus ? "balance-warning" : ""}">${surplus ? "Dépassement" : "Budget restant"} · ${euro(Math.abs(metric.remaining))}</p>`);
-      }
+      const remaining = metric.remaining;
+      const note = route === "depenses" ? (surplus ? "Dépassement" : "Budget restant") + " · " + euro(Math.abs(remaining))
+        : remaining <= 0 ? "Objectif atteint" : route === "revenus" ? "Reste à percevoir · " + euro(remaining) : "";
+      row.insertAdjacentHTML("beforeend", `<div class="balance-objective-progress ${surplus ? "balance-over-budget" : ""}">
+        <progress max="100" value="${metric.progress}" aria-label="Progression de l’objectif ${title}"></progress></div>
+        ${note ? `<p class="${surplus ? "balance-warning" : ""}">${note}</p>` : ""}`);
     }
+    if (route === "epargne") row.insertAdjacentHTML("beforeend", "<p>Épargne bancaire et espèces · Aujourd’hui</p>");
     list.append(row);
   }
 }

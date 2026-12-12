@@ -6,6 +6,15 @@ const financeTransfers = () => JSON.parse(financeStore.getItem("finance_virement
 const financeStatements = () => JSON.parse(financeStore.getItem("finance_rapprochements") || "[]");
 const sameFinanceId = (a, b) => String(a) === String(b);
 
+function balanceWealth(accounts, cash) {
+  let current = 0, savings = 0;
+  for (const {usage, cents} of accounts) {
+    if (usage === "epargne") savings += cents;
+    else current += cents;
+  }
+  return {current, savings, cash, wealth: current + savings + cash};
+}
+
 function validateFinanceTransfer(row) {
   if (typeof row.source !== "string" || !row.source || typeof row.destination !== "string" ||
     !row.destination || row.source === row.destination || !finiteFinance(row.montant) ||

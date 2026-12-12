@@ -7,6 +7,8 @@ const financeLists = {
   atelier: "atelier",
   finance_objectifs_epargne: "objectifsEpargne",
   categoriesFinance: "categoriesPersonnalisees",
+  finance_foyers: "foyers",
+  finance_participations: "participations",
   finance_comptes: "comptes",
   finance_echeances: "echeances",
   finance_virements: "virements",
@@ -49,8 +51,15 @@ function validateFinance(data) {
         if (row.id != null && typeof row.id !== "string" && !Number.isFinite(row.id)) throw Error("Identifiant invalide");
         if (["revenusDetail", "depensesDetail", "epargneHistorique", "finance_echeances"].includes(key)
           && !finiteFinance(row.montant)) throw Error("Montant manquant : " + key);
-        if (key === "finance_comptes" && (typeof row.nom !== "string" || !finiteFinance(row.solde)
+        if (key === "finance_comptes" && (typeof row.nom !== "string" || (row.solde == null ? row.propriete !== "joint" : !finiteFinance(row.solde))
           || !validDateFinance(row.date))) throw Error("Compte invalide");
+        if (key === "finance_foyers") validateFinanceHousehold(row);
+        if (key === "finance_participations") validateFinanceContribution(row);
+        if (key === "finance_comptes" && (row.propriete != null && !["joint", "personnel"].includes(row.propriete) ||
+          row.propriete === "joint" && (typeof row.espaceId !== "string" ||
+            [row.seuil, row.decouvert].some(value => value != null && (!finiteFinance(value) || Number(value) < 0))))) {
+          throw Error("Configuration de compte joint invalide.");
+        }
         if (key === "finance_echeances" && (!validDateFinance(row.date) || Number(row.montant) <= 0
           || typeof row.nom !== "string" || typeof row.compteId !== "string")) throw Error("Échéance invalide");
         if (key === "depensesDetail" && row.quotePart != null &&

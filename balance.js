@@ -128,7 +128,19 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
   const accounts = new Map(financeAccounts().map(row => [String(row.id), row]));
   const actual = budgetActualRows(financeExternal(window.revenusDetail), financeExternal(window.depensesDetail), financeDate);
   const links = new Map(actual.filter(row => row.link).map(row => [row.link, row]));
-  const events = budgetOccurrences(financeSchedules(), from, through, actual.filter(row => row.date <= today), financeLabel);
+  const rules = financeSchedules();
+  const history = actual.filter(row => row.date <= today);
+  const events = budgetOccurrences(rules, from, through, history, financeLabel);
+  const knownKeys = new Set(events.map(event => event.key));
+  for (const entry of actual.filter(row => row.link && row.date >= from && row.date <= through && !knownKeys.has(row.link))) {
+    const rule = rules.find(item => hasScheduleFinance({rapprochement: entry.link}, item));
+    if (!rule) continue;
+    const original = JSON.parse(entry.link)[1];
+    if (!validDateFinance(original)) continue;
+    const event = budgetOccurrences([rule], rule.exceptions?.[original]?.date || original,
+      rule.exceptions?.[original]?.date || original, history, financeLabel).find(item => item.key === entry.link);
+    if (event) { events.push(event); knownKeys.add(event.key); }
+  }
   const represented = new Set(events.map(event => event.key));
   const rows = [];
   for (const event of events) {
@@ -154,8 +166,8 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     if (future && !entry.income && !entry.link && entry.row.id != null) {
       actions.push(["Créer une règle associée", () => editFinanceSchedule(null,
         {...entry.row, date: entry.date, sourceId: entry.row.id}, financeExpenseNature(entry.row) || "courante")]);
-      const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)) && sameFinanceId(rule.compteId, entry.account));
-      const matches = budgetOccurrences(rules, entry.date, entry.date, actual.filter(row => row.date <= today), financeLabel)
+      const compatible = rules.filter(rule => !budgetIncome(budgetKind(rule)) && sameFinanceId(rule.compteId, entry.account));
+      const matches = budgetOccurrences(compatible, entry.date, entry.date, history, financeLabel)
         .filter(event => !event.excluded && !links.has(event.key) && event.cents === entry.cents);
       for (const event of matches) actions.push(["Associer à " + event.schedule.nom, () => linkFinanceTransaction(entry.row, event.key)]);
     }
@@ -216,19 +228,29 @@ function balanceCalendarGrid(node, {first, days, selected, title, dates, step, c
       return visible ? `<button type="button" data-date="${date}" aria-label="${balanceDateLabel(date)}${visible.due ? ", prélèvement prévu" : ""}"
         aria-pressed="${selected === date}" ${today === date ? 'aria-current="date"' : ""}>${Number(date.slice(8))}<i ${visible.due ? "" : "hidden"}></i></button>` : "<span></span>";
     }).join("")}</div>`;
-  for (const button of node.querySelectorAll("[data-step]")) button.onclick = () => step(Number(button.dataset.step));
+  for (const button of node.querySelectorAll("[data-step]")) button.onclick = () => {
+    step(Number(button.dataset.step));
+    node.querySelector(`[data-step="${button.dataset.step}"]`)?.focus();
+  };
   for (const button of node.querySelectorAll("[data-date]")) button.onclick = () => {
     choose(button.dataset.date);
     node.querySelector(`[data-date="${button.dataset.date}"]`)?.focus();
   };
-  node.querySelector("[data-today]").onclick = reset;
+  node.querySelector("[data-today]").onclick = () => {
+    reset();
+    node.querySelector("[data-today]")?.focus();
+  };
   for (const [label, action, pressed] of actions) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "balance-button";
     button.textContent = label;
     button.setAttribute("aria-pressed", String(pressed));
-    button.onclick = action;
+    button.dataset.periodAction = "";
+    button.onclick = () => {
+      action();
+      node.querySelector("[data-period-action]")?.focus();
+    };
     node.querySelector(".balance-calendar-toolbar").append(button);
   }
   let touch = null;

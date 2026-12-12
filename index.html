@@ -87,13 +87,12 @@ content="Balance Beta">
       <div class="balance-inline-actions">
         <button class="balance-button" type="button" onclick="showSection('comptes')">Mes comptes</button>
         <button class="balance-button" type="button" onclick="editFinanceScenario()">Simuler une dépense</button>
-        <button class="balance-button" type="button" id="finance-scenario-clear" onclick="clearFinanceScenario()" hidden>Effacer la simulation</button>
       </div>
       <p id="finance-scenario-status" role="status"></p>
     </section>
     <section class="finance-panel balance-objectives" aria-labelledby="balance-objectives-title">
       <div class="balance-panel-heading">
-        <h2 id="balance-objectives-title">Objectifs</h2>
+        <h2 id="balance-objectives-title"><span data-continuity-icon="save"></span>Objectifs</h2>
         <div class="balance-inline-actions">
           <div class="balance-period" role="group" aria-label="Mois des objectifs">
             <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
@@ -106,14 +105,14 @@ content="Balance Beta">
       <div id="balance-objectives-list" class="balance-objectives-list"></div>
     </section>
     <section class="finance-panel" aria-labelledby="balance-upcoming-title">
-      <div class="balance-panel-heading"><h2 id="balance-upcoming-title">Prochaines échéances</h2><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></div>
+      <div class="balance-panel-heading"><h2 id="balance-upcoming-title"><span data-continuity-icon="cycle"></span>Prochaines échéances</h2><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></div>
       <div id="balance-week"></div>
       <ul class="finance-list" id="balance-upcoming"></ul>
       <p id="balance-week-total"></p>
     </section>
       <section class="finance-panel balance-chart-card" aria-labelledby="balance-chart-title">
         <div class="balance-panel-heading">
-          <h2 id="balance-chart-title">Prévisions financières</h2>
+          <h2 id="balance-chart-title"><span data-continuity-icon="chart"></span>Prévisions financières</h2>
           <div class="balance-range" role="group" aria-label="Horizon de prévision">
             <button type="button" data-days="30" aria-pressed="true" onclick="selectBalanceHorizon(30)">30 j</button>
             <button type="button" data-days="60" aria-pressed="false" onclick="selectBalanceHorizon(60)">60 j</button>
@@ -128,12 +127,11 @@ content="Balance Beta">
         <output id="balance-chart-value" for="balance-chart-day"></output>
         <p class="balance-forecast-scope">Épargne exclue des prévisions</p>
       </section>
-    <div class="balance-summary">
       <section class="finance-panel" aria-labelledby="balance-insights-title">
-        <div class="balance-panel-heading"><h2 id="balance-insights-title">Balance Intelligence</h2><button class="balance-button" type="button" onclick="showSection('intelligence')">Voir les alertes</button></div>
+        <div class="balance-panel-heading"><h2 id="balance-insights-title"><span data-continuity-icon="bolt"></span>Balance Intelligence</h2><button class="balance-button" type="button" onclick="showSection('intelligence')">Voir les alertes</button></div>
         <p id="balance-insight-summary"></p>
       </section>
-      <div class="finance-panel finance-beta-tools">
+      <div class="finance-beta-tools">
         <a id="finance-demo-enter" href="./?demo=1">Ouvrir la démonstration</a>
         <div id="finance-demo-tools" hidden>
           <strong>Données fictives</strong>
@@ -143,7 +141,7 @@ content="Balance Beta">
           <a href="./exemples-beta.csv" download>Exemple CSV bancaire</a>
         </div>
       </div>
-    </div>
+
   </div>
 </div>
 

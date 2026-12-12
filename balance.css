@@ -278,16 +278,12 @@ body.theme-light { --balance-alert: #8b291d; }
   font-weight: 720; text-align: start;
 }
 .balance-objective-amount { font-size: 1.5rem; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
-.balance-objective-progress { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: .5rem; }
-.balance-objective-progress progress { display: block; width: 100%; max-width: 100%; height: .45rem; accent-color: var(--balance-mint); }
-body.theme-light .balance-objective-progress progress { accent-color: var(--balance-primary); }
-.balance-objective-progress span { font-size: .82rem; font-variant-numeric: tabular-nums; }
 .balance-warning { color: var(--balance-alert); font-weight: 700; opacity: 1 !important; }
 .balance-income-primary { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: baseline; margin-top: .35rem; }
 .balance-income-primary span, #revenusList dl { color: var(--text-secondary); font-size: .85rem; }
 #revenusList details { margin-top: .35rem; }
 #revenusList dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem .7rem; }
-#balance-objectives-month, #migration-form select {
+#migration-form select {
   min-height: 44px; max-width: 100%; padding: .4rem; border-radius: 12px;
   color: var(--text-primary); background: var(--bg-main); border: 1px solid var(--card-border);
 }
@@ -377,7 +373,7 @@ body.theme-light .balance-chart-dots { fill: #77e4b7; }
 .balance-wealth-bar { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(235, 255, 246, .22); }
 .balance-wealth-bar span { flex-basis: 0; }
 .wealth-current { background: var(--balance-mint); }
-.wealth-savings { background: #d4b77d; }
+.wealth-savings { background: var(--balance-gold); }
 .wealth-cash { background: var(--wealth-cash); }
 .balance-objective { gap: .32rem; }
 .balance-objective-heading { justify-content: space-between; }
@@ -388,13 +384,13 @@ body.theme-light .balance-chart-dots { fill: #77e4b7; }
 .balance-objective-progress { display: block; }
 .balance-objective-progress progress {
   appearance: none; border: 0; height: 7px; border-radius: 999px;
-  background: rgba(235, 255, 246, .24); overflow: hidden; color: #d4b77d;
+  background: rgba(235, 255, 246, .24); overflow: hidden; color: var(--balance-gold);
 }
 .balance-objective-progress progress::-webkit-progress-bar { background: transparent; }
-.balance-objective-progress progress::-webkit-progress-value { background: #d4b77d; border-radius: 999px; }
-.balance-objective-progress progress::-moz-progress-bar { background: #d4b77d; border-radius: 999px; }
+.balance-objective-progress progress::-webkit-progress-value { background: var(--balance-gold); border-radius: 999px; }
+.balance-objective-progress progress::-moz-progress-bar { background: var(--balance-gold); border-radius: 999px; }
 :is(.balance-objectives, .balance-wealth) .balance-category-icon,
-body.theme-light :is(.balance-objectives, .balance-wealth) .balance-category-icon { color: #d4b77d; }
+body.theme-light :is(.balance-objectives, .balance-wealth) .balance-category-icon { color: var(--balance-gold); }
 
 .balance-calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-block: .5rem; }
 .balance-calendar-toolbar strong { min-width: 7rem; text-align: center; }
@@ -426,3 +422,24 @@ body.theme-light :is(#finance-calendar, #balance-upcoming) .balance-category-ico
 #balance-chart-value { color: var(--balance-gold); }
 #balance-chart-day { accent-color: var(--balance-gold); min-height: 36px; }
 .balance-forecast-scope { color: var(--text-secondary); font-size: .85rem; }
+
+
+:is(.balance-hero, .finance-panel, .card, .balance-bank-card) .balance-category-icon,
+body.theme-light :is(.balance-hero, .finance-panel, .card, .balance-bank-card) .balance-category-icon {
+  color: var(--balance-gold);
+}
+:is(.balance-hero, .finance-panel) :is(h2, h3) > span:has(> svg) { margin-inline-end: .25rem; }
+.finance-panel .balance-calendar-tools select {
+  max-width: 100%; color-scheme: dark; background: var(--balance-emerald); color: var(--balance-ink);
+  border: 1px solid var(--balance-content-border); border-radius: 12px; min-height: 44px;
+}
+.finance-panel .balance-days button[aria-pressed="true"] { background: rgba(212, 183, 125, .22); color: var(--balance-ink); }
+.balance-over-budget progress { outline: 1px solid var(--balance-alert); outline-offset: 2px; }
+.balance-wealth dt { align-items: flex-start; }
+.balance-wealth dt .balance-category-icon { flex: 0 0 auto; }
+.balance-wealth .balance-inline-actions { flex-wrap: wrap; }
+#balance-chart svg { width: 100%; max-height: 155px; }
+#finance-purchase-result table { width: 100%; border-collapse: collapse; }
+#finance-purchase-result :is(th, td) { padding: .5rem .3rem; text-align: start; border-bottom: 1px solid var(--card-border); }
+#finance-purchase-result th { font-weight: 650; }
+#finance-purchase-result p { margin-block: .5rem; }

@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -198,8 +198,11 @@ try {
       date: "2026-02-11", nature: "variable", montant: 50, mensuelle: true};
     await financeStore.write({finance_echeances: JSON.stringify([...schedules, variable])});
     refreshApp();
-    const item = [...document.querySelectorAll("#finance-calendar li")].find(row => row.textContent.includes(variable.nom));
-    [...item.querySelectorAll("button")].find(button => button.textContent === "Cette échéance").click();
+    balanceCalendar.month = "2026-02";
+    balanceCalendar.monthDay = "2026-02-11";
+    renderBalanceMonthly();
+    [...document.querySelectorAll("#finance-calendar button")].find(row => row.textContent.includes(variable.nom)).click();
+    [...document.querySelectorAll("#balance-occurrence-detail button")].find(button => button.textContent === "Cette échéance").click();
     const form = document.getElementById("finance-planner-form");
     form.elements.date.value = "2026-02-12";
     form.elements.montant.value = "68";
@@ -207,10 +210,11 @@ try {
     form.requestSubmit();
     await financeStore.settled();
     check(financeSchedules().find(row => row.id === variable.id).exceptions["2026-02-11"].montant === 68, "exception enregistrée");
-    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-calendar").textContent.includes("Confirmée"); attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 10));
-    }
-    check(document.getElementById("finance-calendar").textContent.includes("Confirmée"), "statut visible");
+    balanceCalendar.monthDay = "2026-02-12";
+    renderBalanceMonthly();
+    [...document.querySelectorAll("#finance-calendar button")].find(row => row.textContent.includes(variable.nom)).click();
+    check(document.getElementById("balance-occurrence-detail").textContent.includes("Confirmée"), "statut visible");
+    closeModal();
     const envelope = JSON.parse(await encryptFinance(financeStore.snapshot(), "séance de test prévision"));
     const decoded = await decryptFinance(envelope, "séance de test prévision");
     check(JSON.parse(decoded.finance_echeances).find(row => row.id === variable.id).exceptions["2026-02-11"].date
@@ -218,7 +222,7 @@ try {
     editFinanceScenario();
     const simulation = document.getElementById("finance-planner-form");
     simulation.elements.compteId.value = variable.compteId;
-    simulation.elements.date.value = "2026-02-13";
+    simulation.elements.date.value = budgetDateOffset(getDateAujourdhui(), 1);
     simulation.elements.montant.value = "75";
     simulation.requestSubmit();
     for (let attempt = 0; attempt < 30 && !document.getElementById("finance-scenario-status").textContent; attempt++) {
@@ -226,6 +230,7 @@ try {
     }
     check(document.getElementById("finance-scenario-status").textContent.includes("Simulation active"), "simulation visible");
     check(financeSchedules().length === schedules.length + 1, "simulation temporaire");
+    closeModal();
     clearFinanceScenario();
   `);
 
@@ -316,7 +321,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v8"), "cache bêta");
+      check(await caches.has("financeplus-beta-v9"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -343,23 +348,24 @@ try {
     `);
 
     await browserTest("navigation, comptes, graphique, calendrier, masquage et actions rapides", `
-      const select = document.getElementById("balance-account");
       const total = document.getElementById("balance-total");
-      const consolidated = total.textContent;
-      select.value = String(financeAccounts()[0].id);
-      select.dispatchEvent(new Event("change"));
-      check(total.textContent !== consolidated, "solde filtré");
-      document.querySelector("[data-days='90']").click();
-      check(document.getElementById("balance-period-label").textContent === "90", "horizon à 90 jours");
+      const summaryIds = [...document.querySelectorAll("#section-resume .section-scroll > section")].map(node => node.getAttribute("aria-labelledby"));
+      check(summaryIds.join() === ["balance-wealth-title", "balance-objectives-title", "balance-upcoming-title", "balance-chart-title", "balance-insights-title"].join(), "cinq cartes");
+      const expected = financeAccounts().filter(balanceCurrentAccount).map(account =>
+        financeProjection(account, getDateAujourdhui(), financeSchedules(), window.revenusDetail, window.depensesDetail).real).reduce((a,b) => a+b, 0);
+      check(total.textContent === balanceMoney(expected), "solde courant uniquement");
+      for (const days of [30, 60, 90]) {
+        document.querySelector("[data-days='" + days + "']").click();
+        check(balanceState.points.length === days + 1 && document.getElementById("balance-period-label").textContent === String(days), "horizon journalier");
+      }
       inspectBalanceChart(2);
-      check(document.querySelector("#balance-chart [data-point='2']").classList.contains("selected"), "point actif");
+      check(balanceState.marker === 2 && document.querySelector("#balance-chart .balance-chart-marker"), "point actif");
       document.getElementById("balance-mask").click();
-      check(total.textContent.includes("••••") && !document.querySelector("#balance-chart svg"), "confidentialité");
+      check(total.textContent.includes("••••") && !document.querySelector("#balance-chart svg") && !document.querySelector("#balance-wealth-bar span"), "confidentialité");
       document.getElementById("balance-mask").click();
       document.querySelector(".balance-nav [data-section='calendrier']").click();
       check(document.querySelector("#section-calendrier").classList.contains("active"), "navigation Calendrier");
-      check(document.getElementById("balance-calendar-account").value === select.value, "filtre commun");
-      check(document.querySelector("#finance-calendar details > summary"), "détail par jour");
+      check(document.querySelector("#balance-month-grid [data-date][aria-pressed='true']"), "jour sélectionné");
       document.querySelector(".balance-nav [data-section='plus']").click();
       check(document.querySelector("#section-plus button[onclick*=intelligence]"), "lien Intelligence");
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, code: "Digit2", altKey: true}));
@@ -671,20 +677,30 @@ try {
       for (let attempt = 0; attempt < 50 && !financeSchedules().some(row => row.nom.includes("3E")); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
       await financeStore.settled();
       check(!window.depensesDetail.some(row => row.nom.includes("3E")), "aucun faux débit");
-      selectBalanceMonth(future.slice(0, 7));
-      const entry = () => [...document.querySelectorAll("#finance-calendar details li")].find(row => row.textContent.includes("Charge fixe fictive 3E"));
-      const button = label => [...entry().querySelectorAll("button")].find(control => control.textContent === label);
-      check(entry(), "calendrier renseigné");
+      balanceCalendar.month = future.slice(0, 7);
+      balanceCalendar.monthDay = future;
+      balanceCalendar.week = balanceWeekStart(future);
+      balanceCalendar.weekDay = future;
+      refreshApp();
+      const entry = () => [...document.querySelectorAll("#finance-calendar button")].find(row => row.textContent.includes("Charge fixe fictive 3E"));
+      const button = label => {
+        entry().click();
+        return [...document.querySelectorAll("#balance-occurrence-detail button")].find(control => control.textContent === label);
+      };
+      const marker = scope => !document.querySelector(scope + " [data-date='" + future + "'] i").hidden;
+      check(entry() && marker("#balance-month-grid") && marker("#balance-week"), "deux calendriers renseignés");
       const schedule = financeSchedules().find(row => row.nom.includes("3E"));
       const through = monthControlsFinance(future.slice(0, 7)).end;
       const project = () => financeProjection(account, through, financeSchedules(), window.revenusDetail, window.depensesDetail).forecast;
       const baseline = project();
       button("Exclure ce mois-ci").click();
-      for (let attempt = 0; attempt < 50 && !button("Rétablir"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
-      check(entry().textContent.includes("Exclue") && project() === baseline + 789, "trace et prévision hors exclusion");
+      await financeStore.settled();
+      entry().click();
+      check(document.getElementById("balance-occurrence-detail").textContent.includes("Exclue") && project() === baseline + 789, "trace et prévision hors exclusion");
+      check(!balanceCalendarEvents(future, future).some(row => row.title.includes("3E") && row.due), "marqueur retiré de la source");
       button("Rétablir").click();
-      for (let attempt = 0; attempt < 50 && !button("Exclure ce mois-ci"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
-      check(project() === baseline && !financeSchedules().find(row => row.id === schedule.id).exceptions[future], "rétablissement");
+      await financeStore.settled();
+      check(project() === baseline && marker("#balance-week") && !financeSchedules().find(row => row.id === schedule.id).exceptions[future], "rétablissement");
       await financeStore.restore(financeStore.snapshot(), before);
       selectBalanceMonth(originalMonth);
       closeModal();
@@ -732,6 +748,110 @@ try {
       showSection("resume");
     `);
 
+    await browserTest("calendriers interactifs, années bissextiles et reprise d’une ancienne dépense", `
+      const before = financeStore.snapshot();
+      balanceCalendar.month = "2024-02";
+      balanceCalendar.monthDay = "";
+      renderBalanceMonthly();
+      check(document.querySelector("#balance-month-grid [data-date='2024-02-29']"), "jour bissextile");
+      balanceCalendar.month = "2026-12";
+      renderBalanceMonthly();
+      document.querySelector("#balance-month-grid [data-step='1']").click();
+      check(balanceCalendar.month === "2027-01", "changement d’année");
+      const grid = document.getElementById("balance-month-grid");
+      grid.ontouchstart({touches: [{clientX: 120, clientY: 20}]});
+      grid.ontouchend({changedTouches: [{clientX: 35, clientY: 22}]});
+      check(balanceCalendar.month === "2027-02", "balayage horizontal");
+      const today = getDateAujourdhui(), day = budgetDateOffset(today, 3);
+      const account = financeAccounts().find(balanceCurrentAccount);
+      const row = {id: financeId(), nom: "Ancienne charge commune fictive", date: day, mois: day.slice(0, 7),
+        compteId: String(account.id), type: "fixe", montant: 41, commun: true, quotePart: 35};
+      await financeStore.write({depensesDetail: JSON.stringify([...window.depensesDetail, row])});
+      refreshApp();
+      balanceCalendar.week = balanceWeekStart(day);
+      balanceCalendar.weekDay = day;
+      renderBalanceUpcoming(today);
+      check(document.querySelectorAll("#balance-week [data-date]").length === 7 && balanceWeekStart("2027-01-03") === "2026-12-28", "semaine chevauchante");
+      const list = document.getElementById("balance-upcoming");
+      check(list.textContent.includes("Ancienne charge commune") && list.textContent.includes(balanceMoney(1435)), "quote-part 35 %");
+      [...list.querySelectorAll("button")].find(node => node.textContent.includes(row.nom)).click();
+      [...document.querySelectorAll("#balance-occurrence-detail button")].find(node => node.textContent === "Créer une règle associée").click();
+      document.getElementById("finance-planner-form").requestSubmit();
+      await financeStore.settled();
+      check(window.depensesDetail.find(item => item.id === row.id)?.rapprochement, "lien ajouté sans recréer de transaction");
+      check(balanceCalendarEvents(day, day).filter(item => item.title === row.nom).length === 1, "une seule occurrence");
+      document.querySelector("#balance-week [data-step='1']").click();
+      check(balanceCalendar.week === budgetDateOffset(balanceWeekStart(day), 7), "semaine suivante");
+      document.querySelector("#balance-week [data-today]").click();
+      check(balanceCalendar.weekDay === today, "retour à aujourd’hui");
+      await financeStore.restore(financeStore.snapshot(), before);
+      closeModal();
+      refreshApp();
+    `);
+
+    await browserTest("achat de 4 000 € financé par le LEP, propriétés persistées et budget courant inchangé", `
+      const before = financeStore.snapshot();
+      const today = getDateAujourdhui(), date = budgetDateOffset(today, 2), anchor = budgetDateOffset(today, -1);
+      const courant = {id: "courant-fictif-3f", nom: "Courant fictif", usage: "courant", date: anchor, solde: 800};
+      const lep = {id: "lep-fictif-3f", nom: "LEP fictif", usage: "epargne", date: anchor, solde: 6000,
+        lep: {banque: "Établissement fictif", taux: [{date: today.slice(0, 4) + "-01-01", bps: 250}],
+          debut: {date: today.slice(0, 4) + "-01-01", cents: 600000}}};
+      const comptes = [courant, lep];
+      await financeStore.write({finance_comptes: JSON.stringify(comptes), especes: "500", finance_virements: "[]",
+        finance_echeances: "[]", finance_rapprochements: "[]", revenusDetail: "[]", depensesDetail: "[]"});
+      refreshApp();
+      const purchase = {cents: 400000, savings: 400000, liquid: 0, date, debit: today, credit: budgetDateOffset(today, 1),
+        compteId: courant.id, savingsId: lep.id, nom: "Véhicule fictif", category: "", exceptional: true};
+      const initial = financeStore.snapshot();
+      const result = financePurchaseResult(purchase);
+      check(result.before.wealth === 730000 && result.after.wealth === 330000 && result.after.current === 80000 &&
+        result.after.savings === 200000 && result.after.cash === 50000 && result.budgetImpact === 0, "cas obligatoire");
+      const nominal = lepSavingsOverview(lep, 600000, today);
+      const forecast = lepSavingsOverview(lep, 600000, today, [{date: purchase.debit, cents: -400000, actual: false}]);
+      check(forecast.future < nominal.future, "intérêts réduits selon quinzaines");
+      const mixed = financePurchaseResult({...purchase, savings: 325000, liquid: 25000});
+      check(mixed.after.current === 30000 && mixed.after.cash === 25000 && mixed.after.wealth === 330000, "financement mixte");
+      const low = financePurchaseResult({...purchase, savings: 300000});
+      check(low.insufficient.length && low.risks.some(row => row.account === courant.nom), "fonds et découvert individuel");
+      check(canonicalFinance(financeStore.snapshot()) === canonicalFinance(initial), "simulation sans écriture");
+      showFinancePurchaseResult(purchase, result);
+      document.getElementById("finance-purchase-prepare").click();
+      const form = document.getElementById("finance-planner-form");
+      check(financeTransfers().length === 0, "confirmation requise");
+      form.querySelector('input[type="checkbox"]').checked = true;
+      form.requestSubmit();
+      await financeStore.settled();
+      const rule = financeSchedules()[0], transfer = financeTransfers()[0];
+      check(rule.exceptionnelle && transfer.achatId === rule.id && !transfer.debite && !transfer.credite, "programmation atomique et liée");
+      const after = financeProjection(courant, date, [rule], [], [], today);
+      const interim = financeProjection(courant, purchase.debit, [rule], [], [], today);
+      check(after.forecast === 80000 && interim.forecast === 80000, "dates distinctes et un seul achat");
+      check(window.depensesDetail.length === 0 && window.revenusDetail.length === 0, "aucun faux débit ou revenu");
+      await financeStore.write({finance_echeances: "[]", finance_virements: JSON.stringify([{...transfer, achatId: null}])});
+      refreshApp();
+      confirmFinancePurchase(purchase);
+      const reuse = document.getElementById("finance-planner-form");
+      reuse.elements.existingTransfer.value = transfer.id;
+      reuse.querySelector('input[type="checkbox"]').checked = true;
+      reuse.requestSubmit();
+      await financeStore.settled();
+      check(financeTransfers().length === 1 && financeTransfers()[0].id === transfer.id &&
+        financeTransfers()[0].achatId === financeSchedules()[0].id, "virement existant associé sans doublon");
+      const real = {id: financeId(), nom: "Véhicule fictif débité", compteId: courant.id, date: today, mois: today.slice(0, 7),
+        type: "variable", exceptionnelle: true, montant: 4000};
+      await financeStore.write({depensesDetail: JSON.stringify([real])});
+      refreshApp();
+      selectBalanceMonth(today.slice(0, 7));
+      check(calculTotalDepensesMois() === 0 && calculTotalDepenses() === 4000, "exception exclue du plafond et présente en analyse globale");
+      const negative = balanceWealth([{usage: "courant", cents: -80000}, {usage: "epargne", cents: 100000}], 0);
+      check(negative.wealth === 20000 && negative.current === -80000 &&
+        balanceWealth([], 50000).wealth === 50000, "patrimoine net, espèces et compte négatif");
+      const bars = document.querySelectorAll(".balance-objective-progress progress");
+      for (const bar of bars) check(bar.value <= 100, "barres bornées");
+      await financeStore.restore(financeStore.snapshot(), before);
+      refreshApp();
+    `);
+
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",
         "credits","analyses","intelligence","importation","sauvegardes","settings","apropos"]) {
@@ -756,11 +876,10 @@ try {
       await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: false});
       await cdp("Emulation.setEmulatedMedia", {features: [{name: "prefers-reduced-motion", value: "reduce"}, {name: "prefers-color-scheme", value: "dark"}]});
       await browserTest("contrôle visuel " + device, `
-        const summary = document.querySelector(".balance-summary");
         const navigation = document.querySelector(".balance-nav");
         const hero = document.querySelector(".balance-hero");
         check(getComputedStyle(navigation).display === "${navigation}", "navigation adaptative");
-        check(getComputedStyle(summary).gridTemplateColumns.split(" ").length === ${columns}, "nombre de colonnes");
+        check(document.querySelectorAll("#balance-week [data-date]").length === 7, "sept jours");
         check(document.documentElement.scrollWidth <= innerWidth + 1, "sans débordement horizontal");
         check(hero.getBoundingClientRect().width > 250 && document.querySelector("#balance-chart svg"), "contenu principal visible");
         check(parseFloat(getComputedStyle(document.getElementById("section-resume")).animationDuration) < .001, "animations réduites");
@@ -788,7 +907,7 @@ try {
         const screenshot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
         await writeFile(join(output, "balance-" + device + ".png"), Buffer.from(screenshot.data, "base64"));
         if (device === "mac") {
-          for (const view of ["revenus", "depenses", "epargne", "atelier", "plus"]) {
+          for (const view of ["calendrier", "revenus", "depenses", "epargne", "atelier", "plus"]) {
             await evaluate(`showSection("${view}"); document.activeElement.blur()`);
             const shot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
             await writeFile(join(output, "balance-" + view + ".png"), Buffer.from(shot.data, "base64"));

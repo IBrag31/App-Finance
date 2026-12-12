@@ -3,7 +3,7 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-beta-v8";
+const CACHE_NAME = "financeplus-beta-v9";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [

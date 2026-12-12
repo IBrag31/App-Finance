@@ -267,11 +267,11 @@ function financePurchasePreview(purchase, accounts, today, cash, project) {
   }
   const transfer = savings ? {source: String(saver.id), destination: String(payer.id), montant: savings / 100,
     debit, credit, nom: purchase.nom, debite: false, credite: false} : null;
-  const legs = transfer ? financeTransferLegs([transfer]) : [];
+  const legs = transfer && !purchase.existingTransfer ? financeTransferLegs([transfer]) : [];
   const payment = bankPayment ? {compteId: String(payer.id), date, montant: bankPayment / 100, nom: purchase.nom,
     categorie: purchase.category, nature: purchase.exceptional ? "exceptionnelle" : "courante", exceptionnelle: purchase.exceptional,
     frequence: "ponctuelle", mensuelle: false} : null;
-  const extras = [...legs, ...(payment ? [{account: payment.compteId, date, cents: -bankPayment, settled: false}] : [])];
+  const extras = [...legs, ...(payment && !purchase.existingPayment ? [{account: payment.compteId, date, cents: -bankPayment, settled: false}] : [])];
   const eligible = accounts.filter(account => account.date <= today);
   const before = balanceWealth(eligible.map(account => ({usage: account.usage,
     cents: project(account, date, []).forecast})), cash);
@@ -303,7 +303,7 @@ function showFinancePurchaseResult(purchase, result) {
   const lep = result.saver?.lep && result.transfer ? (() => {
     const current = financeProjection(result.saver, getDateAujourdhui(), financeSchedules(), window.revenusDetail, window.depensesDetail)?.real;
     const before = lepSavingsOverview(result.saver, current);
-    const after = lepSavingsOverview(result.saver, current, getDateAujourdhui(),
+    const after = lepSavingsOverview(result.saver, current, getDateAujourdhui(), purchase.existingTransfer ? [] :
       [{date: result.transfer.debit, cents: -purchase.savings, actual: false}]);
     return [before.annual, after.annual, before.future, after.future];
   })() : null;
@@ -320,8 +320,10 @@ function showFinancePurchaseResult(purchase, result) {
     ${result.risks.map(risk => `<p class="balance-warning">${escapeFinance(risk.account)} · découvert possible le ${balanceDateLabel(risk.date)}</p>`).join("")}
     ${purchase.liquid ? "<p>La part en espèces reste simulée. Enregistrez-la dans Épargne après le paiement.</p>" : ""}
     <div class="balance-inline-actions"><button type="button" class="balance-button" id="finance-purchase-edit">Modifier la simulation</button>
-    ${result.payment && !purchase.liquid && !result.insufficient.length ? '<button type="button" class="balance-button" id="finance-purchase-prepare">Préparer les opérations</button>' : ""}</div></div>`);
+    <button type="button" class="balance-button" id="finance-scenario-clear">Effacer la simulation</button>
+    ${result.payment && !purchase.liquid ? '<button type="button" class="balance-button" id="finance-purchase-prepare">Préparer les opérations</button>' : ""}</div></div>`);
   document.getElementById("finance-purchase-edit").onclick = editFinanceScenario;
+  document.getElementById("finance-scenario-clear").onclick = () => { clearFinanceScenario(); closeModal(); };
   const prepare = document.getElementById("finance-purchase-prepare");
   if (prepare) prepare.onclick = () => confirmFinancePurchase(purchase);
 }
@@ -329,6 +331,10 @@ function showFinancePurchaseResult(purchase, result) {
 function confirmFinancePurchase(purchase) {
   const result = financePurchaseResult(purchase);
   const {payment, transfer} = result;
+  if (!payment || purchase.liquid) return;
+  const matchesTransfer = row => transfer && !row.achatId && row.source === transfer.source && row.destination === transfer.destination &&
+    row.debit === transfer.debit && row.credit === transfer.credit && budgetCents(row.montant) === purchase.savings;
+  const transferCandidates = financeTransfers().filter(matchesTransfer);
   const candidates = financeExternal(window.depensesDetail).filter(row => !row.rapprochement &&
     sameFinanceId(row.compteId, payment.compteId) && financeDate(row) === payment.date &&
     budgetCents(row.montant) === budgetCents(payment.montant) && row.id != null);
@@ -337,33 +343,39 @@ function confirmFinancePurchase(purchase) {
     <p>Achat le ${balanceDateLabel(payment.date)} · ${balanceMoney(budgetCents(payment.montant))}. Enregistrement dans Balance uniquement.</p>
     ${candidates.length ? `<label>Dépense déjà enregistrée <select name="existing" class="modal-input" required><option value="">Choisir une opération</option>
       <option value="nouvelle">Il s’agit d’un autre achat</option>${candidates.map(row => `<option value="${escapeFinance(row.id)}">${escapeFinance(row.nom)}</option>`).join("")}</select></label>` : ""}
+    ${transferCandidates.length ? `<label>Virement déjà présent <select name="existingTransfer" class="modal-input" required>
+      <option value="">Choisir le virement</option>${transferCandidates.map(row =>
+        `<option value="${escapeFinance(row.id)}">${escapeFinance(row.nom)} · ${balanceMoney(budgetCents(row.montant))}</option>`).join("")}</select></label>` : ""}
     <label><input type="checkbox" required> Confirmer l’enregistrement des opérations dans Balance</label>`,
   async data => {
-    const current = financePurchaseResult(purchase);
-    if (!current.payment || current.insufficient.length) throw Error("Les fonds disponibles ont changé. Relancez la simulation.");
     const schedules = financeSchedules();
     const transfers = financeTransfers();
+    const selected = data.get("existing");
+    const existing = selected && selected !== "nouvelle" ? financeExternal(window.depensesDetail).find(
+      row => sameFinanceId(row.id, selected) && candidates.includes(row) && !row.rapprochement) : null;
+    if (selected && selected !== "nouvelle" && !existing) throw Error("L’opération à rapprocher a changé.");
+    const existingTransferId = data.get("existingTransfer");
+    const existingTransfer = existingTransferId && transfers.find(row => row.id === existingTransferId && matchesTransfer(row));
+    if (existingTransferId && !existingTransfer) throw Error("Le virement à rapprocher a changé.");
+    const current = financePurchaseResult({...purchase, existingPayment: Boolean(existing), existingTransfer: Boolean(existingTransfer)});
+    if (!current.payment || current.insufficient.length) throw Error("Fonds insuffisants à la date d’opération. Vérifiez la simulation.");
     const samePayment = row => row.date === payment.date && sameFinanceId(row.compteId, payment.compteId) &&
       budgetCents(row.montant) === budgetCents(payment.montant) && financeLabel(row.nom) === financeLabel(payment.nom);
     if (schedules.some(samePayment)) throw Error("Une échéance identique existe déjà. Retrouvez-la dans le calendrier.");
     const rule = {...payment, id: financeId()};
     const patch = {finance_echeances: JSON.stringify([...schedules, rule])};
     if (transfer) {
-      const match = row => row.source === transfer.source && row.destination === transfer.destination && row.debit === transfer.debit &&
-        row.credit === transfer.credit && budgetCents(row.montant) === purchase.savings;
-      const matching = transfers.filter(match);
-      if (matching.length) throw Error("Un virement identique existe déjà. Rapprochez-le dans Comptes avant de programmer l’achat seul.");
-      const row = {...transfer, id: financeId(), achatId: rule.id};
+      if (!existingTransfer && transfers.some(row => row.source === transfer.source && row.destination === transfer.destination &&
+        row.debit === transfer.debit && row.credit === transfer.credit && budgetCents(row.montant) === purchase.savings)) {
+        throw Error("Un virement identique existe déjà. Sélectionnez-le s’il est disponible ou consultez ses liens dans Comptes.");
+      }
+      const row = {...(existingTransfer || transfer), id: existingTransfer?.id || financeId(), achatId: rule.id};
       validateFinanceTransfer(row);
-      patch.finance_virements = JSON.stringify([...transfers, row]);
+      patch.finance_virements = JSON.stringify(existingTransfer
+        ? transfers.map(candidate => candidate === existingTransfer ? row : candidate) : [...transfers, row]);
     }
-    const selected = data.get("existing");
-    if (selected && selected !== "nouvelle") {
-      const existing = window.depensesDetail.find(row => sameFinanceId(row.id, selected) && candidates.includes(row) && !row.rapprochement);
-      if (!existing) throw Error("L’opération à rapprocher a changé.");
-      patch.depensesDetail = JSON.stringify(window.depensesDetail.map(row => row === existing
-        ? {...row, exceptionnelle: payment.exceptionnelle, rapprochement: budgetOccurrenceKey(rule, rule.date)} : row));
-    }
+    if (existing) patch.depensesDetail = JSON.stringify(window.depensesDetail.map(row => row === existing
+      ? {...row, exceptionnelle: payment.exceptionnelle, rapprochement: budgetOccurrenceKey(rule, rule.date)} : row));
     await financeStore.write(patch);
     financeScenario = null;
   });
@@ -486,7 +498,7 @@ function importFinanceTempo(event) {
 
 function financeOccurrenceActions(event, linked) {
   const {schedule, date, original, cents, nature} = event;
-    const actions = linked ? [["Annuler le lien", () => linkFinanceTransaction(linked, "")]]
+  const actions = linked ? [["Annuler le lien", () => linkFinanceTransaction(linked, "")]]
       : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Rapprocher", () => showFinanceReconciliation(schedule, date, original, cents)],
         ["Cette échéance", () => editFinanceOccurrence(event)]];
     if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Exclure ce mois-ci", () => toggleFinanceOccurrence(event)]);
@@ -505,6 +517,8 @@ function financeOccurrenceActions(event, linked) {
         showToast(error.message);
       }
     }]);
+  const funding = financeTransfers().find(item => item.achatId === schedule.id);
+  if (funding) actions.push(["Virement de financement", () => editFinanceTransfer(funding)]);
   return actions;
 }
 
@@ -524,7 +538,6 @@ function renderFinancePlanner() {
   repeats.replaceChildren();
   scenarioLabel.textContent = financeScenario ? "Simulation active pour " + financeScenario.date + " · " +
     balanceMoney(financeScenario.cents) : "";
-  document.getElementById("finance-scenario-clear").hidden = !financeScenario;
   if (!accounts.length) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
   const projections = new Map();
   for (const account of accounts) {

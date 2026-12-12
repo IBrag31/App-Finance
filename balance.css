@@ -361,3 +361,11 @@ body.theme-light .balance-chart-dots { fill: #77e4b7; }
 .balance-expense-bar span:nth-child(2) { background: var(--balance-gold); }
 .balance-expense-bar span:nth-child(3) { background: #a7e1d0; }
 .balance-income-summary > progress { width: min(100%, 24rem); accent-color: var(--balance-mint); }
+.balance-lep-card { margin-block: .8rem; }
+.balance-lep-card .balance-hero-total { display: block; color: var(--balance-mint); }
+.balance-lep-card > progress, .balance-lep-graph progress { width: min(100%, 22rem); accent-color: var(--balance-mint); }
+.balance-lep-card p { margin-block: .55rem; }
+.balance-lep-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; margin-block: .7rem; }
+.balance-lep-values dt { color: var(--text-secondary); font-size: .85rem; }
+.balance-lep-values dd { margin-top: .25rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.balance-lep-card .balance-lep-values dd { color: var(--balance-gold); }

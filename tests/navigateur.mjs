@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v7") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v7"), "cache bêta");
+      check(await caches.has("financeplus-beta-v8"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -690,6 +690,48 @@ try {
       closeModal();
     `);
 
+    await browserTest("LEP, taux datés, crédit rapproché et simulation sans écriture bancaire", `
+      const before = financeStore.snapshot();
+      const today = getDateAujourdhui();
+      const account = financeAccounts().find(row => row.lep);
+      check(account && account.lep.taux[0].bps === 250, "taux fictif 2,5 %");
+      showSection("epargne");
+      const card = document.querySelector(".balance-lep-card");
+      check(card && card.textContent.includes("Intérêts estimés") && card.textContent.includes("Capital actuel"), "carte LEP");
+      const balance = target => financeProjection(target, today, financeSchedules(), window.revenusDetail, window.depensesDetail).real;
+      const initial = balance(account);
+      const credit = {id: financeId(), nom: "Crédit fictif d’intérêts", montant: 19.25, date: today, mois: today.slice(0,7),
+        moisBudget: today.slice(0,7), compteId: String(account.id)};
+      await financeStore.write({revenusDetail: JSON.stringify([...window.revenusDetail, credit])});
+      refreshApp();
+      const actual = balance(account);
+      recordFinanceLEPInterest(account);
+      const interest = document.getElementById("finance-planner-form");
+      interest.elements.existing.value = credit.id;
+      interest.elements.existing.dispatchEvent(new Event("change"));
+      interest.requestSubmit();
+      await financeStore.settled();
+      check(balance(account) === actual && actual === initial + 1925 &&
+        window.revenusDetail.filter(row => row.id === credit.id).length === 1, "crédit existant, sans doublon");
+      check(Number(JSON.parse(financeStore.getItem("revenusDetail")).find(row => row.id === credit.id).lepAnnee) > 2000, "millésime bancaire");
+      const persisted = canonicalFinance(financeStore.snapshot());
+      openFinanceLEPSimulator(account, actual);
+      const form = document.getElementById("lep-simulator");
+      form.elements.mensuel.value = "100";
+      form.elements.taux.value = "2.5";
+      form.elements.duree.value = "5";
+      form.requestSubmit();
+      check(document.querySelectorAll(".balance-lep-graph progress").length === 6, "projection pluriannuelle");
+      check(canonicalFinance(financeStore.snapshot()) === persisted, "simulation sans écritures");
+      closeModal();
+      const backup = await encryptFinance(financeStore.snapshot(), "montants LEP fictifs uniquement");
+      const decoded = await decryptFinance(JSON.parse(backup), "montants LEP fictifs uniquement");
+      check(JSON.parse(decoded.finance_comptes).some(row => row.lep?.taux[0].bps === 250), "sauvegarde du taux");
+      await financeStore.restore(financeStore.snapshot(), before);
+      refreshApp();
+      showSection("resume");
+    `);
+
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",
         "credits","analyses","intelligence","importation","sauvegardes","settings","apropos"]) {
@@ -727,6 +769,18 @@ try {
           const active = document.querySelector(".section.active");
           check(active.scrollWidth <= active.clientWidth + 1, "sans débordement : " + page);
         }
+        for (const theme of ["theme-light", "theme-dark"]) {
+          document.body.classList.remove(theme === "theme-light" ? "theme-dark" : "theme-light");
+          document.body.classList.add(theme);
+          for (const page of ["resume", "comptes", "calendrier", "revenus", "depenses", "epargne", "atelier", "plus", "settings",
+            "credits", "intelligence", "analyses", "sauvegardes", "importation", "apropos"]) {
+            showSection(page);
+            const active = document.querySelector(".section.active");
+            const card = active.querySelector(".finance-panel, .card, .balance-hero");
+            if (card) check(getComputedStyle(card).backgroundImage.includes("radial-gradient"), "fond officiel : " + page);
+            check(active.scrollWidth <= active.clientWidth + 1, "mode et format : " + page);
+          }
+        }
         showSection("resume");
         document.activeElement.blur();
       `);
@@ -741,6 +795,13 @@ try {
           }
         }
         if (device === "mac") {
+          await evaluate("showSection('epargne'); document.activeElement.blur()");
+          const lep = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+          await writeFile(join(output, "balance-lep.png"), Buffer.from(lep.data, "base64"));
+          await evaluate("openFinanceLEPSimulator(financeAccounts().find(row => row.lep), 60000); document.getElementById('lep-simulator').elements.mensuel.value = '120'; document.getElementById('lep-simulator').elements.duree.value = '5'; document.getElementById('lep-simulator').requestSubmit()");
+          const simulator = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+          await writeFile(join(output, "balance-simulateur-lep.png"), Buffer.from(simulator.data, "base64"));
+          await evaluate("closeModal()");
           await evaluate(`openFinanceMigration(${JSON.stringify(legacy)})`);
           const migration = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
           await writeFile(join(output, "balance-migration.png"), Buffer.from(migration.data, "base64"));

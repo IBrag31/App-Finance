@@ -106,14 +106,18 @@ function renderContinuitySavings() {
   const list = document.getElementById("balance-savings-accounts");
   const cash = document.getElementById("balance-cash-history");
   const accounts = balanceBankSavings();
+  const lepCards = document.getElementById("balance-lep-cards");
+  lepCards.replaceChildren();
   list.replaceChildren();
   cash.replaceChildren();
   if (!accounts.length) plannerRowFinance(list, "Aucun compte d’épargne configuré", "Ajoutez un livret dans Comptes. Le registre historique reste accessible.", []);
   for (const {account, actual} of accounts) {
+    if (account.lep) { renderFinanceLEPCard(lepCards, account, actual); continue; }
     plannerRowFinance(list, account.nom, actual == null ? "Solde de référence futur" : balanceMoney(actual),
       [["Historique", () => showFinanceAccountMovements(account)],
         ["Versement", () => editFinanceTransfer(null, {destination: account.id, nom: "Versement épargne"})],
-        ["Retrait", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait épargne"})]]);
+        ["Retrait", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait épargne"})],
+        ["Activer le suivi LEP", () => editFinanceLEP(account)]]);
   }
   setText("especesValue", euro(window.especes));
   setText("epargneTotalePage", euro(accounts.reduce((sum, row) => sum + (row.actual ?? 0), budgetCents(window.especes)) / 100));

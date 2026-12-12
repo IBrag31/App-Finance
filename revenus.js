@@ -113,6 +113,8 @@ function modifierRevenu(revenu) {
     const mois = data.get("mois"), moisBudget = data.get("moisBudget");
     if (!nom || !finiteFinance(montant) || budgetCents(montant) <= 0 ||
       !validDateFinance(mois + "-01") || !validDateFinance(moisBudget + "-01")) throw Error("Revenu invalide.");
+    if (revenu?.lepAnnee && (bank.compteId !== String(revenu.compteId) || !validDateFinance(bank.date) ||
+      bank.date < revenu.lepAnnee + "-12-31")) throw Error("Conservez le livret et une date de crédit valide pour ces intérêts.");
     if (revenu?.rapprochement && (bank.compteId !== String(revenu.compteId) ||
       bank.date !== revenu.date || budgetCents(montant) !== budgetCents(revenu.montant))) {
       throw Error("Annulez d’abord le rapprochement de ce revenu.");

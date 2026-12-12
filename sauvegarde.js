@@ -107,6 +107,17 @@ function mergeFinance(current, incoming) {
         continue;
       }
       if ((typeof row === "string" || row.id == null || typeof row.id === "number") && take(counts, match)) continue;
+      if (key === "revenusDetail" && row.lepAnnee) {
+        const declared = rows.some(item => item.lepAnnee === row.lepAnnee && String(item.compteId) === String(row.compteId));
+        if (declared) { conflicts++; continue; }
+        const original = rows.find(item => item.id === row.id && !item.lepAnnee);
+        const {lepAnnee, ...unmarked} = row;
+        if (original && canonicalFinance(original) === canonicalFinance(unmarked)) {
+          original.lepAnnee = lepAnnee;
+          added++;
+          continue;
+        }
+      }
       if (row?.id != null && ids.has(String(row.id))) {
         if (["finance_comptes", "finance_echeances", "finance_virements", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
           conflicts++;

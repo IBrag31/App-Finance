@@ -49,7 +49,9 @@ function financeDemoData(today = getDateAujourdhui()) {
   return {
     finance_comptes: JSON.stringify([{id: main, nom: "Compte courant fictif", date: opening, solde: 1100, usage: "salaire"},
       {id: backup, nom: "Compte secondaire fictif", date: opening, solde: 120, usage: "variable"},
-      {id: savings, nom: "Compte d’épargne fictif", date: opening, solde: 500, usage: "epargne"}]),
+      {id: savings, nom: "LEP fictif", date: opening, solde: 500, usage: "epargne",
+        lep: {banque: "Établissement fictif", taux: [{date: today.slice(0,4) + "-01-01", bps: 250}],
+          debut: {date: today.slice(0,4) + "-01-01", cents: 50000}}}]),
     finance_virements: JSON.stringify([{id: "demo-virement", nom: "Épargne fictive", source: main, destination: savings,
       montant: 100, debit: monthDate(-1, 26), credit: monthDate(-1, 27), debite: true, credite: true}]),
     finance_rapprochements: "[]",

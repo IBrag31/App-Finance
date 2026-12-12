@@ -127,6 +127,7 @@ function financeMigrationPayload(prepared, mode, ignore = new Set()) {
         // Les nouveaux fichiers Finance+ ne peuvent pas fabriquer un rapprochement Balance.
         delete row.rapprochement;
         if (row.compteId && item.existing?.rapprochement) row.rapprochement = item.existing.rapprochement;
+        if (row.compteId && item.existing?.lepAnnee) row.lepAnnee = item.existing.lepAnnee;
       }
       if (key === "atelier") {
         delete row.achatTransactionId;
@@ -145,7 +146,7 @@ function financeMigrationPayload(prepared, mode, ignore = new Set()) {
     if (complete && migrationTransactionKeys.includes(key)) {
       const ids = new Set(result.map(row => String(row.id)));
       for (const row of current) {
-        if (!ids.has(String(row.id)) && (protectedIds.has(String(row.id)) || row.rapprochement)) {
+        if (!ids.has(String(row.id)) && (protectedIds.has(String(row.id)) || row.rapprochement || row.lepAnnee)) {
           result.push(row);
           retained++;
         }

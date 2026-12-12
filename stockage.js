@@ -63,6 +63,9 @@ function validateFinance(data) {
         if (key === "finance_migrations" && (typeof row.id !== "string" || !["ignorer", "importer"].includes(row.decision))) throw Error("Décision de migration invalide");
         if (key === "finance_cash_history" && (!validDateFinance(row.date) || !Number.isSafeInteger(row.delta) || !Number.isSafeInteger(row.solde))) throw Error("Historique des espèces invalide");
         if (key === "finance_category_icons" && (typeof row.nom !== "string" || typeof row.icone !== "string")) throw Error("Icône de catégorie invalide");
+        if (key === "finance_comptes" && row.lep != null) lepValidateSettings(row.lep);
+        if (key === "revenusDetail" && row.lepAnnee != null && (!Number.isInteger(row.lepAnnee) ||
+          row.lepAnnee < 1900 || row.lepAnnee > 9999)) throw Error("Année des intérêts invalide");
         if (key === "finance_comptes" && row.usage != null && !Object.hasOwn(financeAccountRoles, row.usage)) throw Error("Usage de compte invalide");
       }
     } else if (key === "finance_theme" ? !["auto", "light", "dark"].includes(data[key]) : !finiteFinance(data[key])) {

@@ -155,7 +155,7 @@ total += estRetrait
   <div style="flex:1">
 
     <div>
-  ${formatMois(e.mois)}
+  ${e.date ? escapeFinance(e.date) : formatMois(e.mois)}
 </div>
 
 ${estRetrait && e.motif ? `
@@ -585,6 +585,8 @@ function modifierEpargne(index) {
   financePlannerForm("Modifier l’opération d’épargne", `
     <label>Montant (€)<input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(operation.montant)}"></label>
     <label>Mois<input class="modal-input" name="mois" type="month" required value="${escapeFinance(operation.mois)}"></label>
+    <label>Date constatée, facultative <input class="modal-input" name="date" type="date" value="${escapeFinance(operation.date)}"></label>
+    <p>Le registre historique reste distinct des mouvements bancaires du LEP.</p>
     ${operation.type === "retrait" ? `<label>Motif du retrait<textarea class="modal-input" name="motif" maxlength="160" required>${escapeFinance(operation.motif)}</textarea></label>` : ""}`,
   async data => {
     const montant = Number(data.get("montant"));
@@ -593,6 +595,10 @@ function modifierEpargne(index) {
     if (!finiteFinance(montant) || budgetCents(montant) <= 0 || !validDateFinance(mois + "-01") ||
       (operation.type === "retrait" && !motif)) throw Error("Vérifiez le montant, le mois et le motif du retrait.");
     const updated = {...operation, montant: budgetCents(montant) / 100, mois};
+    const date = data.get("date");
+    if (date && (!validDateFinance(date) || !date.startsWith(mois))) throw Error("La date doit appartenir au mois de l’opération.");
+    if (date) updated.date = date;
+    else delete updated.date;
     if (operation.type === "retrait") updated.motif = motif;
     await financeStore.write({epargneHistorique: JSON.stringify(window.epargneHistorique.map(row =>
       row === operation ? updated : row))});

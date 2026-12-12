@@ -51,10 +51,10 @@ function showFinanceCredit(schedule) {
     const actions = item.transaction ? [["Annuler le lien", () => linkFinanceTransaction(item.transaction, "")]]
       : [["Rapprocher", () => showFinanceReconciliation(schedule, item.date, item.original, item.cents)],
         ["Cette échéance", () => editFinanceOccurrence(item)]];
-    const state = item.paid ? "Débit rapproché le " + financeDate(item.transaction)
+    const state = item.paid ? "Débit rapproché le " + balanceFormatDate(financeDate(item.transaction))
       : item.overdue ? "Échéance passée à vérifier" : item.transaction ? "Opération future associée" : "Prévue";
     const cents = item.transaction ? budgetCents(item.transaction.montant) : item.cents;
-    plannerRowFinance(list, item.number + ". " + item.date, euro(cents / 100) + " · " + state, actions);
+    plannerRowFinance(list, item.number + ". " + balanceFormatDate(item.date), euro(cents / 100) + " · " + state, actions);
   }
 }
 
@@ -67,8 +67,8 @@ function renderFinanceCredits(schedules, accounts, expenses, today) {
   for (const {schedule, details} of items) {
     const account = accounts.find(row => String(row.id) === String(schedule.compteId));
     const segments = [account?.nom, details.paid + " / " + details.installments.length + " rapprochée(s)",
-      details.remaining + " à rapprocher · " + euro(details.openCents / 100), "Fin prévue " + schedule.fin];
-    if (details.next) segments.push("Première échéance ouverte " + details.next.date);
+      details.remaining + " à rapprocher · " + euro(details.openCents / 100), "Fin prévue " + balanceFormatDate(schedule.fin)];
+    if (details.next) segments.push("Première échéance ouverte " + balanceFormatDate(details.next.date));
     plannerRowFinance(list, schedule.nom, segments.filter(Boolean).join(" · "),
       [["Échéancier", () => showFinanceCredit(schedule)], ["Modifier", () => editFinanceSchedule(schedule)]]);
   }
@@ -82,7 +82,7 @@ function renderFinanceIntelligence(insights) {
   if (!insights.length) plannerRowFinance(list, "Aucune alerte calculée", "", []);
   for (const insight of insights) {
     const details = {
-      overdraft: () => "Risque de découvert le " + insight.date,
+      overdraft: () => "Risque de découvert le " + balanceFormatDate(insight.date),
       budget: () => "Budget libre du mois négatif de " + money(-insight.cents),
       installments: () => insight.count + " échéance(s) passée(s) à vérifier dans Crédits & Financements",
       variance: () => "Débit supérieur à la prévision de " + money(insight.cents)

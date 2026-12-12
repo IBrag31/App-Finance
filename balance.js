@@ -5,8 +5,16 @@ const balanceMoney = cents => euro(cents / 100);
 const balancePrimarySections = ["resume", "comptes", "calendrier", "epargne", "plus"];
 const balanceDateText = new Intl.DateTimeFormat("fr-FR", {day: "numeric", month: "short", timeZone: "UTC"});
 const balanceMonthText = new Intl.DateTimeFormat("fr-FR", {month: "long", year: "numeric", timeZone: "UTC"});
-const balanceMonthLabel = month => balanceMonthText.format(new Date(month + "-01T00:00:00Z"));
-const balanceDateLabel = date => balanceDateText.format(new Date(date + "T00:00:00Z"));
+const balanceLongDateText = new Intl.DateTimeFormat("fr-FR", {dateStyle: "long", timeZone: "UTC"});
+function balanceFormatDate(value, formatter = balanceLongDateText) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "") || !validDateFinance(value)) return value || "—";
+  return formatter.format(new Date(value + "T00:00:00Z"));
+}
+const balanceMonthLabel = month => {
+  const title = balanceFormatDate(month + "-01", balanceMonthText);
+  return title.charAt(0).toLocaleUpperCase("fr-FR") + title.slice(1);
+};
+const balanceDateLabel = date => balanceFormatDate(date, balanceDateText);
 
 function balanceAccountMatches(id) {
   return !balanceState.account || String(id) === balanceState.account;

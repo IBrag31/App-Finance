@@ -128,7 +128,7 @@ function renderContinuitySavings() {
   const history = financeCashHistory().slice().reverse();
   if (!history.length) plannerRowFinance(cash, "Aucune nouvelle opération d’espèces", "Le solde historique est conservé.", []);
   for (const row of history) plannerRowFinance(cash, row.motif || ({solde: "Ajustement", ajout: "Ajout", retrait: "Retrait"}[row.type]),
-    row.date + " · " + balanceMoney(row.delta) + " · Solde " + balanceMoney(row.solde), []);
+    balanceFormatDate(row.date) + " · " + balanceMoney(row.delta) + " · Solde " + balanceMoney(row.solde), []);
 }
 
 function financeExpensePeriod(row) {

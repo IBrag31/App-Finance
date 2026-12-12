@@ -68,7 +68,7 @@ function linkFinanceTransfer(transfer, debit) {
   const list = document.getElementById("balance-transfer-matches");
   if (!candidates.length) plannerRowFinance(list, "Aucune ligne compatible", "Vérifiez le compte, la date et le montant de la ligne importée.", []);
   for (const candidate of candidates) {
-    plannerRowFinance(list, candidate.nom, financeDate(candidate) + " · " + euro(candidate.montant), [["Associer", async () => {
+    plannerRowFinance(list, candidate.nom, balanceFormatDate(financeDate(candidate)) + " · " + euro(candidate.montant), [["Associer", async () => {
       const current = financeTransfers();
       const entry = current.find(row => row.id === transfer.id);
       if (!entry || !financeLegCandidates(entry, debit).some(row => row.id === candidate.id)) return;
@@ -262,7 +262,7 @@ function renderFinanceFlows(accounts) {
   const statements = financeStatements();
   if (!statements.length) plannerRowFinance(controls, "Aucun solde bancaire contrôlé", "", []);
   for (const row of [...statements].reverse()) {
-    plannerRowFinance(controls, byId(row.compteId) + " · " + row.date,
+    plannerRowFinance(controls, byId(row.compteId) + " · " + balanceFormatDate(row.date),
       "Calculé " + balanceMoney(row.calcule) + " · Constaté " + balanceMoney(row.constate) +
       " · Écart " + balanceMoney(row.constate - row.calcule) + (row.ajuste ? " · Ajustement enregistré" : ""), []);
   }

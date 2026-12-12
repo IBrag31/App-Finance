@@ -536,7 +536,7 @@ function renderFinancePlanner() {
   const scenarioLabel = document.getElementById("finance-scenario-status");
   balances.replaceChildren();
   repeats.replaceChildren();
-  scenarioLabel.textContent = financeScenario ? "Simulation active pour " + financeScenario.date + " · " +
+  scenarioLabel.textContent = financeScenario ? "Simulation active pour " + balanceFormatDate(financeScenario.date) + " · " +
     balanceMoney(financeScenario.cents) : "";
   if (!accounts.length) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
   const projections = new Map();
@@ -559,12 +559,12 @@ function renderFinancePlanner() {
       <span>${escapeFinance(role || "Compte")}</span>
       <span>Solde réel <strong>${current?.real == null ? "—" : money(current.real)}</strong></span>
       <span>Fin du mois <strong>${monthly ? money(monthly.forecast) : "—"}</strong></span>
-      ${risk ? `<span class="balance-warning">Risque de découvert le ${risk}</span>` : ""}</button>`;
+      ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
     card.querySelector("button").onclick = () => {
       openModal(account.nom, '<ul class="finance-list" id="balance-account-detail"></ul>');
       const list = document.getElementById("balance-account-detail");
       for (const [label, value] of [
-        ["Solde de référence · " + account.date, euro(account.solde)], ["Budget libre", monthly ? money(monthly.free) : "—"],
+        ["Solde de référence · " + balanceFormatDate(account.date), euro(account.solde)], ["Budget libre", monthly ? money(monthly.free) : "—"],
         ["Prévision de fin d’année", annual ? money(annual.forecast) : "—"],
         ["Minimum prévisionnel", monthly ? money(monthly.minimum) : "—"],
         ["Budget libre du cycle salarial", cycleResult ? money(cycleResult.free) : "—"]

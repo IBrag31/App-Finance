@@ -76,7 +76,7 @@ function editFinanceLEP(account) {
   const today = getDateAujourdhui();
   const config = account.lep;
   const firstEffective = ["01", "16"].includes(today.slice(8)) ? today : lepNextHalf(today);
-  const history = config?.taux.map(rate => `<li>${rate.date} · ${rate.bps / 100} %</li>`).join("") || "";
+  const history = config?.taux.map(rate => `<li>${balanceFormatDate(rate.date)} · ${(rate.bps / 100).toLocaleString("fr-FR")} %</li>`).join("") || "";
   financePlannerForm(config ? "Configuration du LEP" : "Activer le suivi LEP", `
     <label>Établissement <input class="modal-input" name="banque" maxlength="100" required value="${escapeFinance(config?.banque)}"></label>
     <label>Taux annuel (%) <input class="modal-input" name="taux" type="number" step="0.01" min="0" max="100" required value="${config ? (lepLatestRate(config, today)?.bps ?? 250) / 100 : 2.5}"></label>
@@ -114,7 +114,7 @@ function editLEPValueDate(account) {
   if (!dated.length) { showToast("Aucun mouvement bancaire daté sur ce livret."); return; }
   financePlannerForm("Date de valeur LEP", `
     <label>Mouvement bancaire <select class="modal-input" name="mouvement">${dated.map(row =>
-      `<option value="${escapeFinance(row.id)}">${row.date} · ${escapeFinance(row.name)} · ${balanceMoney(row.cents)}</option>`).join("")}</select></label>
+      `<option value="${escapeFinance(row.id)}">${balanceFormatDate(row.date)} · ${escapeFinance(row.name)} · ${balanceMoney(row.cents)}</option>`).join("")}</select></label>
     <p id="lep-value-default"></p>
     <label>Date relevée <input class="modal-input" name="valeur" type="date"></label>
     <p>Laissez vide pour appliquer la règle de quinzaine.</p>`,
@@ -136,7 +136,7 @@ function editLEPValueDate(account) {
   const update = () => {
     const item = dated.find(row => row.id === form.elements.mouvement.value);
     form.elements.valeur.value = item.valueDate || "";
-    document.getElementById("lep-value-default").textContent = "Règle standard : " + lepValueDate(item.date, item.cents < 0);
+    document.getElementById("lep-value-default").textContent = "Règle standard : " + balanceFormatDate(lepValueDate(item.date, item.cents < 0));
   };
   form.elements.mouvement.addEventListener("change", update);
   update();
@@ -204,7 +204,7 @@ function renderFinanceLEPCard(container, account, actual) {
       <div><dt>Intérêts estimés · 12 prochains mois</dt><dd>${display(metrics.future)}</dd></div>
       <div><dt>Capital projeté · 12 mois</dt><dd>${display(metrics.capital)}</dd></div>
     </dl>
-    <p>${metrics.latest ? "Dernier crédit constaté : " + display(metrics.latest.cents) + " · " + metrics.latest.date + ". " : ""}
+    <p>${metrics.latest ? "Dernier crédit constaté : " + display(metrics.latest.cents) + " · " + balanceFormatDate(metrics.latest.date) + ". " : ""}
       ${metrics.approximate ? "Estimations partielles ou approximatives selon les dates et taux saisis. " : ""}Les taux futurs ne sont pas garantis.</p>
     <div class="balance-inline-actions"></div>`;
   const actions = card.querySelector(".balance-inline-actions");

@@ -92,20 +92,18 @@ content="Balance Beta">
     </section>
     <section class="finance-panel balance-objectives" aria-labelledby="balance-objectives-title">
       <div class="balance-panel-heading">
-        <h2 id="balance-objectives-title"><span data-continuity-icon="save"></span>Objectifs</h2>
-        <div class="balance-inline-actions">
-          <div class="balance-period" role="group" aria-label="Mois des objectifs">
-            <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
-            <span id="balance-objectives-month" aria-live="polite"></span>
-            <button type="button" class="balance-button" onclick="changerMois(1)" aria-label="Mois suivant">›</button>
-          </div>
-          <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier les objectifs" onclick="editBalanceObjectives()"></button>
-        </div>
+        <h2 id="balance-objectives-title"><span data-continuity-icon="progress"></span>Objectifs</h2>
+        <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier les objectifs" onclick="editBalanceObjectives()"></button>
+      </div>
+      <div class="balance-period" role="group" aria-label="Mois des objectifs">
+        <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
+        <strong id="balance-objectives-month" aria-live="polite"></strong>
+        <button type="button" class="balance-button" onclick="changerMois(1)" aria-label="Mois suivant">›</button>
       </div>
       <div id="balance-objectives-list" class="balance-objectives-list"></div>
     </section>
     <section class="finance-panel" aria-labelledby="balance-upcoming-title">
-      <div class="balance-panel-heading"><h2 id="balance-upcoming-title"><span data-continuity-icon="cycle"></span>Prochaines échéances</h2><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></div>
+      <div class="balance-panel-heading"><h2 id="balance-upcoming-title"><span data-continuity-icon="cycle"></span>Prochaines échéances</h2></div>
       <div id="balance-week"></div>
       <ul class="finance-list" id="balance-upcoming"></ul>
       <p id="balance-week-total"></p>

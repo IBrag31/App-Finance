@@ -481,3 +481,22 @@ html:has(body.theme-light) { background: var(--balance-light-bg); color-scheme: 
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+.balance-period {
+  display: grid;
+  grid-template-columns: var(--balance-touch) minmax(0, 1fr) var(--balance-touch);
+  width: 100%;
+  gap: .45rem;
+  margin-block: .55rem;
+  text-align: center;
+}
+.balance-period > strong { min-width: 0; overflow-wrap: anywhere; }
+.balance-period > .balance-button { width: var(--balance-touch); height: var(--balance-touch); }
+.balance-objectives-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.balance-objective + .balance-objective { border-top: 1px solid var(--balance-line); }
+.balance-objective-values { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+.balance-objective-progress { width: 100%; }
+.balance-objective-progress progress { display: block; width: 100%; max-width: none; }
+.balance-calendar-options:not(:empty) { display: flex; justify-content: flex-end; }
+#balance-week .balance-action-grid button { width: 100%; }
+#balance-month-grid .balance-action-grid { display: flex; justify-content: flex-end; }

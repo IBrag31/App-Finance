@@ -443,3 +443,41 @@ body.theme-light :is(.balance-hero, .finance-panel, .card, .balance-bank-card) .
 #finance-purchase-result :is(th, td) { padding: .5rem .3rem; text-align: start; border-bottom: 1px solid var(--card-border); }
 #finance-purchase-result th { font-weight: 650; }
 #finance-purchase-result p { margin-block: .5rem; }
+
+:root {
+  --balance-light-bg: #ddf2e6;
+  --balance-touch: 44px;
+  --balance-control-radius: 12px;
+  --balance-card-heading-size: 1.15rem;
+}
+body.theme-light { --bg-main: var(--balance-light-bg); }
+html:has(body.theme-light) { background: var(--balance-light-bg); color-scheme: light; }
+:is(.finance-panel, .balance-hero) h2 {
+  margin: 0;
+  font-size: var(--balance-card-heading-size);
+  font-weight: 720;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+:is(.finance-panel, .balance-hero) .balance-button {
+  min-height: var(--balance-touch);
+  border-radius: var(--balance-control-radius);
+}
+.balance-action-grid {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: .4rem;
+  margin-block: .6rem;
+}
+.balance-action-grid .balance-button {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding-inline: .25rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

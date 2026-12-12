@@ -5,7 +5,7 @@ const financeFlowDate = () => getDateAujourdhui();
 function financeFlowData() {
   return {schedules: financeSchedules(), credits: financeExternal(window.revenusDetail),
     expenses: financeExternal(window.depensesDetail), goals: window.objectifsEpargne, dateOf: financeDate,
-    label: financeLabel, ledger: financeLedger(), contributions: (from, through) =>
+    label: financeLabel, ledger: financeLedger(), jointIds: financeAccounts().filter(financeJoint).map(row => String(row.id)), contributions: (from, through) =>
       financeContributionLegs(financeContributions(), financeTransfers(), from, through)};
 }
 

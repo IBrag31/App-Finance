@@ -515,6 +515,8 @@ function openAddDepense(compteId = ""){
 
     <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
     ${transactionFieldsFinance(compteId ? {compteId} : null, false)}
+    <button type="button" class="balance-button" onclick="financeUseHouseholdShare(document.getElementById('finance-transaction-account').value,
+      document.getElementById('depenseQuotePart'), document.getElementById('depenseCommune'))">Reprendre la quote-part du foyer</button>
     <label><input id="depensePlanifier" type="checkbox"> Créer une règle à partir de cette dépense prévue</label>
     <label>Rapprocher un débit déjà constaté <select id="depenseEcheance" class="modal-input"><option value="">Aucune échéance associée</option></select></label>
 

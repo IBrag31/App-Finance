@@ -124,12 +124,27 @@ function editFinanceContribution(account, rule, once = false) {
   });
 }
 
+const financeContributionTransferMatches = (row, transfer) => !row.participationKey &&
+  row.source === transfer.source && row.destination === transfer.destination && budgetCents(row.montant) === budgetCents(transfer.montant) &&
+  Math.abs(Date.parse(row.credit) - Date.parse(transfer.credit)) <= 5 * 86400000;
+
+function financeUseHouseholdShare(accountId, control, common) {
+  const account = financeAccounts().find(row => sameFinanceId(row.id, accountId));
+  const groups = financeHouseholds();
+  const group = financeHousehold(account) || (groups.length === 1 ? groups[0] : null);
+  const owner = group?.participants.find(person => person.id === group.proprietaireId);
+  if (!owner) { showToast("Choisissez le compte du foyer ou renseignez la quote-part."); return; }
+  control.value = owner.part / 100;
+  common.checked = true;
+}
+
 function editFinanceContributionOccurrence(account, {event, transfer}) {
   const rule = event.schedule;
   const today = getDateAujourdhui();
   const group = financeHousehold(account);
   const external = !rule.source;
   const reconciled = transfer.debitId || transfer.creditId;
+  const candidates = financeTransfers().filter(row => financeContributionTransferMatches(row, transfer));
   financePlannerForm("Participation · " + balanceFormatDate(event.date), `
     <label>Montant (€) <input type="number" name="montant" min=".01" step=".01" class="modal-input" value="${transfer.montant}" required ${reconciled ? "readonly" : ""}></label>
     <label>Date du débit ${external ? "externe" : ""} <input type="date" name="debit" class="modal-input" value="${transfer.debit}" required ${reconciled ? "readonly" : ""}></label>
@@ -137,7 +152,9 @@ function editFinanceContributionOccurrence(account, {event, transfer}) {
     <label>Statut <select class="modal-input" name="status" ${reconciled ? "disabled" : ""}>
       ${Object.entries({prevu:"Prévue", confirme:"Confirmée", debite:"Débit constaté, crédit attendu", realise:"Réalisée", exclu:"Exclue"}).map(([id, label]) =>
         `<option value="${id}" ${(transfer.credite ? "realise" : transfer.debite ? "debite" : event.excluded ? "exclu" : transfer.confirmee || event.status === "confirmé" ? "confirme" : "prevu") === id ? "selected" : ""}>${label}</option>`).join("")}
-    </select></label>`, async data => {
+    </select></label>
+    ${candidates.length && !reconciled ? `<label>Virement déjà présent <select name="existing" class="modal-input">
+      <option value="">Aucun</option>${candidates.map(row => `<option value="${escapeFinance(row.id)}">${escapeFinance(row.nom)} · ${balanceFormatDate(row.credit)}</option>`).join("")}</select></label>` : ""}`, async data => {
     if (reconciled) throw Error("Annulez d’abord le rapprochement dans les virements.");
     const current = financeContributions().find(row => row.id === rule.id);
     if (!current || current.revision !== rule.revision) throw Error("La participation a changé. Ouvrez-la à nouveau.");
@@ -145,17 +162,25 @@ function editFinanceContributionOccurrence(account, {event, transfer}) {
     const previous = rows.find(row => row.participationKey === event.key);
     if (previous?.debitId || previous?.creditId) throw Error("La participation a été rapprochée.");
     const status = data.get("status"), debit = data.get("debit"), credit = data.get("credit");
-    const updated = financeRecordRevision(previous, group.proprietaireId, {...transfer, id: previous?.id || financeId(),
-      montant: Number(data.get("montant")), debit, credit, confirmee: status === "confirme",
-      debite: status === "realise" || status === "debite", credite: status === "realise"});
+    const selected = data.get("existing");
+    const already = selected && rows.find(row => row.id === selected && financeContributionTransferMatches(row, transfer));
+    if (selected && !already) throw Error("Le virement compatible a changé.");
+    if (!selected && status !== "exclu" && rows.some(row => financeContributionTransferMatches(row, transfer))) {
+      throw Error("Un virement compatible existe. Sélectionnez-le pour éviter un doublon.");
+    }
+    const updated = financeRecordRevision(already || previous, group.proprietaireId, {...transfer,
+      ...(already || {montant: Number(data.get("montant")), debit, credit, confirmee: status === "confirme",
+        debite: status === "realise" || status === "debite", credite: status === "realise"}),
+      id: already?.id || previous?.id || financeId(), participationKey: event.key,
+      participantId: rule.participantId, espaceId: rule.espaceId});
     validateFinanceTransfer(updated);
-    if (updated.debite && debit > today || updated.credite && credit > today) throw Error("Une opération constatée doit être datée au plus tard aujourd’hui.");
-    if (status === "exclu" && previous?.debite) throw Error("Une participation débitée ne peut pas être exclue.");
-    const exceptions = {...current.exceptions, [event.original]: {date: credit, montant: updated.montant,
+    if (updated.debite && updated.debit > today || updated.credite && updated.credit > today) throw Error("Une opération constatée doit être datée au plus tard aujourd’hui.");
+    if (status === "exclu" && (previous?.debite || already)) throw Error("Une participation débitée ne peut pas être exclue.");
+    const exceptions = {...current.exceptions, [event.original]: {date: updated.credit, montant: updated.montant,
       confirmee: status === "confirme", exclue: status === "exclu"}};
     const revised = financeRecordRevision(current, group.proprietaireId, {exceptions});
     validateFinanceContribution(revised);
-    const transfers = rows.filter(row => row.participationKey !== event.key);
+    const transfers = rows.filter(row => row.participationKey !== event.key && row !== already);
     if (status !== "exclu") transfers.push(updated);
     await financeStore.write({finance_participations: JSON.stringify(financeContributions().map(row => row.id === current.id ? revised : row)),
       finance_virements: JSON.stringify(transfers)});
@@ -188,12 +213,13 @@ function financeJointAlerts(accounts, today, to) {
   return alerts;
 }
 
-function showFinanceJoint(account) {
-  const today = getDateAujourdhui(), month = today.slice(0, 7), {end} = monthControlsFinance(month);
+function showFinanceJoint(account, period) {
+  const today = getDateAujourdhui(), month = period || today.slice(0, 7), {end} = monthControlsFinance(month);
+  const {end: currentEnd} = monthControlsFinance(today.slice(0, 7));
   const rules = financeContributions().filter(row => sameFinanceId(row.destination, account.id));
-  const pending = balanceCalendarEvents(today, end, id => sameFinanceId(id, account.id)).filter(row => row.due);
+  const pending = balanceCalendarEvents(today, currentEnd, id => sameFinanceId(id, account.id)).filter(row => row.due);
   const charges = pending.reduce((total, row) => total + row.cents, 0);
-  const forecast = financeProjection(account, end, financeSchedules(), window.revenusDetail, window.depensesDetail, today);
+  const forecast = financeProjection(account, currentEnd, financeSchedules(), window.revenusDetail, window.depensesDetail, today);
   const minimum = forecast?.minimum;
   const last = financeStatements().filter(row => sameFinanceId(row.compteId, account.id)).sort((a,b) => b.date.localeCompare(a.date))[0];
   const group = financeHousehold(account);
@@ -209,7 +235,9 @@ function showFinanceJoint(account) {
       ${forecast?.overdraft ? `<p class="balance-warning">Risque de découvert le ${balanceFormatDate(forecast.overdraft)}</p>`
         : minimum != null && account.seuil > 0 && minimum < budgetCents(account.seuil) ? '<p class="balance-warning">Seuil d’alerte atteint pendant la période.</p>' : ""}
       <ul class="finance-list" id="joint-main-actions"></ul></section>
-    <section class="finance-panel"><h2>${balanceIcon("in")}Participations mensuelles</h2><ul class="finance-list" id="joint-contributions"></ul></section>
+    <section class="finance-panel"><h2>${balanceIcon("in")}Participations mensuelles</h2>
+      <div class="balance-period"><button type="button" class="balance-button" data-contribution-month="-1" aria-label="Mois précédent">‹</button>
+         <strong>${balanceMonthLabel(month)}</strong><button type="button" class="balance-button" data-contribution-month="1" aria-label="Mois suivant">›</button></div><ul class="finance-list" id="joint-contributions"></ul></section>
     <section class="finance-panel"><h2>${balanceIcon("cycle")}Charges du foyer</h2><p>Total restant · ${money(charges)}</p><ul class="finance-list" id="joint-charges"></ul></section></div>`);
   const actions = document.getElementById("joint-main-actions");
   plannerRowFinance(actions, "Actions", "", [["Ajouter une dépense", () => openAddDepense(account.id)],
@@ -218,6 +246,12 @@ function showFinanceJoint(account) {
     ["Consulter les mouvements", () => showFinanceAccountMovements(account)], ["Configurer", () => editFinanceAccount(account)],
     ["Réaffecter des échéances", () => editFinanceReassignment(account)],
     ["Calendrier commun", () => { closeModal(); selectBalanceAccount(String(account.id)); showSection("calendrier"); }]]);
+  for (const button of document.querySelectorAll("[data-contribution-month]")) button.onclick = () => {
+    const date = new Date(month + "-01T00:00:00Z");
+    date.setUTCMonth(date.getUTCMonth() + Number(button.dataset.contributionMonth));
+    showFinanceJoint(account, date.toISOString().slice(0, 7));
+    document.querySelector(`[data-contribution-month="${button.dataset.contributionMonth}"]`)?.focus();
+  };
   const contributions = document.getElementById("joint-contributions");
   const entries = financeContributionEntries(rules, financeTransfers(), month + "-01", end);
   for (const entry of entries) {
@@ -228,6 +262,23 @@ function showFinanceJoint(account) {
       [["Occurrence", () => editFinanceContributionOccurrence(account, {event, transfer})]]);
   }
   const total = entries.filter(row => !row.event.excluded).reduce((sum, row) => sum + budgetCents(row.transfer.montant), 0);
+  if (!balanceState.masked && total > 0) {
+    const allocation = document.createElement("li");
+    const bar = document.createElement("div");
+    bar.className = "balance-wealth-bar balance-joint-bar";
+    bar.setAttribute("aria-hidden", "true");
+    for (const [index, person] of (group?.participants || []).entries()) {
+      const sum = entries.filter(row => !row.event.excluded && row.transfer.participantId === person.id)
+        .reduce((acc, row) => acc + budgetCents(row.transfer.montant), 0);
+      if (!sum) continue;
+      const segment = document.createElement("span");
+      segment.className = index % 2 ? "wealth-current" : "wealth-savings";
+      segment.style.flexGrow = sum;
+      bar.append(segment);
+    }
+    allocation.append(bar);
+    contributions.append(allocation);
+  }
   plannerRowFinance(contributions, "Total du mois", money(total), [["Ajouter une règle", () => editFinanceContribution(account)]]);
   for (const rule of rules) plannerRowFinance(contributions, rule.nom, budgetFrequencies[rule.frequence],
     [["Modifier la règle", () => editFinanceContribution(account, rule)]]);

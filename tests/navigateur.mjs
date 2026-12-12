@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -321,7 +321,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v10"), "cache bêta");
+      check(await caches.has("financeplus-beta-v11"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -898,6 +898,106 @@ try {
       refreshApp();
     `);
     await cdp("Emulation.setTimezoneOverride", {timezoneId: ""});
+
+    await browserTest("compte joint, participations, découverts et restauration sans double comptage", `
+      window.jointTestBefore = financeStore.snapshot();
+      const today = getDateAujourdhui();
+      const day = offset => budgetDateOffset(today, offset);
+      const ref = day(-10), chargeDate = day(-2), debit = day(-5), credit = day(-4);
+      const personal = {id: "pers-3f2", nom: "Compte personnel fictif", usage: "salaire", date: ref, solde: 1000};
+      await financeStore.write({finance_comptes: JSON.stringify([personal]), finance_foyers: "[]", finance_participations: "[]",
+        finance_echeances: "[]", finance_virements: "[]", finance_rapprochements: "[]", revenusDetail: "[]",
+        depensesDetail: "[]", especes: "0", finance_theme: "light"});
+      refreshApp();
+      editFinanceAccount(null, true);
+      const form = document.getElementById("finance-planner-form");
+      Object.assign(form.elements.nom, {value: "Compte joint fictif"});
+      form.elements.owner.value = "Camille";
+      form.elements.partner.value = "Alex";
+      form.elements.part.value = "60";
+      form.elements.banque.value = "Établissement fictif";
+      form.requestSubmit();
+      await financeStore.settled();
+      const unknown = financeAccounts().find(financeJoint);
+      const group = financeHousehold(unknown);
+      check(group.participants.map(row => row.part).join() === "6000,4000" && unknown.solde === null, "60/40 et solde inconnu");
+      check(financeProjection(unknown, today, [], [], []) === null, "prévision indisponible");
+      const joint = {...unknown, solde: 200, date: ref};
+      const makeRule = (id, index, source) => ({id, frequence: "mensuelle", date: credit, montant: 500,
+        espaceId: group.id, participantId: group.participants[index].id, destination: joint.id, source, nom: "Participation fictive"});
+      const rules = [makeRule("app-1", 0, personal.id), makeRule("app-2", 1, "")];
+      const names = ["Prêt travaux fictif", "EDF fictif", "Eau fictive"];
+      const values = [500, 250, 150];
+      const charges = names.map((nom, i) => ({id: "charge-" + i, nom, nature: "fixe", frequence: "mensuelle",
+        date: chargeDate, compteId: personal.id, montant: values[i], quotePart: 50, commun: true}));
+      const routed = financeReassignSchedules(charges, charges.map(row => row.id), joint, chargeDate, today, true);
+      check(routed.every((row, i) => row.id === charges[i].id && row.compteId === personal.id), "règles historiques intactes");
+      let rejected = false;
+      try { financeReassignSchedules(charges, [charges[0].id], joint, chargeDate, today, false); } catch { rejected = true; }
+      check(rejected, "correction historique explicite");
+      await financeStore.write({finance_comptes: JSON.stringify([personal, joint]), finance_participations: JSON.stringify(rules),
+        finance_echeances: JSON.stringify(routed)});
+      refreshApp();
+      const project = account => financeProjection(account, today, financeSchedules(), window.revenusDetail, window.depensesDetail, today);
+      check(project(personal).forecast === 50000 && project(joint).forecast === 30000, "prévisions séparées");
+      check(project(personal).real === 100000 && project(joint).real === 20000, "prévisions sans faux débits");
+      check(balanceCalendarEvents(chargeDate, chargeDate, id => id === joint.id).filter(row => row.due).length === 3, "calendrier du joint");
+      check(!balanceCalendarEvents(chargeDate, chargeDate, id => id === personal.id).some(row => row.due), "aucune charge jointe sur le compte personnel");
+      const generated = financeContributionEntries(rules, [], credit, credit);
+      check(generated.length === 2 && !Object.hasOwn(financeHouseholdContribution(generated[0]), "source"), "projection sans compte d’origine");
+      const paid = generated.map(({transfer}, index) => ({...transfer, id: "virement-fictif-" + index,
+        debit, credit, debite: true, credite: true}));
+      const expenses = routed.map((row, i) => ({id: "depense-fictive-" + i, nom: row.nom, type: "fixe", montant: row.montant,
+        date: chargeDate, mois: getMoisBudget(), compteId: joint.id, commun: true, quotePart: 50,
+        rapprochement: budgetOccurrenceKey(row, chargeDate)}));
+      const outside = {id: "externe-fictif", nom: "Autre charge fictive", type: "variable", montant: 100,
+        date: chargeDate, compteId: "externe", commun: true, quotePart: 60};
+      await financeStore.write({finance_virements: JSON.stringify(paid), depensesDetail: JSON.stringify(expenses),
+        revenusDetail: JSON.stringify([{id: "credit-externe-fictif", nom: "Crédit du foyer", montant: 500, date: credit,
+          mois: getMoisBudget(), compteId: joint.id}])});
+      refreshApp();
+      check(project(personal).real === 50000 && project(joint).real === 80000, "crédit importé visible avant rapprochement");
+      linkFinanceTransfer(paid[1], false);
+      document.querySelector("#balance-transfer-matches button").click();
+      await financeStore.settled();
+      check(project(personal).real === 50000 && project(joint).real === 30000 && project(joint).forecast === 30000, "500 € et 300 € après rapprochement");
+      check(expenses.reduce((total,row) => total + row.montant,0) === 900 && calculTotalDepensesMois() === 450 &&
+        getRevenusDuMois(getMoisBudget()) === 0 && budgetExpenseAmount(outside) === 60, "900 € de charges, 450 € de quote-part et aucun faux revenu");
+      check(financeFlowData().ledger.filter(row => row.account === personal.id).reduce((sum, row) => sum + row.cents, 0) === -50000,
+        "500 € de trésorerie personnelle");
+      const old = {...expenses[0], compteId: personal.id, date: chargeDate, rapprochement: budgetOccurrenceKey(routed[0], chargeDate)};
+      const backdated = financeProjection(joint, today, [routed[0]], [], [old], today);
+      check(backdated.real === backdated.forecast, "un historique rapproché ne redébite pas le compte joint");
+      const riskRule = {...routed[0], id: "risque", date: day(1), affectations: {}, compteId: joint.id, montant: 800, frequence: "ponctuelle"};
+      check(financeProjection(joint, day(2), [riskRule], [], expenses, today).overdraft &&
+        !financeProjection(personal, day(2), [riskRule], [], expenses, today).overdraft, "seul le compte joint est à risque");
+      const envelope = JSON.parse(await encryptFinance(financeStore.snapshot(), "essai fictif du foyer"));
+      const restored = await decryptFinance(envelope, "essai fictif du foyer");
+      check(JSON.parse(restored.finance_foyers)[0].id === group.id && JSON.parse(restored.finance_participations).length === 2 &&
+        JSON.parse(restored.finance_echeances)[0].affectations[chargeDate] === joint.id, "sauvegarde chiffrée étendue");
+      check(mergeFinance(financeStore.snapshot(), restored).added === 0, "réimportation idempotente");
+      showSection("comptes");
+      check(document.querySelector("#finance-joint-balances").textContent.includes(joint.nom), "carte jointe séparée");
+      showFinanceJoint(joint);
+      check(document.querySelectorAll(".balance-joint-dashboard > section").length === 3, "tableau de bord joint");
+    `);
+    if (process.env.FINANCE_SCREENSHOTS) {
+      await mkdir(process.env.FINANCE_SCREENSHOTS, {recursive: true});
+      for (const [label, width, height] of [["iphone", 390, 844], ["ipad", 820, 1180], ["mac", 1440, 1000]]) {
+        await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: false});
+        for (const theme of ["light", "dark"]) {
+          await evaluate(`applyTheme("${theme}")`);
+          await browserTest("compte joint " + label + " " + theme, `
+            const portal = document.querySelector(".balance-joint-dashboard");
+            check(portal.clientWidth > 200 && portal.scrollWidth <= portal.clientWidth + 1, "sans débordement");
+            check([...portal.querySelectorAll("button")].every(button => button.offsetHeight >= 44), "zones tactiles");
+          `);
+          const shot = await cdp("Page.captureScreenshot", {format: "png"});
+          await writeFile(join(process.env.FINANCE_SCREENSHOTS, `joint-${label}-${theme}.png`), Buffer.from(shot.data, "base64"));
+        }
+      }
+    }
+    await evaluate("financeStore.restore(financeStore.snapshot(), window.jointTestBefore).then(() => { closeModal(); refreshApp(); })");
 
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",

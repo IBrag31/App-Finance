@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 
 const context = createContext({console});
-for (const path of ["prevision.js", "stockage.js", "financement.js", "flux.js"]) {
+for (const path of ["prevision.js", "stockage.js", "financement.js", "flux.js", "foyer.js"]) {
   runInContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context, {filename: path});
 }
 const {budgetForecast, budgetOccurrences, budgetActualRows, budgetSalaryCycle, budgetOccurrenceKey,
@@ -235,4 +235,37 @@ test("exclusion ponctuelle, rétablissement, régularisation et révision des su
   const reconciled = project({schedules: [charge], expenses: [actualExpense], through: "2026-04-30"});
   assert.equal(reconciled.forecast, 49500);
   assert.equal(actualExpense.montant, 130);
+});
+
+
+test("réaffectation datée, débit rapproché préservé et découvert indépendant", () => {
+  const personal = {...account, solde: 1000};
+  const joint = {id: "j", date: account.date, solde: 200, propriete: "joint", decouvert: 100};
+  const schedule = rule({montant: 500, nature: "fixe", quotePart: 60, commun: true, affectations: {"2026-02-01": "j"}});
+  const old = row("2026-01-31", 500, {rapprochement: budgetOccurrenceKey(schedule, "2026-01-31"), commun: true, quotePart: 60});
+  assert.equal(budgetExpenseAmount(old), 300);
+  const scope = {schedules: [schedule], expenses: [old], asOf: "2026-02-08"};
+  assert.equal(project({...scope, account: personal}).forecast, 50000);
+  const forecast = project({...scope, account: joint});
+  assert.equal(forecast.forecast, -30000);
+  assert.equal(forecast.overdraft, "2026-02-28");
+  assert.equal(project({...scope, account: {...joint, solde: null}}), null);
+  const before = project({...scope, account: joint, ledger: [{account: "j", date: "2026-02-28", cents: 10000, settled: false}]});
+  assert.equal(before.overdraft, "2026-02-28");
+});
+
+test("participation ponctuelle, confirmation, exclusion et dates du transfert", () => {
+  const {financeContributionLegs} = runInContext("({financeContributionLegs})", context);
+  const rule = {id: "p", frequence: "mensuelle", date: "2026-01-10", fin: "2026-03-10", montant: 500,
+    participantId: "personne", espaceId: "foyer", destination: "j", source: "a",
+    exceptions: {"2026-02-10": {date: "2026-02-10", montant: 600, exclue: true},
+      "2026-03-10": {date: "2026-03-12", montant: 550, confirmee: true}}};
+  const keys = legs => JSON.stringify(legs.map(row => [row.account, row.date, row.cents]));
+  const legs = financeContributionLegs([rule], [], "2026-01-01", "2026-03-15");
+  assert.equal(keys(legs), JSON.stringify([["a", "2026-01-10", -50000], ["j", "2026-01-10", 50000],
+    ["a", "2026-03-12", -55000], ["j", "2026-03-12", 55000]]));
+  const saved = [{participationKey: budgetOccurrenceKey(rule, "2026-03-10")}];
+  assert.equal(financeContributionLegs([rule], saved, "2026-03-01", "2026-03-15").length, 0);
+  assert.equal(financeContributionLegs([{...rule, source: "", frequence: "ponctuelle", exceptions: {}}], [],
+    "2026-01-01", "2026-03-15").length, 1);
 });

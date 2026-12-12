@@ -190,7 +190,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     if (!belongs(entry.account) || entry.date > through || ((entry.settled || entry.participation) && entry.date <= account.date)) continue;
     const settled = entry.settled && entry.date <= current;
     const date = settled ? entry.date : [entry.date, account.date, current].sort().at(-1);
-    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, participation: entry.participation, settled});
+    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, participation: entry.participation, destination: entry.destination, settled});
     if (settled) real += entry.cents;
   }
   if (scenario && scenario.date > account.date && scenario.date <= through) {

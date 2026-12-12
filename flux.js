@@ -75,8 +75,8 @@ function financeTransferLegs(transfers) {
   return transfers.flatMap(row => {
     const cents = budgetCents(row.montant);
     return [
-      {id: row.id, participation: Boolean(row.participationKey || row.participantId), account: row.source, date: row.debit, cents: -cents, settled: row.debite, name: row.nom},
-      {id: row.id, participation: Boolean(row.participationKey || row.participantId), account: row.destination, date: row.credit, cents, settled: row.credite, name: row.nom}
+      {id: row.id, participation: Boolean(row.participationKey || row.participantId), destination: row.destination, account: row.source, date: row.debit, cents: -cents, settled: row.debite, name: row.nom},
+      {id: row.id, participation: Boolean(row.participationKey || row.participantId), destination: row.destination, account: row.destination, date: row.credit, cents, settled: row.credite, name: row.nom}
     ];
   });
 }
@@ -131,7 +131,7 @@ function financeSalarySplit({salary, variable, savings, today, data, transfers, 
   });
   const charges = base.flows.filter(flow => !flow.settled && flow.date >= today && flow.cents < 0 &&
     ["fixe", "recurrente", "credit"].includes(flow.kind)).reduce((sum, flow) => sum - flow.cents, 0);
-  const participation = base.flows.filter(flow => flow.participation && !flow.settled && flow.cents < 0)
+  const participation = base.flows.filter(flow => (flow.participation || data.jointIds?.includes(flow.destination)) && !flow.settled && flow.cents < 0)
     .reduce((sum, flow) => sum - flow.cents, 0);
   return {cycle, received, charges, participation, available: available.real, variableSpend, need, savingsAmount, reserve, max, amount, proposed, minimums,
     safe: minimums[0].cents >= reserve && minimums.slice(1).every(row => row.cents >= 0)};

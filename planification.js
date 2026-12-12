@@ -186,6 +186,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
     <label><input name="commun" type="checkbox" ${selected?.commun ? "checked" : ""}> Charge commune</label>
     <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
+    <button class="balance-button" type="button" data-foyer-share>Reprendre la quote-part du foyer</button>
     <label>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
     ${financeScheduleFrequencyFields(schedule, frequency)}
     <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer le montant d’après l’historique</label>
@@ -230,6 +231,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
   });
   const form = document.getElementById("finance-planner-form");
   const sync = () => { form.querySelector("[data-custom-months]").hidden = form.elements.frequence.value !== "personnalisee"; };
+  form.querySelector("[data-foyer-share]").onclick = () => financeUseHouseholdShare(form.elements.compteId.value, form.elements.quotePart, form.elements.commun);
   form.elements.frequence.addEventListener("change", sync);
   sync();
 }
@@ -623,7 +625,7 @@ function renderFinancePlanner() {
   const financings = renderFinanceCredits(schedules, accounts, expenses, today);
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
   const insights = budgetInsights({accounts: accounts.filter(account => balanceCurrentAccount(account) || financeJoint(account)),
-    projections, financings, events, posted: completed});
+    projections, financings, events, posted: completed}).filter(insight => insight.kind !== "budget" || !accounts.some(account => financeJoint(account) && account.nom === insight.name));
   renderFinanceIntelligence([...insights, ...financeJointAlerts(accounts, today, monthControlsFinance(today.slice(0, 7)).end)
     .map(alert => ({...alert, kind: "foyer"}))]);
   renderBalanceMonthly();

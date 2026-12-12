@@ -28,3 +28,23 @@ function financeRecordRevision(previous, author, fields) {
   return {...previous, ...fields, creeLe: previous?.creeLe || now, modifieLe: now,
     revision: (previous?.revision || 0) + 1, ...(author ? {auteurId: author} : {})};
 }
+
+function financeContributionEntries(rules, transfers, from, through) {
+  const claimed = new Set(transfers.map(row => row.participationKey).filter(Boolean));
+  return budgetOccurrences(rules, from, through, [], () => "").filter(event => !event.excluded).map(event => {
+    const rule = event.schedule;
+    const saved = transfers.find(row => row.participationKey === event.key);
+    const credit = event.date;
+    return {event, saved, transfer: saved || {id: event.key, participationKey: event.key,
+      participantId: rule.participantId, espaceId: rule.espaceId,
+      source: rule.source || "externe:" + rule.participantId, destination: rule.destination,
+      debit: credit, credit, nom: rule.nom, montant: event.cents / 100, debite: false, credite: false},
+      generate: !claimed.has(event.key)};
+  });
+}
+
+function financeContributionLegs(rules, transfers, from, through) {
+  return financeContributionEntries(rules, transfers, from, through).filter(entry => entry.generate)
+    .flatMap(entry => financeTransferLegs([entry.transfer]).filter(leg => !leg.account.startsWith("externe:"))
+      .map(leg => ({...leg, participation: true})));
+}

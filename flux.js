@@ -75,8 +75,8 @@ function financeTransferLegs(transfers) {
   return transfers.flatMap(row => {
     const cents = budgetCents(row.montant);
     return [
-      {id: row.id, account: row.source, date: row.debit, cents: -cents, settled: row.debite, name: row.nom},
-      {id: row.id, account: row.destination, date: row.credit, cents, settled: row.credite, name: row.nom}
+      {id: row.id, participation: Boolean(row.participationKey || row.participantId), account: row.source, date: row.debit, cents: -cents, settled: row.debite, name: row.nom},
+      {id: row.id, participation: Boolean(row.participationKey || row.participantId), account: row.destination, date: row.credit, cents, settled: row.credite, name: row.nom}
     ];
   });
 }

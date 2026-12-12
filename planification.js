@@ -36,7 +36,8 @@ function reconcileCandidatesFinance(schedule, date, rows, cents = budgetCents(sc
 
 function financeProjection(account, end, schedules, credits, expenses, asOf = getDateAujourdhui(), scenario, extraLedger = []) {
   return budgetForecast({account, through: end, asOf, schedules, credits: financeExternal(credits),
-    expenses: financeExternal(expenses), scenario, ledger: [...financeLedger(), ...extraLedger],
+    expenses: financeExternal(expenses), scenario, ledger: [...financeLedger(), ...extraLedger,
+      ...financeContributionLegs(financeContributions(), financeTransfers(), account.date, end)],
     goals: window.objectifsEpargne, dateOf: financeDate, label: financeLabel});
 }
 

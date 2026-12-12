@@ -138,7 +138,7 @@ function budgetActualRows(credits, expenses, dateOf) {
 }
 
 function budgetForecast({account, schedules, credits, expenses, goals = [], asOf, through, dateOf, label, scenario, ledger = []}) {
-  if (through < account.date) return null;
+  if (account.solde == null || through < account.date) return null;
   const belongs = id => String(id) === String(account.id);
   const current = asOf < through ? asOf : through;
   const actual = budgetActualRows(credits, expenses, dateOf).filter(entry => belongs(entry.account));
@@ -179,10 +179,10 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     flows.push({date, cents: sign * cents, personal: sign * budgetPersonal(cents, event.schedule.quotePart), kind: event.nature});
   }
   for (const entry of ledger) {
-    if (!belongs(entry.account) || entry.date > through || (entry.settled && entry.date <= account.date)) continue;
+    if (!belongs(entry.account) || entry.date > through || ((entry.settled || entry.participation) && entry.date <= account.date)) continue;
     const settled = entry.settled && entry.date <= current;
     const date = settled ? entry.date : [entry.date, account.date, current].sort().at(-1);
-    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, settled});
+    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, participation: entry.participation, settled});
     if (settled) real += entry.cents;
   }
   if (scenario && scenario.date > account.date && scenario.date <= through) {

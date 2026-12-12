@@ -420,3 +420,9 @@ body.theme-light :is(.balance-objectives, .balance-wealth) .balance-category-ico
 :is(#finance-calendar, #balance-upcoming) .balance-category-icon,
 body.theme-light :is(#finance-calendar, #balance-upcoming) .balance-category-icon { color: var(--balance-gold); }
 #balance-week-total, #balance-month-total, #balance-day-total { margin-block: .5rem; }
+
+.balance-chart-marker { fill: var(--balance-gold); stroke: var(--balance-emerald); stroke-width: 1.5; }
+.balance-zero { stroke: var(--balance-gold); stroke-width: 1; stroke-dasharray: 4 4; }
+#balance-chart-value { color: var(--balance-gold); }
+#balance-chart-day { accent-color: var(--balance-gold); min-height: 36px; }
+.balance-forecast-scope { color: var(--text-secondary); font-size: .85rem; }

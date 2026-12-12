@@ -6,11 +6,30 @@ const financeTransfers = () => JSON.parse(financeStore.getItem("finance_virement
 const financeStatements = () => JSON.parse(financeStore.getItem("finance_rapprochements") || "[]");
 const sameFinanceId = (a, b) => String(a) === String(b);
 
+const balanceCurrentAccount = account => account.usage !== "epargne";
+
+function balanceProjectionDays(projections, today, horizon) {
+  if (!projections.length) return [];
+  const cursor = projections.map(item => ({index: 0, balance: item.opening}));
+  return Array.from({length: horizon + 1}, (_, day) => {
+    const date = budgetDateOffset(today, day);
+    const cents = projections.reduce((sum, item, accountIndex) => {
+      if (!day) return sum + item.real;
+      const position = cursor[accountIndex];
+      while (item.timeline[position.index]?.date <= date) {
+        position.balance = item.timeline[position.index++].cents;
+      }
+      return sum + position.balance;
+    }, 0);
+    return {date, cents};
+  });
+}
+
 function balanceWealth(accounts, cash) {
   let current = 0, savings = 0;
   for (const {usage, cents} of accounts) {
-    if (usage === "epargne") savings += cents;
-    else current += cents;
+    if (balanceCurrentAccount({usage})) current += cents;
+    else savings += cents;
   }
   return {current, savings, cash, wealth: current + savings + cash};
 }

@@ -120,11 +120,13 @@ content="Balance Beta">
             <button type="button" data-days="90" aria-pressed="false" onclick="selectBalanceHorizon(90)">90 j</button>
           </div>
         </div>
+        <p class="balance-forecast-scope">Comptes courants uniquement</p>
         <p>Solde actuel <strong id="balance-total">—</strong></p><p id="balance-availability" role="status"></p>
         <p>Solde prévu à <span id="balance-period-label">30</span> jours <strong id="balance-forecast">—</strong></p>
         <div id="balance-chart"></div>
         <label id="balance-chart-control" hidden><span class="balance-sr">Date du graphique</span><input id="balance-chart-day" type="range" min="0" max="6" step="1" value="6" oninput="inspectBalanceChart(this.value)"></label>
         <output id="balance-chart-value" for="balance-chart-day"></output>
+        <p class="balance-forecast-scope">Épargne exclue des prévisions</p>
       </section>
     <div class="balance-summary">
       <section class="finance-panel" aria-labelledby="balance-insights-title">

@@ -1,6 +1,6 @@
 "use strict";
 
-const balanceState = {account: "", horizon: 30, marker: 6, masked: false, points: []};
+const balanceState = {account: "", horizon: 30, marker: 30, masked: false, points: []};
 const balanceMoney = cents => euro(cents / 100);
 const balancePrimarySections = ["resume", "comptes", "calendrier", "epargne", "plus"];
 const balanceDateText = new Intl.DateTimeFormat("fr-FR", {day: "numeric", month: "short", timeZone: "UTC"});
@@ -19,7 +19,7 @@ function selectBalanceAccount(id) {
 
 function selectBalanceHorizon(days) {
   balanceState.horizon = days;
-  balanceState.marker = 6;
+  balanceState.marker = days;
   renderBalanceSummary();
 }
 
@@ -76,9 +76,10 @@ function renderBalanceSummary() {
   const credits = financeExternal(window.revenusDetail);
   const expenses = financeExternal(window.depensesDetail);
   syncBalanceFilters(accounts);
-  const selected = accounts.filter(account => balanceAccountMatches(account.id));
+  const selected = accounts.filter(balanceCurrentAccount);
   const eligible = selected.filter(account => account.date <= today);
-  const project = date => eligible.map(account => financeProjection(account, date, schedules, credits, expenses, today,
+  const through = budgetDateOffset(today, balanceState.horizon);
+  const projections = eligible.map(account => financeProjection(account, through, schedules, credits, expenses, today,
     financeScenario?.compteId === String(account.id) ? financeScenario : null));
   const known = accounts.filter(account => account.date <= today);
   const partition = balanceWealth(known.map(account => ({usage: account.usage,
@@ -99,18 +100,14 @@ function renderBalanceSummary() {
     known.length < accounts.length ? "Certains soldes de référence sont postérieurs à aujourd’hui."
       : !accounts.length ? "Aucun compte bancaire configuré."
       : !balanceState.masked && segments.some(key => partition[key] < 0) ? "La barre répartit les avoirs positifs." : "";
-  const real = eligible.length ? project(today).reduce((sum, item) => sum + item.real, 0) : null;
-  balanceState.points = eligible.length ? Array.from({length: 7}, (_, index) => {
-    const date = budgetDateOffset(today, Math.round(index * balanceState.horizon / 6));
-    const cents = index === 0 ? real : project(date).reduce((sum, item) => sum + item.forecast, 0);
-    return {date, cents};
-  }) : [];
+  const real = eligible.length ? projections.reduce((sum, item) => sum + item.real, 0) : null;
+  balanceState.points = balanceProjectionDays(projections, today, balanceState.horizon);
   const forecast = balanceState.points.at(-1)?.cents ?? null;
   document.getElementById("balance-total").textContent = real === null ? "—" : balanceMoney(real);
   document.getElementById("balance-forecast").textContent = forecast === null ? "—" : balanceMoney(forecast);
   document.getElementById("balance-period-label").textContent = balanceState.horizon;
   document.getElementById("balance-availability").textContent = !selected.length
-    ? "Ajoutez un compte pour calculer le solde."
+    ? "Ajoutez un compte courant pour calculer le solde."
     : eligible.length < selected.length ? "Le solde de référence de certains comptes est postérieur à aujourd’hui." : "";
   for (const button of document.querySelectorAll("[data-days]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.days) === balanceState.horizon));
@@ -305,21 +302,27 @@ function renderBalanceChart() {
     return;
   }
   const values = points.map(point => point.cents);
-  const min = Math.min(...values), spread = Math.max(100, Math.max(...values) - min);
-  const coordinates = points.map((point, index) => [14 + index * 62, 106 - (point.cents - min) / spread * 86]);
-  const path = coordinates.map(([x, y]) => x + "," + y).join(" ");
+  const low = Math.min(...values), high = Math.max(...values);
+  const min = low === high ? low - 50 : low;
+  const max = low === high ? high + 50 : high;
+  const yAt = cents => 106 - (cents - min) / (max - min) * 86;
+  const maxIndex = points.length - 1;
+  const coordinates = points.map((point, index) => [14 + index * 372 / maxIndex, yAt(point.cents)]);
+  const path = coordinates.map(([x, y], index) => index ? `H${x}V${y}` : `M${x} ${y}`).join("");
   const lines = [20, 49, 78, 107].map(y => `<path d="M14 ${y}H386"/>`).join("");
-  const dots = coordinates.map(([x, y], index) => `<circle data-point="${index}" cx="${x}" cy="${y}" r="4"/>`).join("");
+  const zero = min <= 0 && max >= 0 ? `<path class="balance-zero" d="M14 ${yAt(0)}H386"/>` : "";
   chart.innerHTML = `<svg viewBox="0 0 400 128" aria-hidden="true">
-    <g class="balance-chart-grid">${lines}</g>
-    <polygon class="balance-chart-fill" points="14,107 ${path} 386,107"/>
-    <polyline class="balance-chart-line" points="${path}"/>
-    <g class="balance-chart-dots">${dots}</g></svg>
-    <div class="balance-chart-dates"><span>${balanceDateLabel(points[0].date)}</span><span>${balanceDateLabel(points[3].date)}</span><span>${balanceDateLabel(points[6].date)}</span></div>`;
+    <g class="balance-chart-grid">${lines}</g>${zero}
+    <path class="balance-chart-line" d="${path}"/>
+    <circle class="balance-chart-marker" cx="14" cy="106" r="4"/></svg>
+    <div class="balance-chart-dates"><span>${balanceDateLabel(points[0].date)}</span><span>${balanceDateLabel(points[Math.floor(maxIndex / 2)].date)}</span><span>${balanceDateLabel(points[maxIndex].date)}</span></div>`;
+  const range = document.getElementById("balance-chart-day");
+  range.max = maxIndex;
   chart.querySelector("svg").onpointerdown = event => {
     const rect = event.currentTarget.getBoundingClientRect();
-    inspectBalanceChart(Math.max(0, Math.min(6, Math.round((400 * (event.clientX - rect.x) / rect.width - 14) / 62))));
+    inspectBalanceChart(Math.max(0, Math.min(maxIndex, Math.round((400 * (event.clientX - rect.x) / rect.width - 14) * maxIndex / 372))));
   };
+  balanceState.chartCoordinates = coordinates;
   inspectBalanceChart(balanceState.marker);
 }
 
@@ -332,9 +335,10 @@ function inspectBalanceChart(index) {
   range.value = index;
   range.setAttribute("aria-valuetext", label);
   document.getElementById("balance-chart-value").textContent = label;
-  for (const dot of document.querySelectorAll("#balance-chart [data-point]")) {
-    dot.classList.toggle("selected", dot.dataset.point === String(index));
-  }
+  const dot = document.querySelector("#balance-chart .balance-chart-marker");
+  const [x, y] = balanceState.chartCoordinates[index];
+  dot.setAttribute("cx", x);
+  dot.setAttribute("cy", y);
 }
 
 function initBalanceUI() {

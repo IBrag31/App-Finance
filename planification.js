@@ -382,7 +382,8 @@ function renderFinancePlanner() {
     const cycleResult = cycle && project(cycle.end);
     const money = cents => euro(cents / 100);
     const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
-    projections.set(String(account.id), {monthly, risk});
+    const nearRisk = project(budgetDateOffset(today, balanceState.horizon))?.overdraft;
+    if (balanceCurrentAccount(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
     const current = project(today);
     const card = document.createElement("li");
     card.className = "balance-bank-card";
@@ -412,7 +413,7 @@ function renderFinancePlanner() {
   const posted = new Map([...credits, ...expenses].filter(row => row.rapprochement).map(row => [row.rapprochement, row]));
   const financings = renderFinanceCredits(schedules, accounts, expenses, today);
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
-  renderFinanceIntelligence(budgetInsights({accounts, projections, financings, events, posted: completed}));
+  renderFinanceIntelligence(budgetInsights({accounts: accounts.filter(balanceCurrentAccount), projections, financings, events, posted: completed}));
   renderBalanceMonthly();
   const recurring = recurringFinance(expenses);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);

@@ -89,21 +89,56 @@ function financePlannerForm(title, body, save) {
 function editFinanceAccount(account) {
   const usages = Object.entries(financeAccountRoles).map(([key, label]) =>
     `<option value="${key}" ${(account?.usage || "courant") === key ? "selected" : ""}>${label}</option>`).join("");
+  const foyer = financeHousehold(account);
+  const owner = foyer?.participants.find(person => person.id === foyer.proprietaireId);
+  const partner = foyer?.participants.find(person => person.id !== foyer.proprietaireId);
   financePlannerForm(account ? "Modifier le compte" : "Ajouter un compte", `
     <label>Nom <input class="modal-input" name="nom" maxlength="80" required value="${escapeFinance(account?.nom)}"></label>
+    <label>Propriété <select class="modal-input" name="propriete"><option value="personnel">Compte personnel</option>
+      <option value="joint" ${financeJoint(account) ? "selected" : ""}>Compte joint</option></select></label>
     <label>Usage <select class="modal-input" name="usage">${usages}</select></label>
-    <label>Solde de fin de journée (€) <input class="modal-input" name="solde" type="number" step="0.01" required value="${escapeFinance(account?.solde)}"></label>
-    <label>Date du solde <input class="modal-input" name="date" type="date" required value="${account?.date || getDateAujourdhui()}"></label>`,
+    <label>Solde de fin de journée (€) <input class="modal-input" name="solde" type="number" step="0.01" value="${escapeFinance(account?.solde)}"></label>
+    <label>Date du solde <input class="modal-input" name="date" type="date" required value="${account?.date || getDateAujourdhui()}"></label>
+    <fieldset data-joint-fields><legend>Configuration du foyer</legend>
+      <label>Établissement <input class="modal-input" name="banque" maxlength="100" value="${escapeFinance(account?.banque)}"></label>
+      <label>Votre nom <input class="modal-input" name="owner" maxlength="80" value="${escapeFinance(owner?.nom)}"></label>
+      <label>Autre participant <input class="modal-input" name="partner" maxlength="80" value="${escapeFinance(partner?.nom)}"></label>
+      <label>Votre quote-part (%) <input class="modal-input" name="part" type="number" min="0" max="100" step=".01" value="${owner ? owner.part / 100 : ""}"></label>
+      <label>Seuil d’alerte (€) <input class="modal-input" name="seuil" type="number" min="0" step=".01" value="${account?.seuil ?? ""}"></label>
+      <label>Découvert autorisé (€) <input class="modal-input" name="decouvert" type="number" min="0" step=".01" value="${account?.decouvert ?? ""}"></label>
+      <p>Un solde de référence vide rend la prévision du compte indisponible.</p>
+    </fieldset>`,
   async data => {
-    const nom = data.get("nom").trim(), solde = Number(data.get("solde")), date = data.get("date");
-    if (!nom || !finiteFinance(solde) || !validDateFinance(date)) throw Error("Compte invalide");
+    const nom = data.get("nom").trim(), date = data.get("date");
+    const joint = data.get("propriete") === "joint";
+    const solde = data.get("solde") === "" ? null : Number(data.get("solde"));
+    if (!nom || (!joint || solde != null) && !finiteFinance(solde) || !validDateFinance(date)) throw Error("Compte invalide");
+    if (financeJoint(account) && !joint) throw Error("Le compte est lié à son espace commun.");
     const accounts = financeAccounts();
     const usage = data.get("usage");
     if (!Object.hasOwn(financeAccountRoles, usage)) throw Error("Usage invalide.");
-    const updated = {...account, id: account?.id || financeId(), nom, solde, date, usage};
-    await financeStore.write({finance_comptes: JSON.stringify(account
-      ? accounts.map(item => item.id === account.id ? updated : item) : [...accounts, updated])});
+    const updated = {...account, id: account?.id || financeId(), nom, solde, date, usage,
+      propriete: joint ? "joint" : "personnel"};
+    const patch = {};
+    if (joint) {
+      const first = data.get("owner").trim(), second = data.get("partner").trim();
+      const part = budgetCents(data.get("part"));
+      if (!first || !second || data.get("part") === "" || part < 0 || part > 10000) throw Error("Renseignez les deux participants et leur répartition.");
+      const ownerId = owner?.id || financeId();
+      const group = financeRecordRevision(foyer, ownerId, {id: foyer?.id || financeId(), proprietaireId: ownerId,
+        participants: [{id: ownerId, nom: first, part}, {id: partner?.id || financeId(), nom: second, part: 10000 - part}]});
+      validateFinanceHousehold(group);
+      Object.assign(updated, {espaceId: group.id, banque: data.get("banque").trim(),
+        seuil: Number(data.get("seuil") || 0), decouvert: Number(data.get("decouvert") || 0)});
+      patch.finance_foyers = JSON.stringify([...financeHouseholds().filter(item => item.id !== group.id), group]);
+    }
+    patch.finance_comptes = JSON.stringify(account ? accounts.map(item => item.id === account.id ? updated : item) : [...accounts, updated]);
+    await financeStore.write(patch);
   });
+  const form = document.getElementById("finance-planner-form");
+  const syncOwnership = () => { form.querySelector("[data-joint-fields]").hidden = form.elements.propriete.value !== "joint"; };
+  form.elements.propriete.onchange = syncOwnership;
+  syncOwnership();
 }
 
 const budgetMonths = Array.from({length: 12}, (_, i) =>

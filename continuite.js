@@ -170,7 +170,7 @@ function renderContinuityExpenses() {
   const counts = new Map();
   for (const row of rows) {
     const date = financeDate(row);
-    const kind = [budgetKinds[financeExpenseNature(row)] || "Non classée", row.type === "CB" ? "Carte" : ""].filter(Boolean).join(" · ");
+    const kind = [budgetKinds[financeExpenseNature(row)] || "Non classée", financeExpenseExceptional(row) && "Hors budget courant", row.type === "CB" ? "Carte" : ""].filter(Boolean).join(" · ");
     const state = date ? (date <= getDateAujourdhui() ? "Débit enregistré" : "À venir") :
       row.type === "fixe" ? "Référence de charge sans débit daté" : "Historique sans date de débit";
     const category = row.categorie || "Autre";
@@ -223,7 +223,7 @@ function renderContinuityAtelier() {
 
 const balanceObjectiveFields = [
   ["objectifRevenus", "Revenus", "wallet", "Objectif mensuel", () => getRevenusDuMois(getMoisBudget()), "revenus"],
-  ["objectifDepenses", "Dépenses", "bag", "Plafond mensuel", () => calculTotalDepensesMois(), "depenses"],
+  ["objectifDepenses", "Dépenses", "bag", "Plafond mensuel courant", () => calculTotalDepensesMois(), "depenses"],
   ["objectifEpargne", "Épargne", "save", "Objectif global", balanceSavingsTotal, "epargne"]
 ];
 
@@ -283,6 +283,7 @@ function editBalanceObjectives() {
 }
 
 const financeExpenseNature = row => row.type === "CB" ? row.nature || "" : row.type;
+const financeExpenseExceptional = row => row.exceptionnelle ?? (financeExpenseNature(row) === "exceptionnelle");
 const financeExpenseFixed = row => ["fixe", "recurrente", "credit"].includes(financeExpenseNature(row));
 
 function selectExpenseNature(type) {
@@ -294,8 +295,9 @@ function renderFinanceExpenseSummary(month, rows) {
   const today = getDateAujourdhui();
   const actual = rows.filter(row => financeDate(row)?.startsWith(month) && financeDate(row) <= today);
   const gross = actual.reduce((sum, row) => sum + budgetCents(row.montant), 0);
-  const fixed = actual.filter(financeExpenseFixed).reduce((sum, row) => sum + budgetCents(row.montant), 0);
-  const variable = actual.filter(row => ["variable", "courante", "exceptionnelle"].includes(financeExpenseNature(row)))
+  const exceptional = actual.filter(financeExpenseExceptional).reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const fixed = actual.filter(row => !financeExpenseExceptional(row) && financeExpenseFixed(row)).reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const variable = actual.filter(row => !financeExpenseExceptional(row) && ["variable", "courante"].includes(financeExpenseNature(row)))
     .reduce((sum, row) => sum + budgetCents(row.montant), 0);
   const personal = actual.filter(row => row.commun).reduce((sum, row) => sum + budgetCents(budgetExpenseAmount(row)), 0);
   const linked = new Set(rows.map(row => row.rapprochement));
@@ -306,7 +308,7 @@ function renderFinanceExpenseSummary(month, rows) {
     rows.filter(row => financeDate(row)?.startsWith(month) && financeDate(row) > today).reduce((sum, row) => sum + budgetCents(row.montant), 0);
   const summary = document.getElementById("balance-expense-summary");
   summary.innerHTML = [["Débits enregistrés", gross], ["Fixes et récurrents", fixed],
-    ["Variables et courants", variable], ["Part personnelle des dépenses communes", personal], ["Prévues restant à débiter", expected]]
+    ["Variables et courants", variable], ["Exceptionnelles · hors budget courant", exceptional], ["Part personnelle des dépenses communes", personal], ["Prévues restant à débiter", expected]]
     .map(([label, amount]) => `<div><span>${label}</span><strong>${balanceMoney(amount)}</strong></div>`).join("");
   const bar = document.getElementById("balance-expense-bar");
   bar.hidden = !gross || balanceState.masked;

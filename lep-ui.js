@@ -32,13 +32,14 @@ function lepBankMovements(account, today, through) {
   return {moves, credited, uncertain};
 }
 
-function lepSavingsOverview(account, actual, today = getDateAujourdhui()) {
+function lepSavingsOverview(account, actual, today = getDateAujourdhui(), additional = []) {
   const {lep} = account;
   const year = today.slice(0, 4);
   const end = year + "-12-31";
   const first = year + "-01-01";
   const rolling = lepAddDay(lepShiftMonth(today.slice(0, 7), 12) + "-01", Number(today.slice(8)) - 1);
   const savings = lepBankMovements(account, today, rolling);
+  savings.moves.push(...additional);
   const manual = lep.debut?.date <= today ? lep.debut : null;
   const reference = manual ? lepAddDay(manual.date, -1) : account.date;
   const initial = manual ? manual.cents : budgetCents(account.solde);

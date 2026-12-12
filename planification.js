@@ -34,9 +34,9 @@ function reconcileCandidatesFinance(schedule, date, rows, cents = budgetCents(sc
   });
 }
 
-function financeProjection(account, end, schedules, credits, expenses, asOf = getDateAujourdhui(), scenario) {
+function financeProjection(account, end, schedules, credits, expenses, asOf = getDateAujourdhui(), scenario, extraLedger = []) {
   return budgetForecast({account, through: end, asOf, schedules, credits: financeExternal(credits),
-    expenses: financeExternal(expenses), scenario, ledger: financeLedger(),
+    expenses: financeExternal(expenses), scenario, ledger: [...financeLedger(), ...extraLedger],
     goals: window.objectifsEpargne, dateOf: financeDate, label: financeLabel});
 }
 
@@ -140,6 +140,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
     <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
+    <label><input name="exceptionnelle" type="checkbox" ${selected?.exceptionnelle || defaultKind === "exceptionnelle" || budgetKind(selected || {}) === "exceptionnelle" ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
     <label>Montant de référence (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
     <label>Début <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
     <label>Jour du prélèvement <input class="modal-input" name="jour" type="number" min="1" max="31" value="${schedule?.jour || ""}" placeholder="Jour de la date de début"></label>
@@ -158,7 +159,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
       frequence: data.get("frequence"), ...(data.get("jour") ? {jour: Number(data.get("jour"))} : {jour: null}),
       moisActifs: data.getAll("moisActifs").map(Number), moisExclus: data.getAll("moisExclus").map(Number),
       categorie: data.get("categorie"), icone: data.get("icone"),
-      nature: data.get("nature"), fin: data.get("fin"), quotePart: Number(data.get("quotePart")),
+      nature: data.get("nature"), exceptionnelle: data.has("exceptionnelle") || data.get("nature") === "exceptionnelle", fin: data.get("fin"), quotePart: Number(data.get("quotePart")),
       objectifId: data.get("objectifId"), estimation: data.has("historique") ? "historique" : "manuel",
       confirmee: data.has("confirmee")
     };
@@ -200,9 +201,14 @@ function hasScheduleFinance(row, schedule) {
 }
 
 async function linkFinanceTransaction(row, key) {
-  row.rapprochement = key;
   try {
-    await saveAll();
+    const field = window.depensesDetail.includes(row) ? "depensesDetail" : "revenusDetail";
+    if (!window[field].includes(row) || key && [...window.depensesDetail, ...window.revenusDetail].some(
+      item => item !== row && item.rapprochement === key)) throw Error("Ce rapprochement a changé. Ouvrez à nouveau l’échéance.");
+    const rule = key ? financeSchedules().find(schedule => hasScheduleFinance({rapprochement: key}, schedule)) : null;
+    const updated = {...row, rapprochement: key};
+    if (field === "depensesDetail" && (rule?.exceptionnelle || rule?.nature === "exceptionnelle")) updated.exceptionnelle = true;
+    await financeStore.write({[field]: JSON.stringify(window[field].map(item => item === row ? updated : item))});
     refreshApp();
     closeModal();
   } catch (error) {
@@ -247,18 +253,166 @@ function showFinanceReconciliation(schedule, date, original = date, cents) {
 
 let financeScenario = null;
 
-function editFinanceScenario() {
-  financePlannerForm("Simuler une dépense exceptionnelle", `
-    <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(financeScenario?.compteId)}</select></label>
-    <label>Date <input class="modal-input" name="date" type="date" required value="${escapeFinance(financeScenario?.date || getDateAujourdhui())}"></label>
-    <label>Montant (€) <input class="modal-input" name="montant" type="number" step="0.01" min="0.01" required value="${escapeFinance(financeScenario?.montant)}"></label>`,
-  async data => {
-    const scenario = {compteId: data.get("compteId"), date: data.get("date"), montant: Number(data.get("montant"))};
-    const account = financeAccounts().find(item => String(item.id) === scenario.compteId);
-    if (!account || !validDateFinance(scenario.date) || scenario.date <= account.date ||
-      !finiteFinance(scenario.montant) || scenario.montant <= 0) throw Error("Choisissez une date après le solde de référence et un montant positif");
-    financeScenario = scenario;
+function financePurchasePreview(purchase, accounts, today, cash, project) {
+  const payer = accounts.find(row => sameFinanceId(row.id, purchase.compteId) && balanceCurrentAccount(row));
+  const saver = accounts.find(row => sameFinanceId(row.id, purchase.savingsId) && !balanceCurrentAccount(row));
+  const {cents, savings, liquid, date, debit, credit} = purchase;
+  const bankPayment = cents - liquid;
+  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(liquid) || !Number.isSafeInteger(savings) || cents <= 0 ||
+    liquid < 0 || savings < 0 || savings + liquid > cents || !validDateFinance(date) || date < today ||
+    (bankPayment && (!payer || payer.date > today || date <= payer.date)) ||
+    (savings && (!saver || saver.date > today || !validDateFinance(debit) || !validDateFinance(credit) ||
+      debit < today || debit <= saver.date || credit < debit || credit > date))) {
+    throw Error("Vérifiez les sources, les comptes et les dates. Le crédit d’épargne doit précéder ou coïncider avec l’achat.");
+  }
+  const transfer = savings ? {source: String(saver.id), destination: String(payer.id), montant: savings / 100,
+    debit, credit, nom: purchase.nom, debite: false, credite: false} : null;
+  const legs = transfer ? financeTransferLegs([transfer]) : [];
+  const payment = bankPayment ? {compteId: String(payer.id), date, montant: bankPayment / 100, nom: purchase.nom,
+    categorie: purchase.category, nature: purchase.exceptional ? "exceptionnelle" : "courante", exceptionnelle: purchase.exceptional,
+    frequence: "ponctuelle", mensuelle: false} : null;
+  const extras = [...legs, ...(payment ? [{account: payment.compteId, date, cents: -bankPayment, settled: false}] : [])];
+  const eligible = accounts.filter(account => account.date <= today);
+  const before = balanceWealth(eligible.map(account => ({usage: account.usage,
+    cents: project(account, date, []).forecast})), cash);
+  const after = balanceWealth(eligible.map(account => ({usage: account.usage,
+    cents: project(account, date, extras).forecast})), cash - liquid);
+  const horizon = budgetDateOffset(date, 30);
+  const risks = eligible.flatMap(account => {
+    const result = project(account, horizon, extras);
+    return result.overdraft ? [{account: account.nom, date: result.overdraft}] : [];
   });
+  const insufficient = [liquid > cash ? "Espèces insuffisantes." : "",
+    savings && project(saver, debit, legs).forecast < 0 ? "Épargne bancaire insuffisante à la date du retrait." : "",
+    bankPayment && project(payer, date, extras).forecast < 0 ? "Compte de paiement insuffisamment approvisionné à la date de l’achat." : ""].filter(Boolean);
+  return {before, after, risks, insufficient, transfer, payment, saver, budgetImpact: purchase.exceptional ? 0 : cents};
+}
+
+function financePurchaseResult(purchase) {
+  const today = getDateAujourdhui();
+  const project = (account, date, extra) => financeProjection(account, date,
+    financeSchedules(), window.revenusDetail, window.depensesDetail, today, null, extra);
+  return financePurchasePreview(purchase, financeAccounts(), today, budgetCents(window.especes), project);
+}
+
+function showFinancePurchaseResult(purchase, result) {
+  const metrics = [["Comptes courants", "current"], ["Épargne bancaire", "savings"], ["Espèces", "cash"], ["Patrimoine financier", "wealth"]];
+  const savingsTarget = budgetCents(financeStore.getItem("objectifEpargne") || 0);
+  const savingsProgress = column => savingsTarget > 0
+    ? balanceObjectiveProgress((column.savings + column.cash) / 100, savingsTarget / 100).percent + " %" : "Objectif non défini";
+  const lep = result.saver?.lep && result.transfer ? (() => {
+    const current = financeProjection(result.saver, getDateAujourdhui(), financeSchedules(), window.revenusDetail, window.depensesDetail)?.real;
+    const before = lepSavingsOverview(result.saver, current);
+    const after = lepSavingsOverview(result.saver, current, getDateAujourdhui(),
+      [{date: result.transfer.debit, cents: -purchase.savings, actual: false}]);
+    return [before.annual, after.annual, before.future, after.future];
+  })() : null;
+  const amount = value => value == null ? "Indisponible" : balanceMoney(value);
+  openModal(purchase.nom, `<div id="finance-purchase-result">
+    <p>Simulation au ${balanceDateLabel(purchase.date)}</p>
+    <div class="finance-table"><table><thead><tr><th>Périmètre</th><th>Avant</th><th>Après</th></tr></thead><tbody>
+    ${metrics.map(([label, key]) => `<tr><th scope="row">${label}</th><td>${amount(result.before[key])}</td><td>${amount(result.after[key])}</td></tr>`).join("")}
+    <tr><th scope="row">Objectif global d’épargne</th><td>${balanceState.masked ? "••••" : savingsProgress(result.before)}</td><td>${balanceState.masked ? "••••" : savingsProgress(result.after)}</td></tr>
+    ${lep ? `<tr><th scope="row">Intérêts LEP estimés au 31 décembre</th><td>${amount(lep[0])}</td><td>${amount(lep[1])}</td></tr>
+    <tr><th scope="row">Intérêts LEP estimés sur douze mois</th><td>${amount(lep[2])}</td><td>${amount(lep[3])}</td></tr>` : ""}</tbody></table></div>
+    <p>Impact sur le budget courant · ${amount(result.budgetImpact)}</p>
+    ${result.insufficient.map(message => `<p class="balance-warning">${message}</p>`).join("")}
+    ${result.risks.map(risk => `<p class="balance-warning">${escapeFinance(risk.account)} · découvert possible le ${balanceDateLabel(risk.date)}</p>`).join("")}
+    ${purchase.liquid ? "<p>La part en espèces reste simulée. Enregistrez-la dans Épargne après le paiement.</p>" : ""}
+    <div class="balance-inline-actions"><button type="button" class="balance-button" id="finance-purchase-edit">Modifier la simulation</button>
+    ${result.payment && !purchase.liquid && !result.insufficient.length ? '<button type="button" class="balance-button" id="finance-purchase-prepare">Préparer les opérations</button>' : ""}</div></div>`);
+  document.getElementById("finance-purchase-edit").onclick = editFinanceScenario;
+  const prepare = document.getElementById("finance-purchase-prepare");
+  if (prepare) prepare.onclick = () => confirmFinancePurchase(purchase);
+}
+
+function confirmFinancePurchase(purchase) {
+  const result = financePurchaseResult(purchase);
+  const {payment, transfer} = result;
+  const candidates = financeExternal(window.depensesDetail).filter(row => !row.rapprochement &&
+    sameFinanceId(row.compteId, payment.compteId) && financeDate(row) === payment.date &&
+    budgetCents(row.montant) === budgetCents(payment.montant) && row.id != null);
+  financePlannerForm("Confirmer la programmation", `
+    <p>${transfer ? `Virement interne · débit le ${balanceDateLabel(transfer.debit)}, crédit le ${balanceDateLabel(transfer.credit)} · ${balanceMoney(purchase.savings)}.` : ""}</p>
+    <p>Achat le ${balanceDateLabel(payment.date)} · ${balanceMoney(budgetCents(payment.montant))}. Enregistrement dans Balance uniquement.</p>
+    ${candidates.length ? `<label>Dépense déjà enregistrée <select name="existing" class="modal-input" required><option value="">Choisir une opération</option>
+      <option value="nouvelle">Il s’agit d’un autre achat</option>${candidates.map(row => `<option value="${escapeFinance(row.id)}">${escapeFinance(row.nom)}</option>`).join("")}</select></label>` : ""}
+    <label><input type="checkbox" required> Confirmer l’enregistrement des opérations dans Balance</label>`,
+  async data => {
+    const current = financePurchaseResult(purchase);
+    if (!current.payment || current.insufficient.length) throw Error("Les fonds disponibles ont changé. Relancez la simulation.");
+    const schedules = financeSchedules();
+    const transfers = financeTransfers();
+    const samePayment = row => row.date === payment.date && sameFinanceId(row.compteId, payment.compteId) &&
+      budgetCents(row.montant) === budgetCents(payment.montant) && financeLabel(row.nom) === financeLabel(payment.nom);
+    if (schedules.some(samePayment)) throw Error("Une échéance identique existe déjà. Retrouvez-la dans le calendrier.");
+    const rule = {...payment, id: financeId()};
+    const patch = {finance_echeances: JSON.stringify([...schedules, rule])};
+    if (transfer) {
+      const match = row => row.source === transfer.source && row.destination === transfer.destination && row.debit === transfer.debit &&
+        row.credit === transfer.credit && budgetCents(row.montant) === purchase.savings;
+      const matching = transfers.filter(match);
+      if (matching.length) throw Error("Un virement identique existe déjà. Rapprochez-le dans Comptes avant de programmer l’achat seul.");
+      const row = {...transfer, id: financeId(), achatId: rule.id};
+      validateFinanceTransfer(row);
+      patch.finance_virements = JSON.stringify([...transfers, row]);
+    }
+    const selected = data.get("existing");
+    if (selected && selected !== "nouvelle") {
+      const existing = window.depensesDetail.find(row => sameFinanceId(row.id, selected) && candidates.includes(row) && !row.rapprochement);
+      if (!existing) throw Error("L’opération à rapprocher a changé.");
+      patch.depensesDetail = JSON.stringify(window.depensesDetail.map(row => row === existing
+        ? {...row, exceptionnelle: payment.exceptionnelle, rapprochement: budgetOccurrenceKey(rule, rule.date)} : row));
+    }
+    await financeStore.write(patch);
+    financeScenario = null;
+  });
+}
+
+function editFinanceScenario() {
+  const old = financeScenario || {};
+  const today = getDateAujourdhui();
+  const options = (use, id) => '<option value="">Choisir</option>' + financeAccounts().filter(row => balanceCurrentAccount(row) === use)
+    .map(row => `<option value="${escapeFinance(row.id)}" ${sameFinanceId(id, row.id) ? "selected" : ""}>${escapeFinance(row.nom)}</option>`).join("");
+  const input = (name, value) => `<input class="modal-input" name="${name}" type="number" step="0.01" min="0" value="${value ?? ""}">`;
+  financePlannerForm("Simuler une dépense", `
+    <label>Intitulé <input class="modal-input" name="nom" maxlength="120" value="${escapeFinance(old.nom || "Achat simulé")}"></label>
+    <label>Montant (€) ${input("montant", old.cents / 100 || "")}</label>
+    <label>Date d’achat <input class="modal-input" name="date" type="date" required value="${old.date || today}"></label>
+    <label>Catégorie <select class="modal-input" name="category"><option value="">Sans catégorie</option>${getCategoriesFinance().map(category => `<option value="${escapeFinance(category)}" ${category === old.category ? "selected" : ""}>${escapeFinance(balancePlainLabel(category))}</option>`).join("")}</select></label>
+    <label>Budget <select class="modal-input" name="exceptional"><option value="oui">Exceptionnelle</option><option value="non" ${old.exceptional === false ? "selected" : ""}>Courante</option></select></label>
+    <label>Source de financement <select class="modal-input" name="funding">${Object.entries({courant: "Comptes courants", epargne: "Épargne bancaire", especes: "Espèces", mixte: "Financement mixte"}).map(([id, label]) => `<option value="${id}" ${id === old.funding ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    <label data-paying>Compte de paiement <select class="modal-input" name="compteId">${options(true, old.compteId)}</select></label>
+    <div data-mixed>
+      <label>Épargne bancaire (€) ${input("savings", old.savings / 100 || 0)}</label>
+      <label>Espèces (€) ${input("liquid", old.liquid / 100 || 0)}</label>
+      <p>Le reste est financé par le compte courant.</p></div>
+    <div data-savings>
+      <label>Compte d’épargne <select class="modal-input" name="savingsId">${options(false, old.savingsId)}</select></label>
+      <label>Débit de l’épargne <input class="modal-input" name="debit" type="date" value="${old.debit || ""}"></label>
+      <label>Crédit du compte courant <input class="modal-input" name="credit" type="date" value="${old.credit || ""}"></label>
+    </div>`, async data => {
+    const cents = budgetCents(data.get("montant")), funding = data.get("funding");
+    const date = data.get("date");
+    const purchase = {cents, date, funding, nom: data.get("nom").trim() || "Achat simulé", category: data.get("category"),
+      exceptional: data.get("exceptional") === "oui", compteId: data.get("compteId"), savingsId: data.get("savingsId"),
+      savings: funding === "epargne" ? cents : funding === "mixte" ? budgetCents(data.get("savings")) : 0,
+      liquid: funding === "especes" ? cents : funding === "mixte" ? budgetCents(data.get("liquid")) : 0,
+      debit: data.get("debit") || date, credit: data.get("credit") || date};
+    const result = financePurchaseResult(purchase);
+    financeScenario = purchase;
+    setTimeout(() => showFinancePurchaseResult(purchase, result), 0);
+  });
+  const form = document.getElementById("finance-planner-form");
+  form.querySelector('button:not([type="button"])').textContent = "Calculer";
+  const sync = () => {
+    const funding = form.elements.funding.value;
+    form.querySelector("[data-mixed]").hidden = funding !== "mixte";
+    form.querySelector("[data-savings]").hidden = funding !== "mixte" && funding !== "epargne";
+    form.querySelector("[data-paying]").hidden = funding === "especes";
+  };
+  form.elements.funding.onchange = sync;
+  sync();
 }
 
 function clearFinanceScenario() {
@@ -369,13 +523,12 @@ function renderFinancePlanner() {
   balances.replaceChildren();
   repeats.replaceChildren();
   scenarioLabel.textContent = financeScenario ? "Simulation active pour " + financeScenario.date + " · " +
-    euro(financeScenario.montant) : "";
+    balanceMoney(financeScenario.cents) : "";
   document.getElementById("finance-scenario-clear").hidden = !financeScenario;
   if (!accounts.length) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
   const projections = new Map();
   for (const account of accounts) {
-    const scenario = financeScenario?.compteId === String(account.id) ? financeScenario : null;
-    const project = through => financeProjection(account, through, schedules, credits, expenses, today, scenario);
+    const project = through => financeProjection(account, through, schedules, credits, expenses, today);
     const monthly = project(end);
     const annual = project(month.slice(0, 4) + "-12-31");
     const cycle = budgetSalaryCycle(schedules, account.id, anchor, credits, financeDate);

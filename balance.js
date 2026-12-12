@@ -79,8 +79,7 @@ function renderBalanceSummary() {
   const selected = accounts.filter(balanceCurrentAccount);
   const eligible = selected.filter(account => account.date <= today);
   const through = budgetDateOffset(today, balanceState.horizon);
-  const projections = eligible.map(account => financeProjection(account, through, schedules, credits, expenses, today,
-    financeScenario?.compteId === String(account.id) ? financeScenario : null));
+  const projections = eligible.map(account => financeProjection(account, through, schedules, credits, expenses, today));
   const known = accounts.filter(account => account.date <= today);
   const partition = balanceWealth(known.map(account => ({usage: account.usage,
     cents: financeProjection(account, today, schedules, credits, expenses, today)?.real ?? 0})), budgetCents(window.especes));
@@ -144,6 +143,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     rows.push({date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
       personal: linked?.personal ?? event.personal, category: schedule.categorie,
       icon: schedule.icone, account: schedule.compteId, shared: Boolean(linked?.row.commun || (!income && schedule.quotePart < 100)),
+      exceptional: linked ? financeExpenseExceptional(linked.row) : schedule.exceptionnelle || nature === "exceptionnelle",
       state: budgetChargeStatus(event, linked?.row, today, financeDate), due: active && !income,
       actions: financeOccurrenceActions(event, linked?.row)});
   }
@@ -160,7 +160,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
       for (const event of matches) actions.push(["Associer à " + event.schedule.nom, () => linkFinanceTransaction(entry.row, event.key)]);
     }
     rows.push({date: entry.date, title: entry.name, cents: entry.cents, personal: entry.personal, category: entry.row.categorie,
-      account: entry.account, shared: entry.row.commun, state: future ? "Prévue" : entry.income ? "Encaissée" : "Débitée",
+      account: entry.account, shared: entry.row.commun, exceptional: !entry.income && financeExpenseExceptional(entry.row), state: future ? "Prévue" : entry.income ? "Encaissée" : "Débitée",
       due: !entry.income && future && entry.date > (accounts.get(String(entry.account))?.date || ""), actions});
   }
   const transfers = financeTransfers();
@@ -178,7 +178,7 @@ function openBalanceCalendarRow(row) {
   const details = [balanceDateLabel(row.date), balanceMoney(row.cents), row.state,
     financeAccounts().find(account => sameFinanceId(account.id, row.account))?.nom,
     row.category && balancePlainLabel(row.category),
-    row.shared && "Quote-part personnelle " + balanceMoney(row.personal)].filter(Boolean);
+    row.shared && "Quote-part personnelle " + balanceMoney(row.personal), row.exceptional && "Hors budget courant"].filter(Boolean);
   openModal(row.title || "Opération", '<ul class="finance-list" id="balance-occurrence-detail"></ul>');
   plannerRowFinance(document.getElementById("balance-occurrence-detail"), "Détail", details.join(" · "), row.actions);
 }

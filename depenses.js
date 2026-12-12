@@ -24,8 +24,8 @@ function calculTotalDepenses(){
 // =========================
 
 function calculTotalDepensesMois() {
-  return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() &&
-    (financeDate(row) || row.type !== "fixe")).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
+  return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() && !financeExpenseExceptional(row) &&
+    financeDate(row) <= getDateAujourdhui() && (financeDate(row) || row.type !== "fixe")).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
 }
 
 // =========================
@@ -406,10 +406,11 @@ document
   const bankFields = readTransactionFieldsFinance(null, false);
   if (!bankFields) return;
 
+  const exceptionnelle = document.getElementById("depenseExceptionnelle").checked || type === "exceptionnelle";
   const planifier = document.getElementById("depensePlanifier").checked || bankFields.date > getDateAujourdhui();
   if (planifier) {
     if (!bankFields.compteId) { showToast("Sélectionnez le compte à débiter."); return; }
-    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart}, type);
+    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart, exceptionnelle}, type);
     return;
   }
   const link = document.getElementById("depenseEcheance").value;
@@ -417,8 +418,9 @@ document
     showToast("Cette échéance est déjà rapprochée.");
     return;
   }
+  const rule = link && financeSchedules().find(item => hasScheduleFinance({rapprochement: link}, item));
   const transaction = {id: financeId(), nom, montant: budgetCents(montant) / 100, ...bankFields,
-    mois: bankFields.date.slice(0, 7), type, categorie, commun, quotePart, ...(link ? {rapprochement: link} : {})};
+    mois: bankFields.date.slice(0, 7), type, categorie, commun, quotePart, exceptionnelle: Boolean(exceptionnelle || rule?.exceptionnelle || rule?.nature === "exceptionnelle"), ...(link ? {rapprochement: link} : {})};
   try {
     await financeStore.write({depensesDetail: JSON.stringify([...window.depensesDetail, transaction])});
   } catch (error) {
@@ -473,6 +475,8 @@ function openAddDepense(){
       <option value="courante">Courante</option>
       <option value="exceptionnelle">Exceptionnelle</option>
     </select>
+
+    <label><input id="depenseExceptionnelle" type="checkbox"> Hors budget courant (exceptionnelle)</label>
 
     <select
       id="categorieDepense"
@@ -661,6 +665,7 @@ function modifierDepense(index){
 
 </select>
 
+    <label><input id="editDepenseExceptionnelle" type="checkbox" ${financeExpenseExceptional(depense) ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
     <label>Part personnelle si dépense commune (%) <input id="editDepenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="${budgetExpenseShare(depense.commun ? depense : {commun: true})}"></label>
     ${transactionFieldsFinance(depense, false)}
 
@@ -758,6 +763,7 @@ function modifierDepense(index){
     Math.round(nouveauMontant * 100) / 100,
 
   type: nouveauType,
+  exceptionnelle: document.getElementById("editDepenseExceptionnelle").checked || nouveauType === "exceptionnelle",
   ...(nouveauType === "CB" ? {nature: document.getElementById("editDepenseNature")?.value || ""} : {}),
 
   categorie: nouvelleCategorie,

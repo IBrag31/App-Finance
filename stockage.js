@@ -57,6 +57,8 @@ function validateFinance(data) {
           (typeof row.quotePart !== "number" || !Number.isFinite(row.quotePart) || row.quotePart < 0 || row.quotePart > 100)) {
           throw Error("Quote-part invalide");
         }
+        if (["depensesDetail", "finance_echeances"].includes(key) && row.exceptionnelle != null &&
+          typeof row.exceptionnelle !== "boolean") throw Error("Caractère exceptionnel invalide");
         if (key === "finance_echeances") validateBudgetSchedule(row);
         if (key === "finance_virements") validateFinanceTransfer(row);
         if (key === "finance_rapprochements") validateFinanceStatement(row);

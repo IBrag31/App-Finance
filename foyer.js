@@ -48,3 +48,27 @@ function financeContributionLegs(rules, transfers, from, through) {
     .flatMap(entry => financeTransferLegs([entry.transfer]).filter(leg => !leg.account.startsWith("externe:"))
       .map(leg => ({...leg, participation: true})));
 }
+
+function financeReassignSchedules(schedules, ids, account, from, today, confirmed) {
+  if (!financeJoint(account) || !validDateFinance(from) || from <= today && !confirmed) {
+    throw Error("Confirmez explicitement une date passée ou choisissez une date future.");
+  }
+  if (!ids.length) throw Error("Sélectionnez au moins une échéance.");
+  return schedules.map(rule => ids.includes(String(rule.id)) && !budgetIncome(budgetKind(rule))
+    ? {...rule, affectations: {...rule.affectations, [from]: String(account.id)}} : rule);
+}
+
+function editFinanceReassignment(account) {
+  const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)));
+  financePlannerForm("Réaffecter des échéances", `
+    <p>Les opérations réelles déjà rapprochées restent sur le compte réellement débité.</p>
+    <label>Date d’application <input name="date" type="date" class="modal-input" required value="${budgetDateOffset(getDateAujourdhui(), 1)}"></label>
+    ${rules.map(rule => `<label><input type="checkbox" name="rule" value="${escapeFinance(rule.id)}"> ${escapeFinance(rule.nom)}</label>`).join("")}
+    <label><input name="historique" type="checkbox"> Confirmer expressément la correction d’occurrences passées sans débit rapproché</label>`,
+  async data => {
+    const current = financeAccounts().find(row => sameFinanceId(row.id, account.id));
+    const updated = financeReassignSchedules(financeSchedules(), data.getAll("rule"), current, data.get("date"),
+      getDateAujourdhui(), data.has("historique"));
+    await financeStore.write({finance_echeances: JSON.stringify(updated)});
+  });
+}

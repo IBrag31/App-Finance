@@ -90,6 +90,11 @@ function budgetEstimate(schedule, date, actual, label) {
   return sample.length ? budgetMedian(sample.map(([, cents]) => cents)) : budgetCents(schedule.montant);
 }
 
+function budgetOccurrenceAccount(schedule, date) {
+  const effective = Object.keys(schedule.affectations || {}).sort().findLast(day => day <= date);
+  return effective ? schedule.affectations[effective] : schedule.compteId;
+}
+
 function budgetOccurrences(schedules, from, to, history, label) {
   const events = [];
   for (const schedule of schedules) {
@@ -115,13 +120,14 @@ function budgetOccurrences(schedules, from, to, history, label) {
       const date = override?.date || original;
       if (date < from || date > to) continue;
       const nature = budgetKind(schedule);
+      const compteId = budgetOccurrenceAccount(schedule, date);
       const revision = schedule.revisions?.[revisions.findLast(date => date <= original)];
       const confirmed = override?.confirmee ?? revision?.confirmee ?? schedule.confirmee;
       const cents = override?.montant != null ? budgetCents(override.montant)
         : revision ? budgetCents(revision.montant)
         : !confirmed && schedule.estimation === "historique"
-          ? budgetEstimate(schedule, date, history, label) : budgetCents(schedule.montant);
-      events.push({schedule, original, date, nature, cents, key: budgetOccurrenceKey(schedule, original),
+          ? budgetEstimate({...schedule, compteId}, date, history, label) : budgetCents(schedule.montant);
+      events.push({schedule, compteId, original, date, nature, cents, key: budgetOccurrenceKey(schedule, original),
         personal: budgetPersonal(cents, schedule.quotePart), excluded: Boolean(override?.exclue),
         status: confirmed ? "confirmé" : "estimé"});
     }
@@ -141,13 +147,15 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   if (account.solde == null || through < account.date) return null;
   const belongs = id => String(id) === String(account.id);
   const current = asOf < through ? asOf : through;
-  const actual = budgetActualRows(credits, expenses, dateOf).filter(entry => belongs(entry.account));
+  const allActual = budgetActualRows(credits, expenses, dateOf);
+  const actual = allActual.filter(entry => belongs(entry.account));
   const linked = new Map();
-  for (const entry of actual) {
+  for (const entry of allActual) {
     if (entry.link && entry.date <= through && !linked.has(entry.link)) linked.set(entry.link, entry);
   }
-  const rules = schedules.filter(schedule => belongs(schedule.compteId));
-  const occurrences = budgetOccurrences(rules, account.date, through, actual.filter(entry => entry.date <= current), label);
+  const rules = schedules.filter(schedule => belongs(schedule.compteId) || Object.values(schedule.affectations || {}).some(belongs));
+  const occurrences = budgetOccurrences(rules, account.date, through, actual.filter(entry => entry.date <= current), label)
+    .filter(event => belongs(event.compteId) || belongs(linked.get(event.key)?.account));
   const occurrenceKinds = new Map(occurrences.map(event => [event.key, event.nature]));
   const opening = budgetCents(account.solde);
   let balance = opening, real = current >= account.date ? opening : null;
@@ -275,6 +283,10 @@ function validateBudgetSchedule(schedule) {
       if (!validDateFinance(day) || !rate || !finiteFinance(rate.montant) || Number(rate.montant) <= 0 ||
         typeof rate.confirmee !== "boolean") throw Error("Révision de montant invalide");
     }
+  }
+  if (schedule.affectations != null && (typeof schedule.affectations !== "object" || Array.isArray(schedule.affectations) ||
+    Object.entries(schedule.affectations).some(([date, id]) => !validDateFinance(date) || typeof id !== "string" || !id))) {
+    throw Error("Affectation d’échéance invalide.");
   }
   if (schedule.exceptions == null) return;
   if (typeof schedule.exceptions !== "object" || Array.isArray(schedule.exceptions)) throw Error("Exceptions invalides");

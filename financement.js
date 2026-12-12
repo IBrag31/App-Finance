@@ -3,8 +3,7 @@
 function budgetCreditDetails(schedule, expenses, today, dateOf) {
   const limits = [schedule.date, schedule.fin || schedule.date,
     ...Object.values(schedule.exceptions || {}).map(change => change.date)].sort();
-  const linked = new Map(expenses.filter(row => String(row.compteId) === String(schedule.compteId)
-    && dateOf(row) && row.rapprochement).map(row => [row.rapprochement, row]));
+  const linked = new Map(expenses.filter(row => dateOf(row) && row.rapprochement).map(row => [row.rapprochement, row]));
   const occurrences = budgetOccurrences([schedule], limits[0], limits.at(-1), [], () => "").filter(event => !event.excluded);
   const installments = occurrences.sort((a, b) => a.original.localeCompare(b.original)).map((event, index) => {
     const transaction = linked.get(event.key);
@@ -49,7 +48,7 @@ function showFinanceCredit(schedule) {
   const list = document.getElementById("finance-credit-installments");
   for (const item of details.installments) {
     const actions = item.transaction ? [["Annuler le lien", () => linkFinanceTransaction(item.transaction, "")]]
-      : [["Rapprocher", () => showFinanceReconciliation(schedule, item.date, item.original, item.cents)],
+      : [["Rapprocher", () => showFinanceReconciliation({...schedule, compteId: item.compteId}, item.date, item.original, item.cents)],
         ["Cette échéance", () => editFinanceOccurrence(item)]];
     const state = item.paid ? "Débit rapproché le " + balanceFormatDate(financeDate(item.transaction))
       : item.overdue ? "Échéance passée à vérifier" : item.transaction ? "Opération future associée" : "Prévue";

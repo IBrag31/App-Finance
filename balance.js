@@ -153,16 +153,17 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
   const rows = [];
   for (const event of events) {
     const {schedule, date, nature, key} = event;
-    if (!accountFilter(schedule.compteId)) continue;
     const linked = links.get(key);
+    const accountId = linked?.account ?? event.compteId;
+    if (!accountFilter(accountId)) continue;
     const day = linked?.date || date;
     if (day < from || day > through) { represented.delete(key); continue; }
     const income = budgetIncome(nature);
     const active = !event.excluded && (!linked || linked.date > today) &&
-      day > (accounts.get(String(schedule.compteId))?.date || "");
+      day > (accounts.get(String(accountId))?.date || "");
     rows.push({date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
       personal: linked?.personal ?? event.personal, category: schedule.categorie,
-      icon: schedule.icone, account: schedule.compteId, shared: Boolean(linked?.row.commun || (!income && schedule.quotePart < 100)),
+      icon: schedule.icone, account: accountId, shared: Boolean(linked?.row.commun || (!income && (schedule.commun || schedule.quotePart < 100 || financeJoint(accounts.get(String(accountId)))))),
       exceptional: linked ? financeExpenseExceptional(linked.row) : schedule.exceptionnelle || nature === "exceptionnelle",
       state: budgetChargeStatus(event, linked?.row, today, financeDate), due: active && !income,
       actions: financeOccurrenceActions(event, linked?.row)});
@@ -174,9 +175,9 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     if (future && !entry.income && !entry.link && entry.row.id != null) {
       actions.push(["Créer une règle associée", () => editFinanceSchedule(null,
         {...entry.row, date: entry.date, sourceId: entry.row.id}, financeExpenseNature(entry.row) || "courante")]);
-      const compatible = rules.filter(rule => !budgetIncome(budgetKind(rule)) && sameFinanceId(rule.compteId, entry.account));
+      const compatible = rules.filter(rule => !budgetIncome(budgetKind(rule)));
       const matches = budgetOccurrences(compatible, entry.date, entry.date, history, financeLabel)
-        .filter(event => !event.excluded && !links.has(event.key) && event.cents === entry.cents);
+        .filter(event => sameFinanceId(event.compteId, entry.account) && !event.excluded && !links.has(event.key) && event.cents === entry.cents);
       for (const event of matches) actions.push(["Associer à " + event.schedule.nom, () => linkFinanceTransaction(entry.row, event.key)]);
     }
     rows.push({date: entry.date, title: entry.name, cents: entry.cents, personal: entry.personal, category: entry.row.categorie,

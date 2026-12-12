@@ -7,8 +7,9 @@ const financeLabel = name => String(name || "").normalize("NFD").replace(/\p{Dia
 const financeCents = amount => Math.round(Number(amount) * 100);
 const financeDate = row => dateImportFinance(String(row.date || ""))?.date || "";
 
-function accountOptionsFinance(selected) {
-  return '<option value="">Sans compte</option>' + financeAccounts().map(account =>
+function accountOptionsFinance(selected, external = false) {
+  return '<option value="">Sans compte</option>' + (external
+    ? `<option value="externe" ${selected === "externe" ? "selected" : ""}>Compte externe non suivi</option>` : "") + financeAccounts().map(account =>
     `<option value="${escapeFinance(account.id)}" ${String(account.id) === String(selected) ? "selected" : ""}>${escapeFinance(account.nom)}</option>`).join("");
 }
 
@@ -174,7 +175,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
   financePlannerForm(schedule ? "Modifier la règle" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
-    <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account)}</select></label>
+    <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account, true)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
     <label><input name="exceptionnelle" type="checkbox" ${selected?.exceptionnelle || defaultKind === "exceptionnelle" || budgetKind(selected || {}) === "exceptionnelle" ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
     <label>Montant de référence (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
@@ -183,6 +184,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     <label>Catégorie <select class="modal-input" name="categorie"><option value="">Sans catégorie</option>${categoryOptions}</select></label>
     <label>Icône <select class="modal-input" name="icone"><option value="">Icône de catégorie</option>${iconOptions}</select></label>
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
+    <label><input name="commun" type="checkbox" ${selected?.commun ? "checked" : ""}> Charge commune</label>
     <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
     <label>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
     ${financeScheduleFrequencyFields(schedule, frequency)}
@@ -195,11 +197,12 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
       frequence: data.get("frequence"), ...(data.get("jour") ? {jour: Number(data.get("jour"))} : {jour: null}),
       moisActifs: data.getAll("moisActifs").map(Number), moisExclus: data.getAll("moisExclus").map(Number),
       categorie: data.get("categorie"), icone: data.get("icone"),
-      nature: data.get("nature"), exceptionnelle: data.has("exceptionnelle") || data.get("nature") === "exceptionnelle", fin: data.get("fin"), quotePart: Number(data.get("quotePart")),
+      nature: data.get("nature"), commun: data.has("commun"), exceptionnelle: data.has("exceptionnelle") || data.get("nature") === "exceptionnelle", fin: data.get("fin"), quotePart: Number(data.get("quotePart")),
       objectifId: data.get("objectifId"), estimation: data.has("historique") ? "historique" : "manuel",
       confirmee: data.has("confirmee")
     };
     if (!updated.nom || !finiteFinance(updated.montant) || updated.montant <= 0 || !validDateFinance(updated.date) ||
+      !(updated.compteId === "externe" && updated.commun && !budgetIncome(updated.nature)) &&
       !financeAccounts().some(account => String(account.id) === updated.compteId)) throw Error("Échéance invalide");
 
     validateBudgetSchedule(updated);
@@ -475,7 +478,7 @@ async function saveFinanceOccurrence(event, override, following = false) {
   const allActual = [...window.depensesDetail, ...window.revenusDetail];
   if (allActual.some(row => row.rapprochement === event.key)) throw Error("Cette échéance est déjà rapprochée.");
   if (override?.exclue && event.date <= getDateAujourdhui() && allActual.some(row =>
-    String(row.compteId) === String(schedule.compteId) && financeDate(row) === event.date &&
+    String(row.compteId) === String(event.compteId) && financeDate(row) === event.date &&
     budgetCents(row.montant) === event.cents && financeLabel(row.nom) === financeLabel(schedule.nom))) {
     throw Error("Un débit potentiel doit être vérifié avant d’exclure cette échéance.");
   }
@@ -535,7 +538,7 @@ function importFinanceTempo(event) {
 function financeOccurrenceActions(event, linked) {
   const {schedule, date, original, cents, nature} = event;
   const actions = linked ? [["Annuler le lien", () => linkFinanceTransaction(linked, "")]]
-      : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Rapprocher", () => showFinanceReconciliation(schedule, date, original, cents)],
+      : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Rapprocher", () => showFinanceReconciliation({...schedule, compteId: event.compteId}, date, original, cents)],
         ["Cette échéance", () => editFinanceOccurrence(event)]];
     if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Exclure ce mois-ci", () => toggleFinanceOccurrence(event)]);
     if (!linked && !event.excluded && nature === "variable") actions.push(["Importer EDF Tempo", () => importFinanceTempo(event)]);
@@ -627,7 +630,7 @@ function renderFinancePlanner() {
 
 function transactionFieldsFinance(row, credit) {
   const date = row ? financeDate(row) : (credit ? "" : getDateAujourdhui());
-  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(row?.compteId ?? balanceState.account)}</select></label>
+  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(row?.compteId ?? balanceState.account, !credit)}</select></label>
     <label>Date de l’opération <input id="finance-transaction-date" class="modal-input" type="date" value="${escapeFinance(date)}"></label>`;
 }
 

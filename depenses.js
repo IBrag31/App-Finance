@@ -534,10 +534,10 @@ function openAddDepense(){
     const linked = new Set(window.depensesDetail.map(row => row.rapprochement));
     selector.replaceChildren(new Option("Aucune échéance associée", ""));
     if (!validDateFinance(date.value) || !account.value || !finiteFinance(amount.value)) return;
-    const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)) && rule.compteId === account.value);
+    const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)));
     const history = budgetActualRows([], financeExternal(window.depensesDetail), financeDate);
     for (const event of budgetOccurrences(rules, budgetDateOffset(date.value, -5), budgetDateOffset(date.value, 5), history, financeLabel)) {
-      if (!event.excluded && !linked.has(event.key) &&
+      if (event.compteId === account.value && !event.excluded && !linked.has(event.key) &&
         (event.cents === budgetCents(amount.value) || event.schedule.estimation === "historique" || event.nature === "variable")) {
         selector.add(new Option(event.date + " · " + event.schedule.nom, event.key));
       }

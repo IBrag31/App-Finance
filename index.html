@@ -107,7 +107,9 @@ content="Balance Beta">
     </section>
     <section class="finance-panel" aria-labelledby="balance-upcoming-title">
       <div class="balance-panel-heading"><h2 id="balance-upcoming-title">Prochaines échéances</h2><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></div>
+      <div id="balance-week"></div>
       <ul class="finance-list" id="balance-upcoming"></ul>
+      <p id="balance-week-total"></p>
     </section>
       <section class="finance-panel balance-chart-card" aria-labelledby="balance-chart-title">
         <div class="balance-panel-heading">
@@ -173,11 +175,11 @@ content="Balance Beta">
         <div class="finance-panel-heading"><h2 id="finance-calendar-title">Calendrier budgétaire</h2>
           <button type="button" onclick="editFinanceSchedule()">Ajouter</button></div>
         <div class="balance-calendar-tools">
-          <button class="balance-button" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
-          <input type="month" id="balance-calendar-month" aria-label="Mois du calendrier" onchange="selectBalanceMonth(this.value)">
-          <button class="balance-button" type="button" aria-label="Mois suivant" onclick="changerMois(1)">›</button>
           <select id="balance-calendar-account" aria-label="Compte du calendrier" onchange="selectBalanceAccount(this.value)"></select>
         </div>
+        <div id="balance-month-grid"></div>
+        <p id="balance-month-total"></p>
+        <p id="balance-day-total"></p>
         <ul class="finance-list" id="finance-calendar"></ul>
       </section></div>
 </div></div>

@@ -395,3 +395,28 @@ body.theme-light .balance-chart-dots { fill: #77e4b7; }
 .balance-objective-progress progress::-moz-progress-bar { background: #d4b77d; border-radius: 999px; }
 :is(.balance-objectives, .balance-wealth) .balance-category-icon,
 body.theme-light :is(.balance-objectives, .balance-wealth) .balance-category-icon { color: #d4b77d; }
+
+.balance-calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-block: .5rem; }
+.balance-calendar-toolbar strong { min-width: 7rem; text-align: center; }
+.balance-calendar-toolbar button { min-height: 44px; }
+.balance-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; touch-action: pan-y; }
+.balance-days > span { padding-block: .25rem; font-size: .79rem; }
+.balance-days button {
+  position: relative; min-width: 0; min-height: 44px; display: grid; place-items: center; padding: 0;
+  background: transparent; color: var(--balance-ink); border: 1px solid transparent; border-radius: 12px;
+}
+.balance-days button[aria-current="date"] { border-color: var(--balance-mint); }
+.balance-days button[aria-pressed="true"] { border-color: var(--balance-gold); background: rgba(212, 183, 125, .18); }
+.balance-days i { position: absolute; bottom: 4px; background: var(--balance-mint); width: 5px; height: 5px; border-radius: 50%; }
+.balance-calendar-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: .5rem; text-align: start;
+  border: 0; background: none; color: inherit; width: 100%; min-height: 44px; padding: .3rem 0; overflow-wrap: anywhere;
+}
+.balance-calendar-row:hover { background: rgba(197, 245, 219, .08); }
+.balance-calendar-row small { display: block; opacity: .9; }
+.balance-calendar-money { text-align: end; font-weight: 700; }
+.balance-calendar-money small { font-weight: normal; }
+:is(#finance-calendar, #balance-upcoming) li:has(.balance-calendar-row) { display: block; }
+:is(#finance-calendar, #balance-upcoming) .balance-category-icon,
+body.theme-light :is(#finance-calendar, #balance-upcoming) .balance-category-icon { color: var(--balance-gold); }
+#balance-week-total, #balance-month-total, #balance-day-total { margin-block: .5rem; }

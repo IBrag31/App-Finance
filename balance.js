@@ -67,7 +67,6 @@ function syncBalanceFilters(accounts) {
     if (select.innerHTML !== options) select.innerHTML = options;
     select.value = balanceState.account;
   }
-  document.getElementById("balance-calendar-month").value = getMoisBudget();
 }
 
 function renderBalanceSummary() {
@@ -117,42 +116,182 @@ function renderBalanceSummary() {
     button.setAttribute("aria-pressed", String(Number(button.dataset.days) === balanceState.horizon));
   }
   renderBalanceChart();
-  renderBalanceUpcoming(today, schedules, credits, expenses);
+  renderBalanceUpcoming(today);
   const alertCount = document.querySelectorAll("#finance-insights li[data-insight]").length;
   document.getElementById("balance-insight-summary").textContent = alertCount
     ? new Intl.NumberFormat("fr-FR").format(alertCount) + (alertCount === 1 ? " alerte à examiner" : " alertes à examiner")
     : "Aucune alerte calculée.";
 }
 
-function renderBalanceUpcoming(today, schedules, credits, expenses) {
-  const list = document.getElementById("balance-upcoming");
+const balanceCalendar = {week: "", weekDay: "", month: "", monthDay: "", allWeek: false};
+const balanceWeekdays = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const balanceWeekStart = date => budgetDateOffset(date, -((new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7));
+
+function balanceCalendarEvents(from, through, accountFilter = () => true) {
+  const today = getDateAujourdhui();
+  const accounts = new Map(financeAccounts().map(row => [String(row.id), row]));
+  const actual = budgetActualRows(financeExternal(window.revenusDetail), financeExternal(window.depensesDetail), financeDate);
+  const links = new Map(actual.filter(row => row.link).map(row => [row.link, row]));
+  const events = budgetOccurrences(financeSchedules(), from, through, actual.filter(row => row.date <= today), financeLabel);
+  const represented = new Set(events.map(event => event.key));
+  const rows = [];
+  for (const event of events) {
+    const {schedule, date, nature, key} = event;
+    if (!accountFilter(schedule.compteId)) continue;
+    const linked = links.get(key);
+    const day = linked?.date || date;
+    if (day < from || day > through) { represented.delete(key); continue; }
+    const income = budgetIncome(nature);
+    const active = !event.excluded && (!linked || linked.date > today) &&
+      day > (accounts.get(String(schedule.compteId))?.date || "");
+    rows.push({date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
+      personal: linked?.personal ?? event.personal, category: schedule.categorie,
+      icon: schedule.icone, account: schedule.compteId, shared: Boolean(linked?.row.commun || (!income && schedule.quotePart < 100)),
+      state: budgetChargeStatus(event, linked?.row, today, financeDate), due: active && !income,
+      actions: financeOccurrenceActions(event, linked?.row)});
+  }
+  for (const entry of actual) {
+    if (entry.date < from || entry.date > through || represented.has(entry.link) || !accountFilter(entry.account)) continue;
+    const future = entry.date > today;
+    const actions = [["Modifier", () => entry.income ? modifierRevenu(entry.row) : modifierDepense(window.depensesDetail.indexOf(entry.row))]];
+    if (future && !entry.income && !entry.link && entry.row.id != null) {
+      actions.push(["Créer une règle associée", () => editFinanceSchedule(null,
+        {...entry.row, date: entry.date, sourceId: entry.row.id}, financeExpenseNature(entry.row) || "courante")]);
+      const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)) && sameFinanceId(rule.compteId, entry.account));
+      const matches = budgetOccurrences(rules, entry.date, entry.date, actual.filter(row => row.date <= today), financeLabel)
+        .filter(event => !event.excluded && !links.has(event.key) && event.cents === entry.cents);
+      for (const event of matches) actions.push(["Associer à " + event.schedule.nom, () => linkFinanceTransaction(entry.row, event.key)]);
+    }
+    rows.push({date: entry.date, title: entry.name, cents: entry.cents, personal: entry.personal, category: entry.row.categorie,
+      account: entry.account, shared: entry.row.commun, state: future ? "Prévue" : entry.income ? "Encaissée" : "Débitée",
+      due: !entry.income && future && entry.date > (accounts.get(String(entry.account))?.date || ""), actions});
+  }
+  const transfers = financeTransfers();
+  for (const entry of financeLedger(transfers)) {
+    if (entry.date < from || entry.date > through || !accountFilter(entry.account)) continue;
+    const transfer = transfers.find(row => row.id === entry.id);
+    rows.push({date: entry.date, title: entry.name, cents: entry.cents, account: entry.account, icon: "cycle",
+      state: entry.settled && entry.date <= today ? "Constaté" : "Prévu",
+      actions: transfer ? [["Voir le virement", () => editFinanceTransfer(transfer)]] : []});
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date) || String(a.title).localeCompare(String(b.title)));
+}
+
+function openBalanceCalendarRow(row) {
+  const details = [balanceDateLabel(row.date), balanceMoney(row.cents), row.state,
+    financeAccounts().find(account => sameFinanceId(account.id, row.account))?.nom,
+    row.category && balancePlainLabel(row.category),
+    row.shared && "Quote-part personnelle " + balanceMoney(row.personal)].filter(Boolean);
+  openModal(row.title || "Opération", '<ul class="finance-list" id="balance-occurrence-detail"></ul>');
+  plannerRowFinance(document.getElementById("balance-occurrence-detail"), "Détail", details.join(" · "), row.actions);
+}
+
+function renderBalanceCalendarRows(list, rows, dates = false) {
   list.replaceChildren();
-  const actual = budgetActualRows(credits, expenses, financeDate);
-  const linked = new Map(actual.filter(row => row.link).map(row => [row.link, row]));
-  const accounts = financeAccounts();
-  const end = budgetDateOffset(today, 90);
-  const recent = budgetDateOffset(today, -30);
-  const events = budgetOccurrences(schedules.filter(rule => balanceAccountMatches(rule.compteId)),
-    recent, end, actual.filter(row => row.date <= today), financeLabel)
-    .filter(event => !budgetIncome(event.nature) && !event.excluded && !linked.has(event.key) &&
-      event.date > (accounts.find(row => String(row.id) === event.schedule.compteId)?.date || ""))
-    .map(event => ({date: event.date, title: event.schedule.nom, cents: event.cents, category: event.schedule.categorie,
-      account: event.schedule.compteId, icon: event.schedule.icone, state: budgetChargeStatus(event, null, today, financeDate)}));
-  for (const row of actual) if (!row.income && !row.link && row.date > today && row.date <= end && balanceAccountMatches(row.account)) {
-    events.push({date: row.date, title: row.name, cents: row.cents, account: row.account, category: row.row.categorie, state: "À venir"});
+  if (!rows.length) plannerRowFinance(list, "Aucune opération pour cette sélection", "", []);
+  for (const row of rows) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-calendar-row";
+    button.innerHTML = `${balanceIcon(row.icon || financeCategoryIcon(row.category))}
+      <span><strong>${escapeFinance(row.title || "Opération")}</strong>${dates ? `<small>${balanceDateLabel(row.date)}</small>` : ""}</span>
+      <span class="balance-calendar-money">${balanceMoney(row.cents)}
+        ${row.shared ? `<small>${balanceIcon("people")}<span>Part personnelle ${balanceMoney(row.personal)}</span></small>` : ""}</span>`;
+    button.onclick = () => openBalanceCalendarRow(row);
+    item.append(button);
+    list.append(item);
   }
-  if (!events.length) plannerRowFinance(list, "Aucun prélèvement dans les 90 prochains jours", "", []);
-  for (const event of events.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)) {
-    const name = accounts.find(row => String(row.id) === String(event.account))?.nom;
-    plannerRowFinance(list, event.title, [balanceDateLabel(event.date), balanceMoney(event.cents),
-      event.category && balancePlainLabel(event.category), name, event.state].filter(Boolean).join(" · "),
-      [["Voir", () => {
-        selectBalanceMonth(event.date.slice(0, 7));
-        showSection("calendrier");
-        document.getElementById("balance-day-" + event.date)?.setAttribute("open", "");
-      }]]);
-    list.lastElementChild.querySelector("strong").insertAdjacentHTML("afterbegin", balanceIcon(event.icon || financeCategoryIcon(event.category)));
+}
+
+function balanceCalendarGrid(node, {first, days, selected, title, dates, step, choose, reset, actions = []}) {
+  const today = getDateAujourdhui();
+  node.innerHTML = `<div class="balance-calendar-toolbar">
+    <button class="balance-button" type="button" data-step="-1" aria-label="Période précédente">‹</button>
+    <strong aria-live="polite">${title}</strong>
+    <button class="balance-button" type="button" data-step="1" aria-label="Période suivante">›</button>
+    <button class="balance-button" type="button" data-today>Aujourd’hui</button></div>
+    <div class="balance-days">${balanceWeekdays.map(day => `<span>${day}</span>`).join("")}
+    ${Array.from({length: days}, (_, index) => {
+      const date = budgetDateOffset(first, index);
+      if (!date) return "";
+      const visible = dates(date);
+      return visible ? `<button type="button" data-date="${date}" aria-label="${balanceDateLabel(date)}${visible.due ? ", prélèvement prévu" : ""}"
+        aria-pressed="${selected === date}" ${today === date ? 'aria-current="date"' : ""}>${Number(date.slice(8))}<i ${visible.due ? "" : "hidden"}></i></button>` : "<span></span>";
+    }).join("")}</div>`;
+  for (const button of node.querySelectorAll("[data-step]")) button.onclick = () => step(Number(button.dataset.step));
+  for (const button of node.querySelectorAll("[data-date]")) button.onclick = () => {
+    choose(button.dataset.date);
+    node.querySelector(`[data-date="${button.dataset.date}"]`)?.focus();
+  };
+  node.querySelector("[data-today]").onclick = reset;
+  for (const [label, action, pressed] of actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(pressed));
+    button.onclick = action;
+    node.querySelector(".balance-calendar-toolbar").append(button);
   }
+  let touch = null;
+  node.ontouchstart = event => {
+    const {clientX, clientY} = event.touches[0];
+    touch = [clientX, clientY];
+  };
+  node.ontouchend = event => {
+    if (!touch) return;
+    const {clientX, clientY} = event.changedTouches[0];
+    const x = clientX - touch[0], y = clientY - touch[1];
+    touch = null;
+    if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) step(x < 0 ? 1 : -1);
+  };
+}
+
+function renderBalanceUpcoming(today) {
+  const state = balanceCalendar;
+  state.week ||= balanceWeekStart(today);
+  const last = budgetDateOffset(state.week, 6);
+  const rows = balanceCalendarEvents(state.week, last).filter(row => row.due);
+  state.weekDay ||= rows.find(row => row.date >= today)?.date || (today >= state.week && today <= last ? today : state.week);
+  const selected = state.allWeek ? rows : rows.filter(row => row.date === state.weekDay);
+  balanceCalendarGrid(document.getElementById("balance-week"), {first: state.week, days: 7, selected: state.weekDay,
+    title: balanceDateLabel(state.week) + " – " + balanceDateLabel(last),
+    dates: date => ({due: rows.some(row => row.date === date)}),
+    step: amount => { state.week = budgetDateOffset(state.week, amount * 7); state.weekDay = ""; renderBalanceUpcoming(today); },
+    choose: date => { state.weekDay = date; state.allWeek = false; renderBalanceUpcoming(today); },
+    reset: () => { state.week = balanceWeekStart(today); state.weekDay = today; state.allWeek = false; renderBalanceUpcoming(today); },
+    actions: [[state.allWeek ? "Voir le jour" : "Voir la semaine", () => { state.allWeek = !state.allWeek; renderBalanceUpcoming(today); }, state.allWeek]]});
+  renderBalanceCalendarRows(document.getElementById("balance-upcoming"), selected, state.allWeek);
+  document.getElementById("balance-week-total").textContent = (state.allWeek ? "Total de la semaine" : "Total du jour") +
+    " · " + balanceMoney(selected.reduce((sum, row) => sum + row.cents, 0));
+}
+
+function renderBalanceMonthly() {
+  const state = balanceCalendar;
+  const today = getDateAujourdhui();
+  state.month ||= today.slice(0, 7);
+  const from = state.month + "-01";
+  const {end} = monthControlsFinance(state.month);
+  const first = balanceWeekStart(from);
+  const rows = balanceCalendarEvents(from, end, balanceAccountMatches);
+  state.monthDay ||= today.startsWith(state.month) ? today : from;
+  const selected = rows.filter(row => row.date === state.monthDay);
+  balanceCalendarGrid(document.getElementById("balance-month-grid"), {first, days: Math.ceil(
+    ((Date.parse(end) - Date.parse(first)) / 86400000 + 1) / 7) * 7, selected: state.monthDay,
+    title: balanceMonthLabel(state.month),
+    dates: date => date.startsWith(state.month) ? {due: rows.some(row => row.date === date && row.due)} : null,
+    step: amount => {
+      const month = new Date(from + "T00:00:00Z");
+      month.setUTCMonth(month.getUTCMonth() + amount);
+      state.month = month.toISOString().slice(0, 7); state.monthDay = ""; renderBalanceMonthly();
+    },
+    choose: date => { state.monthDay = date; renderBalanceMonthly(); },
+    reset: () => { state.month = today.slice(0, 7); state.monthDay = today; renderBalanceMonthly(); }});
+  renderBalanceCalendarRows(document.getElementById("finance-calendar"), selected);
+  const totals = (items, scope) => scope + " · " + balanceMoney(items.filter(row => row.due).reduce((sum, row) => sum + row.cents, 0));
+  document.getElementById("balance-month-total").textContent = totals(rows, "Charges programmées du mois");
+  document.getElementById("balance-day-total").textContent = totals(selected, "Prélèvements du jour");
 }
 
 function renderBalanceChart() {

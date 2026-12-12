@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -321,7 +321,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v9"), "cache bêta");
+      check(await caches.has("financeplus-beta-v10"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -852,6 +852,53 @@ try {
       refreshApp();
     `);
 
+    await cdp("Emulation.setTimezoneOverride", {timezoneId: "America/Los_Angeles"});
+    await browserTest("dates françaises en fuseau américain et épargne synchronisée", `
+      check(balanceFormatDate("2026-12-15") === "15 décembre 2026" && balanceMonthLabel("2026-12") === "Décembre 2026",
+        "date civile stable et mois capitalisé");
+      check(euro(1732.19).replace(/\\s/g, " ") === "1 732,19 €", "montant français");
+      const before = financeStore.snapshot();
+      const account = financeAccounts().find(row => row.lep);
+      const today = getDateAujourdhui();
+      const first = today.slice(0,4) + "-01-01";
+      const full = {...account, lep: {...account.lep, debut: {date: first, cents: 600000}, taux: [{date: first, bps: 250}]}};
+      const incomplete = {...full, date: today, lep: {...full.lep, debut: undefined}};
+      const metrics = lepSavingsOverview(incomplete, 600000, today);
+      check(metrics.acquired === null && metrics.missing.some(text => text.includes("Capital")), "capital manquant identifié");
+      const cannotUseFutureRates = lepSavingsOverview({...full, lep: {...full.lep, taux: [{date: today.slice(0,4) + "-12-16", bps: 250}]}}, 600000, today);
+      check(cannotUseFutureRates.acquired === null && cannotUseFutureRates.missing.some(text => text.includes("Taux")), "taux historique absent");
+      if (today > today.slice(0,4) + "-01-16") check(lepSavingsOverview(full, 600000, today).acquired > 0, "historique complet");
+      await financeStore.write({finance_comptes: JSON.stringify(financeAccounts().map(row => row.id === account.id ? incomplete : row))});
+      refreshApp();
+      const card = document.querySelector(".balance-lep-card");
+      check(card.textContent.includes("Historique à compléter"), "état explicite");
+      card.querySelector("[data-complete]").click();
+      check(card.querySelector("details").open, "accès configuration");
+      check(card.querySelector(".balance-action-grid").textContent.includes("Versement"), "commandes du livret");
+      editBalanceObjectives("objectifEpargne");
+      const form = document.getElementById("finance-planner-form");
+      check(form.elements.objectifEpargne && !form.elements.objectifRevenus, "éditeur du seul objectif global");
+      form.elements.objectifEpargne.value = String(Math.max(1, Math.floor(balanceSavingsTotal() / 1.2)));
+      form.requestSubmit();
+      await financeStore.settled();
+      check(document.getElementById("balance-savings-goal").textContent.includes("Objectif dépassé"), "objectif global mis à jour");
+      check(document.querySelector('[data-objective="objectifEpargne"] progress').value === 100, "progression bornée dans le Résumé");
+      const cash = budgetCents(window.especes);
+      const available = balanceSavingsTotal();
+      editEspeces("ajout");
+      const change = document.getElementById("finance-planner-form");
+      change.elements.montant.value = "20";
+      change.requestSubmit();
+      await financeStore.settled();
+      check(budgetCents(window.especes) === cash + 2000 && balanceSavingsTotal() === available + 20, "recalcul après un ajout");
+      showBalanceCashHistory();
+      check(document.getElementById("balance-cash-modal").textContent.includes("20,00"), "historique des espèces");
+      closeModal();
+      await financeStore.restore(financeStore.snapshot(), before);
+      refreshApp();
+    `);
+    await cdp("Emulation.setTimezoneOverride", {timezoneId: ""});
+
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",
         "credits","analyses","intelligence","importation","sauvegardes","settings","apropos"]) {
@@ -888,9 +935,31 @@ try {
           const active = document.querySelector(".section.active");
           check(active.scrollWidth <= active.clientWidth + 1, "sans débordement : " + page);
         }
+        showSection("epargne");
+        const savingsCards = [...document.querySelectorAll("#section-epargne .section-scroll > section")];
+        check(savingsCards.map(card => card.getAttribute("aria-labelledby")).join() ===
+          "balance-savings-title,balance-bank-savings-title,balance-savings-goal-title,balance-cash-title", "ordre des quatre cartes");
+        for (const actions of document.querySelectorAll("#section-epargne .balance-action-grid")) {
+          const buttons = [...actions.querySelectorAll("button")];
+          check(buttons.length === 3 && buttons.every(button => Math.abs(button.offsetWidth - buttons[0].offsetWidth) <= 1 &&
+            button.offsetHeight === buttons[0].offsetHeight && button.offsetHeight >= 44), "trois commandes d’épargne alignées");
+        }
+        showSection("resume");
+        const objectives = document.querySelector(".balance-objectives");
+        const selector = objectives.querySelector(".balance-period");
+        check(Math.abs(selector.clientWidth - objectives.querySelector(".balance-objectives-list").clientWidth) <= 1, "sélecteur pleine largeur");
+        const weekButtons = [...document.querySelectorAll("#balance-week .balance-action-grid button")];
+        check(weekButtons.length === 2 && Math.abs(weekButtons[0].offsetWidth - weekButtons[1].offsetWidth) <= 1 &&
+          weekButtons[0].offsetHeight === weekButtons[1].offsetHeight && weekButtons[0].offsetHeight >= 44, "commandes alignées");
+        check(getComputedStyle(hero.querySelector("h2")).fontSize === getComputedStyle(objectives.querySelector("h2")).fontSize, "même titre");
+        for (const track of objectives.querySelectorAll(".balance-objective-progress")) {
+          check(Math.abs(track.clientWidth - track.querySelector("progress").offsetWidth) <= 1, "progression pleine largeur");
+        }
         for (const theme of ["theme-light", "theme-dark"]) {
-          document.body.classList.remove(theme === "theme-light" ? "theme-dark" : "theme-light");
-          document.body.classList.add(theme);
+          await financeStore.write({finance_theme: theme.slice(6)});
+          applyTheme(theme.slice(6));
+          await new Promise(resolve => setTimeout(resolve, 350));
+          check(getComputedStyle(document.body).backgroundColor === (theme === "theme-light" ? "rgb(221, 242, 230)" : "rgb(6, 47, 41)"), "fond du thème " + theme + " : " + getComputedStyle(document.body).backgroundColor + " token " + getComputedStyle(document.body).getPropertyValue("--bg-main"));
           for (const page of ["resume", "comptes", "calendrier", "revenus", "depenses", "epargne", "atelier", "plus", "settings",
             "credits", "intelligence", "analyses", "sauvegardes", "importation", "apropos"]) {
             showSection(page);
@@ -904,6 +973,15 @@ try {
         document.activeElement.blur();
       `);
       if (output) {
+        await evaluate("applyTheme('light'); showSection('epargne'); document.activeElement.blur()");
+        await until("getComputedStyle(document.body).backgroundColor === 'rgb(221, 242, 230)'");
+        const savingsLight = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+        await writeFile(join(output, "balance-epargne-clair-" + device + ".png"), Buffer.from(savingsLight.data, "base64"));
+        await evaluate("showSection('resume'); document.activeElement.blur()");
+        const summaryLight = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
+        await writeFile(join(output, "balance-resume-clair-" + device + ".png"), Buffer.from(summaryLight.data, "base64"));
+        await evaluate("applyTheme('dark')");
+        await until("getComputedStyle(document.body).backgroundColor === 'rgb(6, 47, 41)'");
         const screenshot = await cdp("Page.captureScreenshot", {format: "png", captureBeyondViewport: false});
         await writeFile(join(output, "balance-" + device + ".png"), Buffer.from(screenshot.data, "base64"));
         if (device === "mac") {

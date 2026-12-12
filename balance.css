@@ -315,3 +315,49 @@ body.theme-light .balance-objective-progress progress { accent-color: var(--bala
 }
 .migration-footer p { color: var(--text-secondary); font-size: .84rem; }
 .migration-footer p:empty { display: none; }
+
+/* Le fond officiel est celui du solde bancaire consolidé. */
+:root {
+  --balance-content-surface: radial-gradient(ellipse at 98% 0%, #19765e, transparent 70%), var(--balance-primary);
+  --balance-content-border: rgba(197, 245, 219, .26);
+  --balance-surface-muted: #d3efe3;
+  --balance-surface-spacing: clamp(16px, 2vw, 20px);
+}
+:is(.balance-hero, .finance-panel, .card, .balance-bank-card, .atelier-content, .depense-content, .epargne-content, .objectif-content, .revenu-content),
+body.theme-light :is(.balance-hero, .finance-panel, .card, .balance-bank-card, .atelier-content, .depense-content, .epargne-content, .objectif-content, .revenu-content) {
+  --text-primary: var(--balance-ink);
+  --text-secondary: var(--balance-surface-muted);
+  --color-revenus: var(--balance-mint);
+  --color-epargne: #a7e1d0;
+  --color-depenses: var(--balance-gold);
+  --balance-alert: #ffd1c2;
+  --balance-line: rgba(197, 245, 219, .18);
+  --card-border: var(--balance-content-border);
+  color: var(--text-primary);
+  background: var(--balance-content-surface);
+  border: 1px solid var(--balance-content-border);
+  border-radius: var(--balance-radius);
+  box-shadow: none;
+  padding: var(--balance-surface-spacing);
+}
+.finance-panel .balance-filters :is(input, select), .finance-panel input[type="month"] {
+  background: var(--balance-emerald); color: var(--balance-ink); color-scheme: dark;
+}
+:is(.finance-panel, .balance-hero) :is(.balance-button, .balance-menu button, .balance-inline-actions button) {
+  background: rgba(197, 245, 219, .12); color: var(--balance-ink); border-color: var(--balance-content-border);
+}
+.finance-panel button[aria-pressed="true"], .finance-panel .balance-range button[aria-pressed="true"] { background: var(--balance-mint); color: var(--balance-emerald); }
+body.theme-light .balance-chart-line { stroke: #77e4b7; }
+body.theme-light .balance-chart-dots { fill: #77e4b7; }
+.balance-month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .35rem; }
+.balance-bank-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 14px; }
+.balance-bank-open { display: grid; justify-items: start; gap: .6rem; width: 100%; text-align: start; background: none; border: 0; color: inherit; }
+.balance-bank-name { font-weight: 720; font-size: 1.15rem; overflow-wrap: anywhere; }
+.balance-bank-open strong { margin-inline-start: .45rem; color: var(--balance-mint); }
+.balance-figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin-block: .7rem; }
+.balance-figure-grid strong { display: block; margin-top: .2rem; }
+.balance-expense-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(197, 245, 219, .2); }
+.balance-expense-bar span:nth-child(1) { background: var(--balance-mint); }
+.balance-expense-bar span:nth-child(2) { background: var(--balance-gold); }
+.balance-expense-bar span:nth-child(3) { background: #a7e1d0; }
+.balance-income-summary > progress { width: min(100%, 24rem); accent-color: var(--balance-mint); }

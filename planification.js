@@ -106,16 +106,34 @@ function editFinanceAccount(account) {
   });
 }
 
+const budgetMonths = Array.from({length: 12}, (_, i) =>
+  new Intl.DateTimeFormat("fr-FR", {month: "short", timeZone: "UTC"}).format(new Date(Date.UTC(2024, i, 1))));
+
+function financeScheduleFrequencyFields(schedule, defaultFrequency) {
+  const frequency = schedule ? budgetFrequency(schedule) : defaultFrequency;
+  const monthGrid = (name, selected = []) => budgetMonths.map((label, index) =>
+    `<label><input type="checkbox" name="${name}" value="${index + 1}" ${selected.includes(index + 1) ? "checked" : ""}> ${label}</label>`).join("");
+  return `<label>Fréquence <select name="frequence" class="modal-input">${Object.entries(budgetFrequencies).map(([key, title]) =>
+    `<option value="${key}" ${key === frequency ? "selected" : ""}>${title}</option>`).join("")}</select></label>
+    <div data-custom-months hidden><fieldset><legend>Mois prélevés</legend><div class="balance-month-grid">${monthGrid("moisActifs", schedule?.moisActifs)}</div></fieldset></div>
+    <details><summary>Mois exclus chaque année</summary><div class="balance-month-grid">${monthGrid("moisExclus", schedule?.moisExclus)}</div></details>`;
+}
+
 function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
   if (!financeAccounts().length) {
     editFinanceAccount();
     return;
   }
   const selected = schedule || suggestion;
-  const date = schedule?.date || (suggestion ? getMoisBudget() + "-" + String(Math.min(
+  const date = schedule?.date || suggestion?.date || (suggestion ? getMoisBudget() + "-" + String(Math.min(
     Number(suggestion.posted.slice(8)), monthControlsFinance(getMoisBudget()).lastDay)).padStart(2, "0") : getDateAujourdhui());
   const kindOptions = Object.entries(budgetKinds).map(([kind, label]) =>
     `<option value="${kind}" ${kind === (schedule ? budgetKind(schedule) : defaultKind) ? "selected" : ""}>${label}</option>`).join("");
+  const categoryOptions = [...new Set([...(selected?.categorie ? [selected.categorie] : []), ...getCategoriesFinance()])]
+    .map(cat => `<option value="${escapeFinance(cat)}" ${cat === selected?.categorie ? "selected" : ""}>${escapeFinance(balancePlainLabel(cat))}</option>`).join("");
+  const iconOptions = Object.entries(continuityIcons).map(([key, row]) =>
+    `<option value="${key}" ${key === selected?.icone ? "selected" : ""}>${row[0]}</option>`).join("");
+  const frequency = defaultKind === "credit" || Boolean(suggestion) ? "mensuelle" : "ponctuelle";
   const goalOptions = (window.objectifsEpargne || []).map(goal =>
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
   financePlannerForm(schedule ? "Modifier la règle" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
@@ -123,33 +141,46 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe") {
     <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
     <label>Montant de référence (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
-    <label>Première échéance <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
+    <label>Début <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
+    <label>Jour du prélèvement <input class="modal-input" name="jour" type="number" min="1" max="31" value="${schedule?.jour || ""}" placeholder="Jour de la date de début"></label>
+    <label>Catégorie <select class="modal-input" name="categorie"><option value="">Sans catégorie</option>${categoryOptions}</select></label>
+    <label>Icône <select class="modal-input" name="icone"><option value="">Icône de catégorie</option>${iconOptions}</select></label>
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
-    <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
+    <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
     <label>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
-    <label><input name="mensuelle" type="checkbox" ${(schedule?.mensuelle ?? (defaultKind === "credit" || Boolean(suggestion))) ? "checked" : ""}> Tous les mois</label>
-    <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer par historique pour une dépense variable</label>
+    ${financeScheduleFrequencyFields(schedule, frequency)}
+    <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer le montant d’après l’historique</label>
     <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant de référence confirmé</label>`,
   async data => {
     const updated = {
       ...schedule, id: schedule?.id || financeId(), nom: data.get("nom").trim(), compteId: data.get("compteId"),
-      montant: Number(data.get("montant")), date: data.get("date"), mensuelle: data.has("mensuelle"),
+      montant: Number(data.get("montant")), date: data.get("date"), mensuelle: data.get("frequence") === "mensuelle",
+      frequence: data.get("frequence"), ...(data.get("jour") ? {jour: Number(data.get("jour"))} : {jour: null}),
+      moisActifs: data.getAll("moisActifs").map(Number), moisExclus: data.getAll("moisExclus").map(Number),
+      categorie: data.get("categorie"), icone: data.get("icone"),
       nature: data.get("nature"), fin: data.get("fin"), quotePart: Number(data.get("quotePart")),
       objectifId: data.get("objectifId"), estimation: data.has("historique") ? "historique" : "manuel",
       confirmee: data.has("confirmee")
     };
     if (!updated.nom || !finiteFinance(updated.montant) || updated.montant <= 0 || !validDateFinance(updated.date) ||
       !financeAccounts().some(account => String(account.id) === updated.compteId)) throw Error("Échéance invalide");
-    if (updated.nature === "recurrente") updated.mensuelle = true;
+
     validateBudgetSchedule(updated);
     const schedules = financeSchedules();
-    const linked = schedule && [...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule));
-    if (linked && (schedule.date !== updated.date || schedule.mensuelle !== updated.mensuelle || (schedule.fin || "") !== updated.fin ||
+    const linked = schedule && [...window.depensesDetail, ...window.revenusDetail].filter(row => hasScheduleFinance(row, schedule));
+    if (linked?.length && (String(schedule.compteId) !== updated.compteId ||
       budgetIncome(budgetKind(schedule)) !== budgetIncome(updated.nature) ||
-      String(schedule.compteId) !== updated.compteId)) throw Error("Annulez les rapprochements avant de changer la date, la fréquence ou le compte.");
+      linked.some(row => {
+        const original = JSON.parse(row.rapprochement)[1];
+        return budgetOccurrenceDate(updated, budgetMonth(original)) !== original;
+      }))) throw Error("Cette modification supprimerait une échéance rapprochée.");
     await financeStore.write({finance_echeances: JSON.stringify(schedule
       ? schedules.map(item => item.id === schedule.id ? updated : item) : [...schedules, updated])});
   });
+  const form = document.getElementById("finance-planner-form");
+  const sync = () => { form.querySelector("[data-custom-months]").hidden = form.elements.frequence.value !== "personnalisee"; };
+  form.elements.frequence.addEventListener("change", sync);
+  sync();
 }
 
 function hasScheduleFinance(row, schedule) {
@@ -224,14 +255,32 @@ function clearFinanceScenario() {
   refreshApp();
 }
 
-async function saveFinanceOccurrence(event, override) {
+async function saveFinanceOccurrence(event, override, following = false) {
   const schedules = financeSchedules();
   const schedule = schedules.find(row => row.id === event.schedule.id);
   if (!schedule) throw Error("Cette règle a été retirée");
+  const allActual = [...window.depensesDetail, ...window.revenusDetail];
+  if (allActual.some(row => row.rapprochement === event.key)) throw Error("Cette échéance est déjà rapprochée.");
+  if (override?.exclue && event.date <= getDateAujourdhui() && allActual.some(row =>
+    String(row.compteId) === String(schedule.compteId) && financeDate(row) === event.date &&
+    budgetCents(row.montant) === event.cents && financeLabel(row.nom) === financeLabel(schedule.nom))) {
+    throw Error("Un débit potentiel doit être vérifié avant d’exclure cette échéance.");
+  }
   const exceptions = {...schedule.exceptions};
-  if (override) exceptions[event.original] = override;
-  else delete exceptions[event.original];
-  const updated = {...schedule, exceptions};
+  const revisions = {...schedule.revisions};
+  if (following) {
+    for (const date of Object.keys(revisions)) if (date >= event.original) delete revisions[date];
+    revisions[event.original] = {montant: override.montant, confirmee: override.confirmee};
+    delete exceptions[event.original];
+    if (override.date !== event.date) exceptions[event.original] = override;
+  } else if (override) exceptions[event.original] = override;
+  else if (event.excluded && exceptions[event.original]) {
+    const {exclue, ...rest} = exceptions[event.original];
+    exceptions[event.original] = rest;
+    if (rest.date === event.original && !rest.exclusionConservee) delete exceptions[event.original];
+    else delete rest.exclusionConservee;
+  } else delete exceptions[event.original];
+  const updated = {...schedule, exceptions, revisions};
   validateBudgetSchedule(updated);
   await financeStore.write({finance_echeances: JSON.stringify(schedules.map(row => row.id === updated.id ? updated : row))});
 }
@@ -242,10 +291,22 @@ function editFinanceOccurrence(event) {
     <label>Date <input class="modal-input" name="date" type="date" required value="${escapeFinance(event.date)}"></label>
     <label>Montant (€) <input class="modal-input" name="montant" type="number" step="0.01" min="0.01" required value="${event.cents / 100}"></label>
     <label><input name="confirmee" type="checkbox" ${event.status === "confirmé" ? "checked" : ""}> Montant confirmé</label>
+    ${budgetFrequency(event.schedule) !== "ponctuelle" ? '<label>Modifier <select name="portee" class="modal-input"><option value="one">Uniquement cette échéance</option><option value="future">Son montant et celui des suivantes</option></select></label>' : ""}
     ${saved ? '<label><input name="reset" type="checkbox"> Rétablir la règle</label>' : ""}`,
   async data => saveFinanceOccurrence(event, data.has("reset") ? null : {
     date: data.get("date"), montant: Number(data.get("montant")), confirmee: data.has("confirmee")
-  }));
+  }, !data.has("reset") && data.get("portee") === "future"));
+}
+
+async function toggleFinanceOccurrence(event) {
+  try {
+    const current = event.schedule.exceptions?.[event.original];
+    await saveFinanceOccurrence(event, event.excluded ? null : {...current, date: event.date,
+      montant: event.cents / 100, confirmee: event.status === "confirmé", exclue: true, exclusionConservee: Boolean(current)});
+    refreshApp();
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 function importFinanceTempo(event) {
@@ -272,8 +333,6 @@ function renderFinancePlanner() {
   const repeats = document.getElementById("finance-recurring");
   const scenarioLabel = document.getElementById("finance-scenario-status");
   balances.replaceChildren();
-  const accountRows = document.getElementById("balance-account-rows");
-  accountRows.replaceChildren();
   calendar.replaceChildren();
   repeats.replaceChildren();
   scenarioLabel.textContent = financeScenario ? "Simulation active pour " + financeScenario.date + " · " +
@@ -289,37 +348,31 @@ function renderFinancePlanner() {
     const cycle = budgetSalaryCycle(schedules, account.id, anchor, credits, financeDate);
     const cycleResult = cycle && project(cycle.end);
     const money = cents => euro(cents / 100);
-    const line = accountRows.insertRow();
-    const nameCell = document.createElement("th");
-    nameCell.scope = "row";
-    nameCell.textContent = account.nom;
-    line.append(nameCell);
-    for (const cents of [monthly?.real, monthly?.forecast, monthly?.free, annual?.forecast]) {
-      line.insertCell().textContent = cents == null ? "—" : money(cents);
-    }
-    const detail = [financeAccountRoles[account.usage || "courant"], "Référence " + account.date + " · " + euro(account.solde)];
-    const compactDetail = [];
-    if (monthly?.real != null) compactDetail.push("Réel " + money(monthly.real));
-    if (monthly) compactDetail.push("Fin du mois " + money(monthly.forecast), "Budget libre " + money(monthly.free));
-    if (cycleResult) detail.push("Cycle du " + cycle.start + " au " + cycle.end + " · Libre " + money(cycleResult.free));
-    if (annual) compactDetail.push("Fin d’année " + money(annual.forecast));
     const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
     projections.set(String(account.id), {monthly, risk});
-    if (risk) detail.push("Risque de découvert le " + risk);
-    if (scenario && monthly) {
-      const baseline = financeProjection(account, end, schedules, credits, expenses, today);
-      const delta = monthly.forecast - baseline.forecast;
-      if (delta) detail.push("Effet de la simulation ce mois " + money(delta));
-    }
-    plannerRowFinance(balances, account.nom, detail.join(" · ") || "Solde de référence postérieur à la période",
-      [["Mouvements", () => showFinanceAccountMovements(account)], ["Contrôler le solde", () => showFinanceStatement(account)],
-        ["Modifier", () => editFinanceAccount(account)]]);
-    if (compactDetail.length) {
-      const compact = document.createElement("small");
-      compact.className = "balance-account-compact";
-      compact.textContent = compactDetail.join(" · ");
-      balances.lastElementChild.firstElementChild.append(compact);
-    }
+    const current = project(today);
+    const card = document.createElement("li");
+    card.className = "balance-bank-card";
+    const role = financeAccountRoles[account.usage || "courant"];
+    card.innerHTML = `<button type="button" class="balance-bank-open">
+      <span class="balance-bank-name">${balanceIcon(account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
+      <span>${escapeFinance(role || "Compte")}</span>
+      <span>Solde réel <strong>${current?.real == null ? "—" : money(current.real)}</strong></span>
+      <span>Fin du mois <strong>${monthly ? money(monthly.forecast) : "—"}</strong></span>
+      ${risk ? `<span class="balance-warning">Risque de découvert le ${risk}</span>` : ""}</button>`;
+    card.querySelector("button").onclick = () => {
+      openModal(account.nom, '<ul class="finance-list" id="balance-account-detail"></ul>');
+      const list = document.getElementById("balance-account-detail");
+      for (const [label, value] of [
+        ["Solde de référence · " + account.date, euro(account.solde)], ["Budget libre", monthly ? money(monthly.free) : "—"],
+        ["Prévision de fin d’année", annual ? money(annual.forecast) : "—"],
+        ["Minimum prévisionnel", monthly ? money(monthly.minimum) : "—"],
+        ["Budget libre du cycle salarial", cycleResult ? money(cycleResult.free) : "—"]
+      ]) plannerRowFinance(list, label, value, []);
+      plannerRowFinance(list, "Actions", "", [["Mouvements", () => showFinanceAccountMovements(account)],
+        ["Contrôler le solde", () => showFinanceStatement(account)], ["Modifier", () => editFinanceAccount(account)]]);
+    };
+    balances.append(card);
   }
   const history = budgetActualRows(credits, expenses, financeDate).filter(row => row.date <= today);
   const events = budgetOccurrences(schedules, month + "-01", end, history, financeLabel);
@@ -333,9 +386,10 @@ function renderFinancePlanner() {
     const linked = posted.get(key);
     const account = accounts.find(row => String(row.id) === String(schedule.compteId));
     const actions = linked ? [["Annuler le lien", () => linkFinanceTransaction(linked, "")]]
-      : [["Rapprocher", () => showFinanceReconciliation(schedule, date, original, cents)],
+      : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Rapprocher", () => showFinanceReconciliation(schedule, date, original, cents)],
         ["Cette échéance", () => editFinanceOccurrence(event)]];
-    if (!linked && nature === "variable") actions.push(["Importer EDF Tempo", () => importFinanceTempo(event)]);
+    if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Exclure ce mois-ci", () => toggleFinanceOccurrence(event)]);
+    if (!linked && !event.excluded && nature === "variable") actions.push(["Importer EDF Tempo", () => importFinanceTempo(event)]);
     actions.push(["Modifier la règle", () => editFinanceSchedule(schedule)]);
     actions.push(["Retirer", async () => {
       if ([...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule))) {
@@ -350,10 +404,9 @@ function renderFinancePlanner() {
         showToast(error.message);
       }
     }]);
-    const settled = linked && financeDate(linked) <= today;
-    const status = settled ? (budgetIncome(nature) ? "encaissé" : "débité") : linked ? "rapproché" : event.status;
+    const status = budgetChargeStatus(event, linked, today, financeDate);
     const sum = linked ? Number(linked.montant) : cents / 100;
-    calendarRows.push({date, name: schedule.nom, detail: [account?.nom, budgetKinds[nature], euro(sum), status,
+    calendarRows.push({date, name: schedule.nom, icon: schedule.icone || financeCategoryIcon(schedule.categorie), detail: [account?.nom, schedule.categorie ? balancePlainLabel(schedule.categorie) : budgetKinds[nature], euro(sum), status,
       !budgetIncome(nature) && event.personal !== cents ? "Part prévue " + euro(event.personal / 100) : ""].filter(Boolean).join(" · "), actions});
   }
   const listedLinks = new Set(events.map(event => event.key));
@@ -388,6 +441,7 @@ function renderFinancePlanner() {
       previous = row.date;
     }
     plannerRowFinance(dayList, row.name || "Opération", row.detail, row.actions);
+    if (row.icon) dayList.lastElementChild.querySelector("strong").insertAdjacentHTML("afterbegin", balanceIcon(row.icon));
   }
   const recurring = recurringFinance(expenses);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);

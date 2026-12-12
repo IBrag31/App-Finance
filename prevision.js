@@ -26,14 +26,33 @@ function budgetOccurrenceKey(schedule, date) {
   return JSON.stringify([String(schedule.id), date]);
 }
 
+const budgetFrequencies = {ponctuelle: "Ponctuelle", mensuelle: "Mensuelle", trimestrielle: "Trimestrielle",
+  semestrielle: "Semestrielle", annuelle: "Annuelle", personnalisee: "Mois personnalisés"};
+const budgetFrequency = rule => rule.frequence || (rule.mensuelle ? "mensuelle" : "ponctuelle");
+
 function budgetOccurrenceDate(schedule, month) {
-  if (!schedule.mensuelle) return schedule.date.startsWith(month) ? schedule.date : null;
+  const frequency = budgetFrequency(schedule);
+  if (frequency === "ponctuelle") return schedule.date.startsWith(month) ? schedule.date : null;
   if (month < budgetMonth(schedule.date) || (schedule.fin && month > budgetMonth(schedule.fin))) return null;
+  const [year, monthNumber] = month.split("-").map(Number);
+  const [firstYear, firstMonth] = schedule.date.split("-").map(Number);
+  const interval = {mensuelle: 1, trimestrielle: 3, semestrielle: 6, annuelle: 12}[frequency];
+  const distance = (year - firstYear) * 12 + monthNumber - firstMonth;
+  if ((interval && distance % interval) || (frequency === "personnalisee" && !schedule.moisActifs?.includes(monthNumber)) ||
+    schedule.moisExclus?.includes(monthNumber)) return null;
   const lastDay = new Date(month + "-01T00:00:00Z");
   lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
-  const last = lastDay.getUTCDate();
-  const date = month + "-" + String(Math.min(last, Number(schedule.date.slice(8)))).padStart(2, "0");
-  return schedule.fin && date > schedule.fin ? null : date;
+  const day = schedule.jour || Number(schedule.date.slice(8));
+  const date = month + "-" + String(Math.min(lastDay.getUTCDate(), day)).padStart(2, "0");
+  if (date < schedule.date || (schedule.fin && date > schedule.fin)) return null;
+  return date;
+}
+
+function budgetChargeStatus(event, linked, today, dateOf) {
+  if (linked) return dateOf(linked) <= today ? (budgetIncome(event.nature) ? "Encaissée" : "Débitée") : "Rapprochée";
+  if (event.excluded) return "Exclue";
+  if (event.date < today) return event.status === "confirmé" ? "En retard · Confirmée" : "En retard";
+  return event.status === "confirmé" ? "Confirmée" : "À venir";
 }
 
 function budgetPersonal(cents, share) {
@@ -77,7 +96,7 @@ function budgetOccurrences(schedules, from, to, history, label) {
     const start = [budgetMonth(from), budgetMonth(schedule.date)].sort().at(-1);
     const stop = [budgetMonth(to), schedule.fin ? budgetMonth(schedule.fin) : budgetMonth(to)].sort()[0];
     const originals = new Set();
-    if (schedule.mensuelle) {
+    if (budgetFrequency(schedule) !== "ponctuelle") {
       for (let month = start; month <= stop; month = budgetNextMonth(month)) {
         const date = budgetOccurrenceDate(schedule, month);
         if (date) originals.add(date);
@@ -90,17 +109,21 @@ function budgetOccurrences(schedules, from, to, history, label) {
     for (const original of Object.keys(schedule.exceptions || {})) {
       if (budgetOccurrenceDate(schedule, budgetMonth(original)) === original) originals.add(original);
     }
+    const revisions = Object.keys(schedule.revisions || {}).sort();
     for (const original of originals) {
       const override = schedule.exceptions?.[original];
       const date = override?.date || original;
       if (date < from || date > to) continue;
       const nature = budgetKind(schedule);
+      const revision = schedule.revisions?.[revisions.findLast(date => date <= original)];
+      const confirmed = override?.confirmee ?? revision?.confirmee ?? schedule.confirmee;
       const cents = override?.montant != null ? budgetCents(override.montant)
-        : nature === "variable" && !schedule.confirmee && schedule.estimation === "historique"
+        : revision ? budgetCents(revision.montant)
+        : !confirmed && schedule.estimation === "historique"
           ? budgetEstimate(schedule, date, history, label) : budgetCents(schedule.montant);
       events.push({schedule, original, date, nature, cents, key: budgetOccurrenceKey(schedule, original),
-        personal: budgetPersonal(cents, schedule.quotePart),
-        status: override?.confirmee || !override && schedule.confirmee ? "confirmé" : "estimé"});
+        personal: budgetPersonal(cents, schedule.quotePart), excluded: Boolean(override?.exclue),
+        status: confirmed ? "confirmé" : "estimé"});
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
@@ -139,7 +162,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     if (entry.date <= current) real += sign * entry.cents;
   }
   for (const event of occurrences) {
-    if (event.date <= account.date) continue;
+    if (event.excluded || event.date <= account.date) continue;
     const match = linked.get(event.key);
     if (match && match.income === budgetIncome(event.nature)) continue;
     const sign = budgetIncome(event.nature) ? 1 : -1;
@@ -204,7 +227,7 @@ function budgetSalaryCycle(schedules, accountId, day, credits, dateOf) {
   const [year, month] = budgetMonth(day).split("-").map(Number);
   const start = new Date(Date.UTC(year, month - 13, 1)).toISOString().slice(0, 10);
   const end = new Date(Date.UTC(year, month + 12, 0)).toISOString().slice(0, 10);
-  const dates = budgetOccurrences(salaries, start, end, [], () => "").map(event => {
+  const dates = budgetOccurrences(salaries, start, end, [], () => "").filter(event => !event.excluded).map(event => {
     const posted = credits.find(row => row.rapprochement === event.key && String(row.compteId) === String(accountId));
     return (posted && dateOf(posted)) || event.date;
   });
@@ -236,11 +259,28 @@ function validateBudgetSchedule(schedule) {
   if (schedule.objectifId != null && typeof schedule.objectifId !== "string") throw Error("Objectif invalide");
   if (schedule.estimation != null && !["historique", "manuel"].includes(schedule.estimation)) throw Error("Mode d’estimation invalide");
   if (schedule.confirmee != null && typeof schedule.confirmee !== "boolean") throw Error("Statut d’échéance invalide");
+  if (schedule.frequence != null && !Object.hasOwn(budgetFrequencies, schedule.frequence)) throw Error("Fréquence invalide");
+  if (schedule.jour != null && (!Number.isInteger(schedule.jour) || schedule.jour < 1 || schedule.jour > 31)) throw Error("Jour invalide");
+  for (const months of [schedule.moisActifs, schedule.moisExclus]) {
+    if (months != null && (!Array.isArray(months) || months.some(month => !Number.isInteger(month) || month < 1 || month > 12))) {
+      throw Error("Mois de prélèvement invalides");
+    }
+  }
+  if (schedule.frequence === "personnalisee" && !schedule.moisActifs?.some(month => !schedule.moisExclus?.includes(month))) {
+    throw Error("Sélectionnez au moins un mois actif");
+  }
+  if (schedule.revisions != null) {
+    if (typeof schedule.revisions !== "object" || Array.isArray(schedule.revisions)) throw Error("Révisions invalides");
+    for (const [day, rate] of Object.entries(schedule.revisions)) {
+      if (!validDateFinance(day) || !rate || !finiteFinance(rate.montant) || Number(rate.montant) <= 0 ||
+        typeof rate.confirmee !== "boolean") throw Error("Révision de montant invalide");
+    }
+  }
   if (schedule.exceptions == null) return;
   if (typeof schedule.exceptions !== "object" || Array.isArray(schedule.exceptions)) throw Error("Exceptions invalides");
   for (const [original, override] of Object.entries(schedule.exceptions)) {
     if (!validDateFinance(original) || budgetOccurrenceDate(schedule, budgetMonth(original)) !== original || !override || typeof override !== "object" ||
       !validDateFinance(override.date) || !finiteFinance(override.montant) || Number(override.montant) <= 0 ||
-      typeof override.confirmee !== "boolean") throw Error("Exception invalide");
+      typeof override.confirmee !== "boolean" || (override.exclue != null && typeof override.exclue !== "boolean")) throw Error("Exception invalide");
   }
 }

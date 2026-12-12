@@ -5,7 +5,7 @@ function budgetCreditDetails(schedule, expenses, today, dateOf) {
     ...Object.values(schedule.exceptions || {}).map(change => change.date)].sort();
   const linked = new Map(expenses.filter(row => String(row.compteId) === String(schedule.compteId)
     && dateOf(row) && row.rapprochement).map(row => [row.rapprochement, row]));
-  const occurrences = budgetOccurrences([schedule], limits[0], limits.at(-1), [], () => "");
+  const occurrences = budgetOccurrences([schedule], limits[0], limits.at(-1), [], () => "").filter(event => !event.excluded);
   const installments = occurrences.sort((a, b) => a.original.localeCompare(b.original)).map((event, index) => {
     const transaction = linked.get(event.key);
     const paid = Boolean(transaction && dateOf(transaction) <= today);

@@ -142,19 +142,28 @@ function renderContinuityExpenses() {
   form.elements.category.value = categories.includes(category) ? category : "";
   const month = form.elements.month.value || getMoisBudget();
   form.elements.month.value = month;
+  renderFinanceExpenseSummary(month, available);
+  for (const button of document.querySelectorAll("[data-expense-type]"))
+    button.setAttribute("aria-pressed", String(button.dataset.expenseType === form.elements.type.value));
+  const today = getDateAujourdhui();
   const rows = available.filter(row => {
+    const date = financeDate(row);
+    const status = !date ? "undated" : date > today ? "future" : "debit";
+    const payment = row.type === "CB" || row.carte ? "card" : "other";
     const period = financeExpensePeriod(row);
     return (form.elements.period.value === "all" || (form.elements.period.value === "undated" ? !financeDate(row) : period === month)) &&
       (!form.elements.account.value || (form.elements.account.value === "unassigned" ? !row.compteId : sameFinanceId(row.compteId, form.elements.account.value))) &&
       (!form.elements.category.value || row.categorie === form.elements.category.value) &&
-      (!form.elements.type.value || row.type === form.elements.type.value);
+      (!form.elements.type.value || (form.elements.type.value === "CB" ? row.type === "CB" : financeExpenseNature(row) === form.elements.type.value)) &&
+      (!form.elements.payment.value || payment === form.elements.payment.value) &&
+      (!form.elements.status.value || status === form.elements.status.value);
   }).sort((a, b) => String(financeDate(b)).localeCompare(String(financeDate(a))));
   list.replaceChildren();
   if (!rows.length) plannerRowFinance(list, "Aucune dépense pour ces filtres", "", []);
   const counts = new Map();
   for (const row of rows) {
     const date = financeDate(row);
-    const kind = row.type === "CB" ? "Carte" : budgetKinds[row.type] || "Dépense";
+    const kind = [budgetKinds[financeExpenseNature(row)] || "Non classée", row.type === "CB" ? "Carte" : ""].filter(Boolean).join(" · ");
     const state = date ? (date <= getDateAujourdhui() ? "Débit enregistré" : "À venir") :
       row.type === "fixe" ? "Référence de charge sans débit daté" : "Historique sans date de débit";
     const category = row.categorie || "Autre";
@@ -260,4 +269,36 @@ function editBalanceObjectives() {
     }
     await financeStore.write(patch);
   });
+}
+
+const financeExpenseNature = row => row.type === "CB" ? row.nature || "" : row.type;
+const financeExpenseFixed = row => ["fixe", "recurrente", "credit"].includes(financeExpenseNature(row));
+
+function selectExpenseNature(type) {
+  document.getElementById("balance-expense-filters").elements.type.value = type;
+  renderContinuityExpenses();
+}
+
+function renderFinanceExpenseSummary(month, rows) {
+  const today = getDateAujourdhui();
+  const actual = rows.filter(row => financeDate(row)?.startsWith(month) && financeDate(row) <= today);
+  const gross = actual.reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const fixed = actual.filter(financeExpenseFixed).reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const variable = actual.filter(row => ["variable", "courante", "exceptionnelle"].includes(financeExpenseNature(row)))
+    .reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const personal = actual.filter(row => row.commun).reduce((sum, row) => sum + budgetCents(budgetExpenseAmount(row)), 0);
+  const linked = new Set(rows.map(row => row.rapprochement));
+  const history = budgetActualRows([], rows, financeDate).filter(row => row.date <= today);
+  const events = budgetOccurrences(financeSchedules(), month + "-01", monthControlsFinance(month).end, history, financeLabel);
+  const expected = events.filter(event => !event.excluded && !budgetIncome(event.nature) && !linked.has(event.key))
+    .reduce((sum, event) => sum + event.cents, 0) +
+    rows.filter(row => financeDate(row)?.startsWith(month) && financeDate(row) > today).reduce((sum, row) => sum + budgetCents(row.montant), 0);
+  const summary = document.getElementById("balance-expense-summary");
+  summary.innerHTML = [["Débits enregistrés", gross], ["Fixes et récurrents", fixed],
+    ["Variables et courants", variable], ["Part personnelle des dépenses communes", personal], ["Prévues restant à débiter", expected]]
+    .map(([label, amount]) => `<div><span>${label}</span><strong>${balanceMoney(amount)}</strong></div>`).join("");
+  const bar = document.getElementById("balance-expense-bar");
+  bar.hidden = !gross || balanceState.masked;
+  bar.innerHTML = gross > 0 ? [fixed, variable, gross - fixed - variable]
+    .map(value => `<span style="flex: ${Math.max(0, value)}"></span>`).join("") : "";
 }

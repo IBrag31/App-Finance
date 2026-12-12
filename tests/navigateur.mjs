@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v7") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -207,10 +207,10 @@ try {
     form.requestSubmit();
     await financeStore.settled();
     check(financeSchedules().find(row => row.id === variable.id).exceptions["2026-02-11"].montant === 68, "exception enregistrée");
-    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-calendar").textContent.includes("confirmé"); attempt++) {
+    for (let attempt = 0; attempt < 30 && !document.getElementById("finance-calendar").textContent.includes("Confirmée"); attempt++) {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
-    check(document.getElementById("finance-calendar").textContent.includes("confirmé"), "statut visible");
+    check(document.getElementById("finance-calendar").textContent.includes("Confirmée"), "statut visible");
     const envelope = JSON.parse(await encryptFinance(financeStore.snapshot(), "séance de test prévision"));
     const decoded = await decryptFinance(envelope, "séance de test prévision");
     check(JSON.parse(decoded.finance_echeances).find(row => row.id === variable.id).exceptions["2026-02-11"].date
@@ -233,7 +233,7 @@ try {
     const account = financeAccounts()[0];
     document.querySelector("[aria-labelledby=finance-credits-title] .finance-panel-heading button").click();
     const form = document.getElementById("finance-planner-form");
-    check(form.elements.nature.value === "credit" && form.elements.mensuelle.checked, "formulaire prérempli");
+    check(form.elements.nature.value === "credit" && form.elements.frequence.value === "mensuelle", "formulaire prérempli");
     form.elements.nom.value = "Financement test";
     form.elements.compteId.value = String(account.id);
     form.elements.montant.value = "55";
@@ -316,7 +316,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v6"), "cache bêta");
+      check(await caches.has("financeplus-beta-v7"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -651,6 +651,43 @@ try {
         window.showToast = originalToast;
         closeModal();
       }
+    `);
+
+    await browserTest("dépense planifiée, calendrier actualisé, exclusion et rétablissement", `
+      const before = financeStore.snapshot();
+      const originalMonth = getMoisBudget();
+      const account = financeAccounts()[0];
+      const future = budgetDateOffset(getDateAujourdhui(), 2);
+      openAddDepense();
+      document.getElementById("depenseNom").value = "Charge fixe fictive 3E";
+      document.getElementById("depenseMontant").value = "7.89";
+      document.getElementById("typeDepense").value = "fixe";
+      document.getElementById("finance-transaction-account").value = String(account.id);
+      document.getElementById("finance-transaction-date").value = future;
+      document.getElementById("btnValidateDepense").click();
+      const form = document.getElementById("finance-planner-form");
+      check(form.elements.nom.value === "Charge fixe fictive 3E", "saisie réutilisée");
+      form.requestSubmit();
+      for (let attempt = 0; attempt < 50 && !financeSchedules().some(row => row.nom.includes("3E")); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      await financeStore.settled();
+      check(!window.depensesDetail.some(row => row.nom.includes("3E")), "aucun faux débit");
+      selectBalanceMonth(future.slice(0, 7));
+      const entry = () => [...document.querySelectorAll("#finance-calendar details li")].find(row => row.textContent.includes("Charge fixe fictive 3E"));
+      const button = label => [...entry().querySelectorAll("button")].find(control => control.textContent === label);
+      check(entry(), "calendrier renseigné");
+      const schedule = financeSchedules().find(row => row.nom.includes("3E"));
+      const through = monthControlsFinance(future.slice(0, 7)).end;
+      const project = () => financeProjection(account, through, financeSchedules(), window.revenusDetail, window.depensesDetail).forecast;
+      const baseline = project();
+      button("Exclure ce mois-ci").click();
+      for (let attempt = 0; attempt < 50 && !button("Rétablir"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      check(entry().textContent.includes("Exclue") && project() === baseline + 789, "trace et prévision hors exclusion");
+      button("Rétablir").click();
+      for (let attempt = 0; attempt < 50 && !button("Exclure ce mois-ci"); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+      check(project() === baseline && !financeSchedules().find(row => row.id === schedule.id).exceptions[future], "rétablissement");
+      await financeStore.restore(financeStore.snapshot(), before);
+      selectBalanceMonth(originalMonth);
+      closeModal();
     `);
 
     await browserTest("navigation sur les modules historiques et le menu Plus", `

@@ -143,26 +143,17 @@ content="Balance Beta">
 </div>
 
 <div class="section" id="section-comptes"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Comptes</h1></header>
-  <div class="balance-menu balance-flow-actions">
+  <header class="balance-heading"><h1 tabindex="-1">Comptes</h1><button class="balance-button" onclick="editFinanceAccount()">Ajouter un compte</button></header>
+  <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes bancaires"></ul>
+  <section class="finance-panel"><h2>Gestion financière</h2><div class="balance-menu balance-flow-actions">
     <button type="button" onclick="showSection('revenus')">Revenus</button>
     <button type="button" onclick="showSection('depenses')">Dépenses et imports</button>
+    <button type="button" onclick="document.getElementById('balance-transfers-title').scrollIntoView(); document.getElementById('balance-transfers-title').focus()">Virements</button>
     <button type="button" onclick="showFinanceSalarySplit()">Répartir le salaire</button>
-  </div>
-  <div class="finance-planner">      <section class="finance-panel finance-balances" aria-labelledby="finance-balances-title">
-        <div class="finance-panel-heading"><h2 id="finance-balances-title">Solde prévisionnel</h2>
-          <button type="button" onclick="editFinanceAccount()">Ajouter un compte</button></div>
-        <p>Solde bancaire, budget libre et projections du compte.</p>
-        <div class="balance-account-table">
-          <table><caption class="balance-sr">Soldes et projections par compte</caption>
-            <thead><tr><th scope="col">Compte</th><th scope="col">Réel</th><th scope="col">Fin du mois</th><th scope="col">Budget libre</th><th scope="col">Fin d’année</th></tr></thead>
-            <tbody id="balance-account-rows"></tbody>
-          </table>
-        </div>
-        <ul class="finance-list" id="finance-balances"></ul>
-      </section>
+  </div></section>
+  <div class="finance-planner">
       <section class="finance-panel" aria-labelledby="balance-transfers-title">
-        <div class="finance-panel-heading"><h2 id="balance-transfers-title">Virements internes</h2>
+        <div class="finance-panel-heading"><h2 id="balance-transfers-title" tabindex="-1">Virements internes</h2>
           <button type="button" onclick="editFinanceTransfer()">Nouveau virement</button></div>
         <ul class="finance-list" id="balance-transfers"></ul>
       </section>
@@ -228,18 +219,22 @@ content="Balance Beta">
 <!-- ========================= -->
 
 <div class="section" id="section-revenus"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Revenus</h1><button type="button" class="balance-button" onclick="openAddRevenu()">Ajouter</button></header>
-  <div class="balance-calendar-tools">
-    <button class="balance-button" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
-    <input id="balance-income-month" type="month" aria-label="Mois budgétaire des revenus" onchange="selectBalanceMonth(this.value)">
-    <button class="balance-button" type="button" aria-label="Mois suivant" onclick="changerMois(1)">›</button>
-    <label><input id="balance-income-history" type="checkbox" onchange="renderRevenusPage()"> Tout l’historique</label>
-  </div>
-  <div class="cards-grid three balance-metrics">
-    <div class="card"><h2>Mois budgétaire</h2><small id="moisActuelLabel"></small><strong id="revenusMois"></strong></div>
-    <div class="card"><h2>Objectif mensuel</h2><strong id="balance-income-target"></strong></div>
-    <div class="card"><h2>Historique total</h2><strong id="revenusPage"></strong></div>
-  </div>
+  <header class="balance-heading"><h1 tabindex="-1">Revenus</h1></header>
+  <section class="finance-panel balance-income-summary">
+    <div class="balance-calendar-tools">
+      <button class="balance-button" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
+      <h2 id="moisActuelLabel">Mois budgétaire</h2>
+      <button class="balance-button" type="button" aria-label="Mois suivant" onclick="changerMois(1)">›</button>
+    </div>
+    <strong class="balance-hero-total" id="revenusMois"></strong>
+    <p id="balance-income-target"></p>
+    <progress id="balance-income-progress" max="100" aria-label="Progression de l’objectif de revenus" hidden></progress>
+    <details><summary>Filtres et historique</summary>
+      <input id="balance-income-month" type="month" aria-label="Mois budgétaire des revenus" onchange="selectBalanceMonth(this.value)">
+      <label><input id="balance-income-history" type="checkbox" onchange="renderRevenusPage()"> Tout l’historique</label>
+      <p>Total historique <strong id="revenusPage"></strong></p>
+    </details>
+  </section>
   <section class="finance-panel"><h2>Revenus enregistrés</h2><ul class="finance-list" id="revenusList"></ul></section>
 </div></div>
 
@@ -250,91 +245,29 @@ content="Balance Beta">
 <div class="section" id="section-depenses">
   <div class="section-scroll">
 
-    <div class="page-header revenus-header">
-      <button
-  class="back-btn-liquid"
-  onclick="showSection('comptes')" aria-label="Retour aux comptes"
->
-  ‹
-</button>
-      <h1>Dépenses</h1>
-      <button onclick="openAddDepense()" class="add-btn">+</button>
-    </div>
-    
-    <button
-  class="action-btn-liquid"
-  onclick="importTransactionsCB()"
->
-    Importer des opérations
-</button>
-
-    <!-- GRID -->
-    <div class="cards-grid revenus-grid">
-
-      <!-- FIXES -->
-      <div class="card small-card revenus-small clickable"
-           onclick="showSection('depenses-fixes')">
-        <h3>Fixes</h3>
-        <div id="totalFixesPage">0 €</div>
-      </div>
-
-      <!-- VARIABLES -->
-      <div class="card small-card revenus-small clickable"
-           onclick="showSection('depenses-variables')">
-        <h3>Variables</h3>
-        <div id="totalVariablesPage">0 €</div>
-      </div>
-      
-     <!-- CB -->
-
-<div
-  class="card small-card revenus-small clickable"
-  onclick="showSection('depenses-cb')"
->
-
-  <h3>Carte et Apple Pay</h3>
-
-  <div id="totalCBPage">
-    0 €
-  </div>
-
-</div>
-
-<!-- TOTAL -->
-
-<div
-  class="card small-card revenus-small"
->
-
-  <h3>Dépenses enregistrées</h3>
-
-  <div id="depensesTotalPage">
-    0 €
-  </div>
-
-  <div class="depenses-communes-total">
-
-    <span>Communes</span>
-
-    <strong id="depensesCommunesPage">
-      0 €
-    </strong>
-
-  </div>
-
-</div>
-
-</div>
-
+    <header class="balance-heading"><h1 tabindex="-1">Dépenses</h1>
+      <button class="balance-button" type="button" onclick="importTransactionsCB()">Importer</button></header>
+    <section class="finance-panel"><h2>Dépenses du mois</h2>
+      <div class="balance-figure-grid" id="balance-expense-summary"></div>
+      <div class="balance-expense-bar" id="balance-expense-bar" aria-hidden="true"></div>
+    </section>
 <section class="finance-panel">
-  <h2>Explorer les dépenses</h2>
+  <h2>Transactions</h2>
+  <div class="balance-inline-actions" id="balance-quick-expenses">
+    <button type="button" data-expense-type="" aria-pressed="true" onclick="selectExpenseNature('')">Toutes</button>
+    <button type="button" data-expense-type="fixe" aria-pressed="false" onclick="selectExpenseNature('fixe')">Fixes</button>
+    <button type="button" data-expense-type="variable" aria-pressed="false" onclick="selectExpenseNature('variable')">Variables</button>
+  </div>
+  <details><summary>Filtres complémentaires</summary>
   <form id="balance-expense-filters" class="balance-filters" onchange="renderContinuityExpenses()" onsubmit="return false">
     <label>Période <select name="period"><option value="month">Mois sélectionné</option><option value="all">Tout l’historique</option><option value="undated">Sans date de débit</option></select></label>
     <label>Mois <input name="month" type="month"></label>
     <label>Compte <select name="account"></select></label>
     <label>Catégorie <select name="category"></select></label>
     <label>Type <select name="type"><option value="">Tous les types</option><option value="fixe">Fixe</option><option value="variable">Variable</option><option value="recurrente">Récurrente</option><option value="courante">Courante</option><option value="exceptionnelle">Exceptionnelle</option><option value="CB">Carte et Apple Pay</option></select></label>
-  </form>
+    <label>Moyen <select name="payment"><option value="">Tous</option><option value="card">Carte et Apple Pay</option><option value="other">Autres ou non renseignés</option></select></label>
+    <label>Statut <select name="status"><option value="">Tous</option><option value="debit">Datée et passée</option><option value="future">Datée et future</option><option value="undated">Sans date</option></select></label>
+  </form></details>
   <ul id="balance-expense-list" class="finance-list"></ul>
 </section>
 <!-- 📊 STATS CATEGORIES -->

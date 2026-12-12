@@ -55,8 +55,9 @@ function renderRevenusPage() {
   if (!rows.length) plannerRowFinance(list, "Aucun revenu pour cette période", "", []);
   for (const row of rows) {
     const account = financeAccounts().find(item => sameFinanceId(item.id, row.compteId));
-    plannerRowFinance(list, row.nom || "Revenu", "", [["Modifier", () => modifierRevenu(row)]]);
+    plannerRowFinance(list, row.nom || "Revenu", "", [["Ouvrir", () => modifierRevenu(row)]]);
     const entry = list.lastElementChild.firstElementChild;
+    entry.querySelector("strong").insertAdjacentHTML("afterbegin", balanceIcon("wallet"));
     const primary = document.createElement("p");
     primary.className = "balance-income-primary";
     const amount = document.createElement("strong");
@@ -84,7 +85,12 @@ function renderRevenusPage() {
   setText("revenusPage", euro(getTotalRevenus()));
   setText("moisActuelLabel", formatMois(month));
   const objective = Number(financeStore.getItem("objectifRevenus") || 0);
-  setText("balance-income-target", objective ? euro(objective) : "Non défini");
+  const metric = balanceObjectiveProgress(getRevenusDuMois(month), objective);
+  setText("balance-income-target", objective ? "Objectif " + euro(objective) +
+    (balanceState.masked ? "" : " · " + metric.percent + " %") : "Objectif non défini");
+  const progress = document.getElementById("balance-income-progress");
+  progress.hidden = !objective || balanceState.masked;
+  progress.value = metric.progress;
 }
 
 function openAddRevenu() {

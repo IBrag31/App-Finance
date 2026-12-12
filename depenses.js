@@ -356,7 +356,7 @@ setText(
 // AJOUT
 // =========================
 
-function validerDepense(){
+async function validerDepense(){
 
   const nom =
     document
@@ -406,30 +406,25 @@ document
   const bankFields = readTransactionFieldsFinance(null, false);
   if (!bankFields) return;
 
-  // ajout
-  window.depensesDetail.push({
-
-  id: financeId(),
-
-  nom,
-
-  montant:
-    Math.round(montant * 100) / 100,
-
-  ...bankFields,
-
-  mois: bankFields.date.slice(0, 7),
-
-  type,
-
-  categorie,
-
-  commun,
-  quotePart
-
-});
-
-  saveAll();
+  const planifier = document.getElementById("depensePlanifier").checked || bankFields.date > getDateAujourdhui();
+  if (planifier) {
+    if (!bankFields.compteId) { showToast("Sélectionnez le compte à débiter."); return; }
+    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart}, type);
+    return;
+  }
+  const link = document.getElementById("depenseEcheance").value;
+  if (link && window.depensesDetail.some(row => row.rapprochement === link)) {
+    showToast("Cette échéance est déjà rapprochée.");
+    return;
+  }
+  const transaction = {id: financeId(), nom, montant: budgetCents(montant) / 100, ...bankFields,
+    mois: bankFields.date.slice(0, 7), type, categorie, commun, quotePart, ...(link ? {rapprochement: link} : {})};
+  try {
+    await financeStore.write({depensesDetail: JSON.stringify([...window.depensesDetail, transaction])});
+  } catch (error) {
+    showToast(error.message);
+    return;
+  }
 
   refreshApp();
 
@@ -515,6 +510,8 @@ function openAddDepense(){
 
     <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
     ${transactionFieldsFinance(null, false)}
+    <label><input id="depensePlanifier" type="checkbox"> Créer une règle à partir de cette dépense prévue</label>
+    <label>Rapprocher un débit déjà constaté <select id="depenseEcheance" class="modal-input"><option value="">Aucune échéance associée</option></select></label>
 
     <button
       id="btnValidateDepense"
@@ -524,6 +521,26 @@ function openAddDepense(){
     </button>
 
   `);
+
+  const selector = document.getElementById("depenseEcheance");
+  const account = document.getElementById("finance-transaction-account");
+  const date = document.getElementById("finance-transaction-date");
+  const amount = document.getElementById("depenseMontant");
+  const sync = () => {
+    const linked = new Set(window.depensesDetail.map(row => row.rapprochement));
+    selector.replaceChildren(new Option("Aucune échéance associée", ""));
+    if (!validDateFinance(date.value) || !account.value || !finiteFinance(amount.value)) return;
+    const rules = financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)) && rule.compteId === account.value);
+    const history = budgetActualRows([], financeExternal(window.depensesDetail), financeDate);
+    for (const event of budgetOccurrences(rules, budgetDateOffset(date.value, -5), budgetDateOffset(date.value, 5), history, financeLabel)) {
+      if (!event.excluded && !linked.has(event.key) &&
+        (event.cents === budgetCents(amount.value) || event.schedule.estimation === "historique" || event.nature === "variable")) {
+        selector.add(new Option(event.date + " · " + event.schedule.nom, event.key));
+      }
+    }
+  };
+  for (const field of [account, date, amount]) field.addEventListener("input", sync);
+  sync();
 
   // focus auto iPhone
   setTimeout(() => {
@@ -573,7 +590,9 @@ function modifierDepense(index){
 
     ${
   depense.type === "CB"
-    ? ""
+    ? `<label>Nature de la dépense carte <select id="editDepenseNature" class="modal-input">
+       <option value="">Non classée</option>${["fixe", "variable", "recurrente", "courante", "exceptionnelle"].map(key =>
+         `<option value="${key}" ${depense.nature === key ? "selected" : ""}>${budgetKinds[key]}</option>`).join("")}</select></label>`
     : `
 
       <select
@@ -739,6 +758,7 @@ function modifierDepense(index){
     Math.round(nouveauMontant * 100) / 100,
 
   type: nouveauType,
+  ...(nouveauType === "CB" ? {nature: document.getElementById("editDepenseNature")?.value || ""} : {}),
 
   categorie: nouvelleCategorie,
 

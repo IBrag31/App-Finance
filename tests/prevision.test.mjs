@@ -205,3 +205,34 @@ test("validation des liens et compatibilité des sauvegardes enrichies", () => {
   assert.throws(() => validateFinance({finance_virements: JSON.stringify([{...transfer, source: "b"}])}), /invalide/);
   assert.throws(() => validateFinance({finance_virements: JSON.stringify([{...transfer, credite: true, debite: false}])}), /invalide/);
 });
+
+test("fréquences, jours courts, années bissextiles et plusieurs années", () => {
+  const events = (fields, through = "2028-03-31") => Array.from(
+    budgetOccurrences([rule(fields)], "2026-01-01", through, [], label), row => row.original);
+  const monthly = events({frequence: "mensuelle", jour: 31});
+  assert.equal(monthly.length, 27);
+  assert.ok(monthly.includes("2026-02-28") && monthly.includes("2028-02-29") && monthly.includes("2027-04-30"));
+  assert.deepEqual(events({frequence: "trimestrielle"}, "2026-12-31"), ["2026-01-31", "2026-04-30", "2026-07-31", "2026-10-31"]);
+  assert.deepEqual(events({frequence: "semestrielle"}, "2026-12-31"), ["2026-01-31", "2026-07-31"]);
+  assert.deepEqual(events({frequence: "annuelle"}, "2027-12-31"), ["2026-01-31", "2027-01-31"]);
+  assert.deepEqual(events({frequence: "personnalisee", moisActifs: [2, 4, 12], moisExclus: [12]}, "2026-12-31"),
+    ["2026-02-28", "2026-04-30"]);
+});
+
+test("exclusion ponctuelle, rétablissement, régularisation et révision des suivantes", () => {
+  const charge = rule({nature: "fixe", frequence: "mensuelle", montant: 100, quotePart: 50,
+    exceptions: {"2026-01-31": {date: "2026-01-31", montant: 100, exclue: true, confirmee: false},
+      "2026-02-28": {date: "2026-02-28", montant: 175, confirmee: true}},
+    revisions: {"2026-03-31": {montant: 200, confirmee: true}}});
+  const result = project({schedules: [charge], through: "2026-04-30"});
+  assert.equal(result.occurrences[0].excluded, true);
+  assert.equal(result.forecast, 42500);
+  assert.equal(result.free, 71250);
+  const restored = project({schedules: [{...charge, exceptions: {"2026-02-28": charge.exceptions["2026-02-28"]}}],
+    through: "2026-04-30"});
+  assert.equal(restored.forecast, 32500);
+  const actualExpense = row("2026-03-31", 130, {commun: true, rapprochement: budgetOccurrenceKey(charge, "2026-03-31")});
+  const reconciled = project({schedules: [charge], expenses: [actualExpense], through: "2026-04-30"});
+  assert.equal(reconciled.forecast, 49500);
+  assert.equal(actualExpense.montant, 130);
+});

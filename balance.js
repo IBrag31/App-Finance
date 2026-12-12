@@ -119,18 +119,30 @@ function renderBalanceUpcoming(today, schedules, credits, expenses) {
   const list = document.getElementById("balance-upcoming");
   list.replaceChildren();
   const actual = budgetActualRows(credits, expenses, financeDate);
-  const linked = new Set(actual.filter(row => row.date <= today).map(row => row.link));
+  const linked = new Map(actual.filter(row => row.link).map(row => [row.link, row]));
+  const accounts = financeAccounts();
+  const end = budgetDateOffset(today, 90);
+  const recent = budgetDateOffset(today, -30);
   const events = budgetOccurrences(schedules.filter(rule => balanceAccountMatches(rule.compteId)),
-    today, budgetDateOffset(today, 90), actual.filter(row => row.date <= today), financeLabel)
-    .filter(event => !budgetIncome(event.nature) && !linked.has(event.key));
+    recent, end, actual.filter(row => row.date <= today), financeLabel)
+    .filter(event => !budgetIncome(event.nature) && !event.excluded && !linked.has(event.key) &&
+      event.date > (accounts.find(row => String(row.id) === event.schedule.compteId)?.date || ""))
+    .map(event => ({date: event.date, title: event.schedule.nom, cents: event.cents, category: event.schedule.categorie,
+      account: event.schedule.compteId, icon: event.schedule.icone, state: budgetChargeStatus(event, null, today, financeDate)}));
+  for (const row of actual) if (!row.income && !row.link && row.date > today && row.date <= end && balanceAccountMatches(row.account)) {
+    events.push({date: row.date, title: row.name, cents: row.cents, account: row.account, category: row.row.categorie, state: "À venir"});
+  }
   if (!events.length) plannerRowFinance(list, "Aucun prélèvement dans les 90 prochains jours", "", []);
-  for (const event of events.slice(0, 4)) {
-    plannerRowFinance(list, event.schedule.nom, balanceDateLabel(event.date) + " · " + balanceMoney(event.cents),
+  for (const event of events.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)) {
+    const name = accounts.find(row => String(row.id) === String(event.account))?.nom;
+    plannerRowFinance(list, event.title, [balanceDateLabel(event.date), balanceMoney(event.cents),
+      event.category && balancePlainLabel(event.category), name, event.state].filter(Boolean).join(" · "),
       [["Voir", () => {
         selectBalanceMonth(event.date.slice(0, 7));
         showSection("calendrier");
         document.getElementById("balance-day-" + event.date)?.setAttribute("open", "");
       }]]);
+    list.lastElementChild.querySelector("strong").insertAdjacentHTML("afterbegin", balanceIcon(event.icon || financeCategoryIcon(event.category)));
   }
 }
 

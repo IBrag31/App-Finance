@@ -53,6 +53,9 @@ function validateFinance(data) {
           && !finiteFinance(row.montant)) throw Error("Montant manquant : " + key);
         if (key === "finance_comptes" && (typeof row.nom !== "string" || (row.solde == null ? row.propriete !== "joint" : !finiteFinance(row.solde))
           || !validDateFinance(row.date))) throw Error("Compte invalide");
+        if (["finance_foyers", "finance_participations", "finance_comptes", "finance_virements"].includes(key)) {
+          validateFinanceRevision(row);
+        }
         if (key === "finance_foyers") validateFinanceHousehold(row);
         if (key === "finance_participations") validateFinanceContribution(row);
         if (key === "finance_comptes" && (row.propriete != null && !["joint", "personnel"].includes(row.propriete) ||

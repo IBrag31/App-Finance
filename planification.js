@@ -126,12 +126,12 @@ function editFinanceAccount(account, jointDefault = false) {
       const first = data.get("owner").trim(), second = data.get("partner").trim();
       const part = budgetCents(data.get("part"));
       if (!first || !second || data.get("part") === "" || part < 0 || part > 10000) throw Error("Renseignez les deux participants et leur répartition.");
-      const ownerId = owner?.id || financeId();
-      const group = financeRecordRevision(foyer, ownerId, {id: foyer?.id || financeId(), proprietaireId: ownerId,
+      const ownerId = owner?.id || financeHouseholds()[0]?.proprietaireId || financeId();
+      const group = financeRecordRevision(foyer, ownerId, {id: foyer?.id || financeId(), proprietaireId: ownerId, espacePersonnelId: "personnel:" + ownerId,
         participants: [{id: ownerId, nom: first, part}, {id: partner?.id || financeId(), nom: second, part: 10000 - part}]});
       validateFinanceHousehold(group);
-      Object.assign(updated, {espaceId: group.id, banque: data.get("banque").trim(),
-        seuil: Number(data.get("seuil") || 0), decouvert: Number(data.get("decouvert") || 0)});
+      Object.assign(updated, financeRecordRevision(account, ownerId, {...updated, espaceId: group.id, banque: data.get("banque").trim(),
+        seuil: Number(data.get("seuil") || 0), decouvert: Number(data.get("decouvert") || 0)}));
       patch.finance_foyers = JSON.stringify([...financeHouseholds().filter(item => item.id !== group.id), group]);
     }
     patch.finance_comptes = JSON.stringify(account ? accounts.map(item => item.id === account.id ? updated : item) : [...accounts, updated]);

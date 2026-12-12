@@ -119,7 +119,7 @@ function mergeFinance(current, incoming) {
         }
       }
       if (row?.id != null && ids.has(String(row.id))) {
-        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
+        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_foyers", "finance_participations", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
           conflicts++;
           continue;
         }
@@ -128,6 +128,7 @@ function mergeFinance(current, incoming) {
         conflicts++;
       }
       if (key === "finance_virements" && rows.some(existing =>
+        (row.participationKey && row.participationKey === existing.participationKey) ||
         (row.debitId && (row.debitId === existing.debitId || row.debitId === existing.creditId)) ||
         (row.creditId && (row.creditId === existing.debitId || row.creditId === existing.creditId)))) {
         conflicts++;

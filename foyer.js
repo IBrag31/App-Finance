@@ -23,10 +23,27 @@ function validateFinanceContribution(row) {
   validateBudgetSchedule(row);
 }
 
+function validateFinanceRevision(row) {
+  if (row.revision != null && (!Number.isSafeInteger(row.revision) || row.revision < 1) ||
+    [row.auteurId, row.creeLe, row.modifieLe].some(value => value != null && typeof value !== "string")) {
+    throw Error("Métadonnées de révision invalides.");
+  }
+}
+
 function financeRecordRevision(previous, author, fields) {
   const now = new Date().toISOString();
   return {...previous, ...fields, creeLe: previous?.creeLe || now, modifieLe: now,
     revision: (previous?.revision || 0) + 1, ...(author ? {auteurId: author} : {})};
+}
+
+// Projection locale de l’apport réservé au foyer. L’origine bancaire reste dans le journal privé.
+function financeHouseholdContribution(entry) {
+  const {event, transfer} = entry;
+  return {id: event.key, espaceId: transfer.espaceId, participantId: transfer.participantId,
+    credit: transfer.credit, montant: transfer.montant, credite: transfer.credite,
+    statut: event.excluded ? "Exclue" : transfer.credite ? "Réalisée" : transfer.debite ? "Débit constaté" :
+      transfer.confirmee || event.status === "confirmé" ? "Confirmée" : "Prévue",
+    creeLe: transfer.creeLe, modifieLe: transfer.modifieLe, revision: transfer.revision, auteurId: transfer.auteurId};
 }
 
 function financeContributionEntries(rules, transfers, from, through) {
@@ -203,11 +220,11 @@ function showFinanceJoint(account) {
     ["Calendrier commun", () => { closeModal(); selectBalanceAccount(String(account.id)); showSection("calendrier"); }]]);
   const contributions = document.getElementById("joint-contributions");
   const entries = financeContributionEntries(rules, financeTransfers(), month + "-01", end);
-  for (const {event, transfer} of entries) {
-    const state = event.excluded ? "Exclue" : transfer.credite ? "Réalisée" : transfer.debite ? "Débit constaté" :
-      transfer.confirmee || event.status === "confirmé" ? "Confirmée" : "Prévue";
+  for (const entry of entries) {
+    const {event, transfer} = entry;
+    const shared = financeHouseholdContribution(entry);
     const label = group?.participants.find(person => person.id === event.schedule.participantId)?.nom || event.schedule.nom;
-    plannerRowFinance(contributions, label, [money(budgetCents(transfer.montant)), balanceFormatDate(transfer.credit), state].join(" · "),
+    plannerRowFinance(contributions, label, [money(budgetCents(shared.montant)), balanceFormatDate(shared.credit), shared.statut].join(" · "),
       [["Occurrence", () => editFinanceContributionOccurrence(account, {event, transfer})]]);
   }
   const total = entries.filter(row => !row.event.excluded).reduce((sum, row) => sum + budgetCents(row.transfer.montant), 0);

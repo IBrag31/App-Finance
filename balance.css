@@ -513,3 +513,11 @@ html:has(body.theme-light) { background: var(--balance-light-bg); color-scheme: 
 .balance-savings-details .balance-inline-actions { flex-wrap: wrap; }
 #balance-savings-goal .balance-objective-progress { margin-block: .6rem; }
 .balance-lep-card .balance-action-grid .balance-category-icon { color: var(--balance-gold); }
+
+.balance-joint-dashboard { display: grid; gap: .75rem; }
+.balance-joint-dashboard .finance-list > li { flex-wrap: wrap; }
+.balance-joint-dashboard h2 { margin-bottom: .35rem; }
+.balance-joint-dashboard .finance-list button { min-height: var(--balance-touch); }
+:is(#finance-personal-title, #finance-joint-title) { font-size: var(--balance-card-heading-size); margin-bottom: .5rem; }
+#finance-joint-title svg { color: #806737; }
+body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }

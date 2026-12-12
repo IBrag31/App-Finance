@@ -88,7 +88,7 @@ function financePlannerForm(title, body, save) {
   };
 }
 
-function editFinanceAccount(account) {
+function editFinanceAccount(account, jointDefault = false) {
   const usages = Object.entries(financeAccountRoles).map(([key, label]) =>
     `<option value="${key}" ${(account?.usage || "courant") === key ? "selected" : ""}>${label}</option>`).join("");
   const foyer = financeHousehold(account);
@@ -97,7 +97,7 @@ function editFinanceAccount(account) {
   financePlannerForm(account ? "Modifier le compte" : "Ajouter un compte", `
     <label>Nom <input class="modal-input" name="nom" maxlength="80" required value="${escapeFinance(account?.nom)}"></label>
     <label>Propriété <select class="modal-input" name="propriete"><option value="personnel">Compte personnel</option>
-      <option value="joint" ${financeJoint(account) ? "selected" : ""}>Compte joint</option></select></label>
+      <option value="joint" ${financeJoint(account) || jointDefault ? "selected" : ""}>Compte joint</option></select></label>
     <label>Usage <select class="modal-input" name="usage">${usages}</select></label>
     <label>Solde de fin de journée (€) <input class="modal-input" name="solde" type="number" step="0.01" value="${escapeFinance(account?.solde)}"></label>
     <label>Date du solde <input class="modal-input" name="date" type="date" required value="${account?.date || getDateAujourdhui()}"></label>
@@ -571,13 +571,16 @@ function renderFinancePlanner() {
   renderFinanceFlows(accounts);
   const credits = financeExternal(window.revenusDetail), expenses = financeExternal(window.depensesDetail);
   const balances = document.getElementById("finance-balances");
+  const jointBalances = document.getElementById("finance-joint-balances");
   const repeats = document.getElementById("finance-recurring");
   const scenarioLabel = document.getElementById("finance-scenario-status");
   balances.replaceChildren();
+  jointBalances.replaceChildren();
   repeats.replaceChildren();
   scenarioLabel.textContent = financeScenario ? "Simulation active pour " + balanceFormatDate(financeScenario.date) + " · " +
     balanceMoney(financeScenario.cents) : "";
-  if (!accounts.length) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
+  if (!accounts.some(financeJoint)) plannerRowFinance(jointBalances, "Aucun compte joint", "", [["Configurer", () => editFinanceAccount(null, true)]]);
+  if (!accounts.some(financePersonal)) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
   const projections = new Map();
   for (const account of accounts) {
     const project = through => financeProjection(account, through, schedules, credits, expenses, today);
@@ -594,12 +597,13 @@ function renderFinancePlanner() {
     card.className = "balance-bank-card";
     const role = financeAccountRoles[account.usage || "courant"];
     card.innerHTML = `<button type="button" class="balance-bank-open">
-      <span class="balance-bank-name">${balanceIcon(account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
+      <span class="balance-bank-name">${balanceIcon(financeJoint(account) ? "people" : account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
       <span>${escapeFinance(role || "Compte")}</span>
       <span>Solde réel <strong>${current?.real == null ? "—" : money(current.real)}</strong></span>
       <span>Fin du mois <strong>${monthly ? money(monthly.forecast) : "—"}</strong></span>
       ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
     card.querySelector("button").onclick = () => {
+      if (financeJoint(account)) { showFinanceJoint(account); return; }
       openModal(account.nom, '<ul class="finance-list" id="balance-account-detail"></ul>');
       const list = document.getElementById("balance-account-detail");
       for (const [label, value] of [
@@ -611,14 +615,17 @@ function renderFinancePlanner() {
       plannerRowFinance(list, "Actions", "", [["Mouvements", () => showFinanceAccountMovements(account)],
         ["Contrôler le solde", () => showFinanceStatement(account)], ["Modifier", () => editFinanceAccount(account)]]);
     };
-    balances.append(card);
+    (financeJoint(account) ? jointBalances : balances).append(card);
   }
   const history = budgetActualRows(credits, expenses, financeDate).filter(row => row.date <= today);
   const events = budgetOccurrences(schedules, month + "-01", end, history, financeLabel);
   const posted = new Map([...credits, ...expenses].filter(row => row.rapprochement).map(row => [row.rapprochement, row]));
   const financings = renderFinanceCredits(schedules, accounts, expenses, today);
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
-  renderFinanceIntelligence(budgetInsights({accounts: accounts.filter(account => balanceCurrentAccount(account) || financeJoint(account)), projections, financings, events, posted: completed}));
+  const insights = budgetInsights({accounts: accounts.filter(account => balanceCurrentAccount(account) || financeJoint(account)),
+    projections, financings, events, posted: completed});
+  renderFinanceIntelligence([...insights, ...financeJointAlerts(accounts, today, monthControlsFinance(today.slice(0, 7)).end)
+    .map(alert => ({...alert, kind: "foyer"}))]);
   renderBalanceMonthly();
   const recurring = recurringFinance(expenses);
   if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);

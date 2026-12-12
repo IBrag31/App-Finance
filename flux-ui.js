@@ -243,7 +243,7 @@ function showFinanceSalarySplit() {
 }
 
 function renderFinanceFlows(accounts) {
-  const byId = id => accounts.find(account => sameFinanceId(account.id, id))?.nom || "Compte absent";
+  const byId = id => accounts.find(account => sameFinanceId(account.id, id))?.nom || (String(id).startsWith("externe:") ? "Apport externe" : "Compte absent");
   const list = document.getElementById("balance-transfers");
   const controls = document.getElementById("balance-statements");
   list.replaceChildren();
@@ -251,8 +251,8 @@ function renderFinanceFlows(accounts) {
   const transfers = financeTransfers();
   if (!transfers.length) plannerRowFinance(list, "Aucun virement interne", "", []);
   for (const transfer of [...transfers].sort((a, b) => b.debit.localeCompare(a.debit))) {
-    const actions = [["Modifier", () => editFinanceTransfer(transfer)]];
-    if (!transfer.debitId) actions.push(["Associer le débit", () => linkFinanceTransfer(transfer, true)]);
+    const actions = transfer.participationKey ? [] : [["Modifier", () => editFinanceTransfer(transfer)]];
+    if (!transfer.debitId && !transfer.source.startsWith("externe:")) actions.push(["Associer le débit", () => linkFinanceTransfer(transfer, true)]);
     if (!transfer.creditId && transfer.debite) actions.push(["Associer le crédit", () => linkFinanceTransfer(transfer, false)]);
     plannerRowFinance(list, transfer.nom, [
       byId(transfer.source) + " → " + byId(transfer.destination), euro(transfer.montant),

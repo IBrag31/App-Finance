@@ -441,7 +441,7 @@ document
 // MODAL
 // =========================
 
-function openAddDepense(){
+function openAddDepense(compteId = ""){
 
   openModal("Ajouter une dépense", `
 
@@ -514,7 +514,7 @@ function openAddDepense(){
     </label>
 
     <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
-    ${transactionFieldsFinance(null, false)}
+    ${transactionFieldsFinance(compteId ? {compteId} : null, false)}
     <label><input id="depensePlanifier" type="checkbox"> Créer une règle à partir de cette dépense prévue</label>
     <label>Rapprocher un débit déjà constaté <select id="depenseEcheance" class="modal-input"><option value="">Aucune échéance associée</option></select></label>
 

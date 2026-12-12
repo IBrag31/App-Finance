@@ -81,6 +81,7 @@ function renderFinanceIntelligence(insights) {
   if (!insights.length) plannerRowFinance(list, "Aucune alerte calculée", "", []);
   for (const insight of insights) {
     const details = {
+      foyer: () => insight.message,
       overdraft: () => "Risque de découvert le " + balanceFormatDate(insight.date),
       budget: () => "Budget libre du mois négatif de " + money(-insight.cents),
       installments: () => insight.count + " échéance(s) passée(s) à vérifier dans Crédits & Financements",

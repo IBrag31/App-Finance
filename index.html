@@ -146,7 +146,10 @@ content="Balance Beta">
 
 <div class="section" id="section-comptes"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Comptes</h1><button class="balance-button" onclick="editFinanceAccount()">Ajouter un compte</button></header>
-  <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes bancaires"></ul>
+  <section aria-labelledby="finance-personal-title"><h2 id="finance-personal-title">Mes comptes</h2>
+    <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes personnels"></ul></section>
+  <section aria-labelledby="finance-joint-title"><h2 id="finance-joint-title"><span data-continuity-icon="people"></span>Compte joint</h2>
+    <ul class="balance-bank-grid" id="finance-joint-balances"></ul></section>
   <section class="finance-panel"><h2>Gestion financière</h2><div class="balance-menu balance-flow-actions">
     <button type="button" onclick="showSection('revenus')">Revenus</button>
     <button type="button" onclick="showSection('depenses')">Dépenses et imports</button>

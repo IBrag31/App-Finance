@@ -219,7 +219,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
 
     if (suggestion?.referenceBudgetId && (!window.depensesDetail.some(row => sameFinanceId(row.id,suggestion.referenceBudgetId) && financeBudgetReference(row)) ||
       financeSchedules().some(rule => sameFinanceId(rule.referenceBudgetId,suggestion.referenceBudgetId) &&
-        (!rule.arret || rule.arret > getDateAujourdhui()) && (!rule.fin || rule.fin >= getDateAujourdhui())))) {
+        (!rule.arret || rule.arret > getDateAujourdhui()) && (!rule.fin || (rule.regularisation?.date || rule.fin) >= getDateAujourdhui())))) {
       throw Error("Une programmation existe déjà pour cette référence, ou la référence a changé.");
     }
     validateBudgetSchedule(updated);
@@ -618,19 +618,17 @@ function renderFinancePlanner() {
     if (balanceCurrentAccount(account) || financeJoint(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
     const current = project(today);
     const card = document.createElement("li");
-    card.className = "balance-bank-card" + (!balanceCurrentAccount(account) || financeJoint(account) ? " balance-bank-wide" : "");
+    card.className = "balance-bank-card";
     const display = end === accountMonthEnd ? monthly : project(accountMonthEnd);
     const joint = financeJoint(account);
-    const jointFigures = joint ? balanceJointForecastFigures(display) : null;
     const rate = account.lep && lepLatestRate(account.lep,today);
     const shown = cents => cents == null ? "—" : money(cents);
     card.innerHTML = `<button type="button" class="balance-bank-open">
       <span class="balance-bank-name">${balanceIcon(joint ? "people" : account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
       <span>${account.usage === "epargne" && !joint ? "Montant disponible" : "Solde actuel"} <strong>${shown(current?.real)}</strong></span>
-      ${jointFigures ? `<span>Paiements restants <strong>${shown(jointFigures.payments)}</strong></span>
-        <span>Participations à recevoir <strong>${shown(jointFigures.participations)}</strong></span>` : ""}
       ${account.lep && !joint ? `<span>Taux annuel <strong>${rate ? (rate.bps/100).toLocaleString("fr-FR") + " %" : "Non renseigné"}</strong></span>` :
         `<span>Solde prévu au ${balanceDateLabel(accountMonthEnd)} <strong>${shown(display?.forecast)}</strong></span>`}
+      ${display?.incomplete ? "<span>Prévision partielle</span>" : ""}
       ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
     card.querySelector("button").onclick = () => {
       if (financeJoint(account)) { showFinanceJoint(account); return; }

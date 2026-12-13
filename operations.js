@@ -308,7 +308,14 @@ function renderContinuityExpenses() {
   setText("balance-expense-variable",amount(rows.filter(row => balanceExpenseClass(row) === "variable")));
   setText("balance-expense-apple",amount(balanceExpenseRows({month,kind:"apple"})));
   setText("balance-expense-total",amount(rows));
-  setText("balance-expense-common","Dont dépenses communes · " + amount(rows.filter(row => row.commun)));
+  setText("balance-expense-common","Ma part des dépenses communes · " + amount(rows.filter(row => row.commun)));
+  const summary = financeBudgetSummary(rows);
+  setText("balance-expense-budget-status", [
+    "Déjà payé " + balanceMoney(summary.paid),
+    "Reste à payer " + balanceMoney(summary.remaining),
+    summary.undated > 0 && "Sans date " + balanceMoney(summary.undated),
+    summary.incomplete && "Montant à confirmer"
+  ].filter(Boolean).join(" · "));
   const historic = rows.filter(row => !financeDate(row) && !row.budgetReference);
   const historyNote = document.getElementById("balance-expense-history-note");
   historyNote.hidden = !historic.length;

@@ -73,8 +73,19 @@ content="Balance Beta">
         <p>Votre argent, en équilibre.</p>
       </div>
       <button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button>
-      <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
     </header>
+    <section class="finance-panel balance-objectives" aria-labelledby="balance-objectives-title">
+      <div class="balance-panel-heading">
+        <h2 id="balance-objectives-title"><span data-continuity-icon="progress"></span>Objectifs</h2>
+        <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier les objectifs" onclick="editBalanceObjectives()"></button>
+      </div>
+      <div class="balance-period" role="group" aria-label="Mois des objectifs">
+        <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
+        <strong id="balance-objectives-month" aria-live="polite"></strong>
+        <button type="button" class="balance-button" onclick="changerMois(1)" aria-label="Mois suivant">›</button>
+      </div>
+      <div id="balance-objectives-list" class="balance-objectives-list"></div>
+    </section>
     <section class="balance-hero balance-wealth" aria-labelledby="balance-wealth-title">
       <h2 id="balance-wealth-title"><span data-continuity-icon="wallet"></span>Patrimoine financier</h2>
       <div class="balance-hero-total" id="balance-wealth-total">—</div>
@@ -90,18 +101,6 @@ content="Balance Beta">
         <button class="balance-button" type="button" onclick="editFinanceScenario()">Simuler une dépense</button>
       </div>
       <p id="finance-scenario-status" role="status"></p>
-    </section>
-    <section class="finance-panel balance-objectives" aria-labelledby="balance-objectives-title">
-      <div class="balance-panel-heading">
-        <h2 id="balance-objectives-title"><span data-continuity-icon="progress"></span>Objectifs</h2>
-        <button type="button" class="balance-button balance-icon-button" data-continuity-icon="edit" aria-label="Modifier les objectifs" onclick="editBalanceObjectives()"></button>
-      </div>
-      <div class="balance-period" role="group" aria-label="Mois des objectifs">
-        <button type="button" class="balance-button" onclick="changerMois(-1)" aria-label="Mois précédent">‹</button>
-        <strong id="balance-objectives-month" aria-live="polite"></strong>
-        <button type="button" class="balance-button" onclick="changerMois(1)" aria-label="Mois suivant">›</button>
-      </div>
-      <div id="balance-objectives-list" class="balance-objectives-list"></div>
     </section>
     <section class="finance-panel" aria-labelledby="balance-upcoming-title">
       <div class="balance-panel-heading"><h2 id="balance-upcoming-title"><span data-continuity-icon="cycle"></span>Prochaines échéances</h2></div>
@@ -126,6 +125,7 @@ content="Balance Beta">
         <label id="balance-chart-control" hidden><span class="balance-sr">Date du graphique</span><input id="balance-chart-day" type="range" min="0" max="6" step="1" value="6" oninput="inspectBalanceChart(this.value)"></label>
         <output id="balance-chart-value" for="balance-chart-day"></output>
         <p class="balance-forecast-scope">Épargne exclue des prévisions</p>
+        <p id="balance-free-budget" class="balance-forecast-scope"></p>
       </section>
       <section class="finance-panel" aria-labelledby="balance-insights-title">
         <div class="balance-panel-heading"><h2 id="balance-insights-title"><span data-continuity-icon="bolt"></span>Balance Intelligence</h2><button class="balance-button" type="button" onclick="showSection('intelligence')">Voir les alertes</button></div>
@@ -147,10 +147,10 @@ content="Balance Beta">
 
 <div class="section" id="section-comptes"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Comptes</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button><button class="balance-button" onclick="editFinanceAccount()">Ajouter un compte</button></header>
-  <section aria-labelledby="finance-personal-title"><h2 id="finance-personal-title">Mes comptes</h2>
-    <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes personnels"></ul></section>
-  <section aria-labelledby="finance-joint-title"><h2 id="finance-joint-title"><span data-continuity-icon="people"></span>Compte commun</h2>
-    <ul class="balance-bank-grid" id="finance-joint-balances"></ul></section>
+  <div class="balance-bank-grid balance-all-accounts">
+    <ul id="finance-balances" aria-label="Comptes personnels"></ul>
+    <ul id="finance-joint-balances" aria-label="Comptes communs"></ul>
+  </div>
   <section class="finance-panel"><h2>Gestion financière</h2><div class="balance-finance-shortcuts">
     <button class="balance-button" type="button" onclick="showSection('revenus')" data-continuity-icon="in">Revenus</button>
     <button class="balance-button" type="button" onclick="showSection('depenses')" data-continuity-icon="out">Dépenses</button>
@@ -271,21 +271,25 @@ content="Balance Beta">
       <button id="balance-expense-month" type="button" class="balance-button balance-month-title" onclick="pickBalanceExpenseMonth()" aria-label="Choisir le mois"></button>
       <button type="button" class="balance-button" aria-label="Mois suivant" onclick="shiftBalanceExpenseMonth(1)">›</button>
     </div>
-    <button class="balance-button balance-expense-import" type="button" data-continuity-icon="credit" onclick="importTransactionsCB()">Importer Apple Pay</button>
+    <button type="button" class="balance-budget-total balance-button" onclick="openBalanceExpenseList()">
+      <span>Budget mensuel</span><strong id="balance-expense-total">—</strong>
+      <small id="balance-expense-common"></small><small id="balance-expense-history-note" hidden></small>
+    </button>
+    <p id="balance-expense-budget-status" class="balance-forecast-scope"></p>
     <div id="balance-expense-notice" hidden><span role="status"></span> <button type="button" class="balance-button">Voir l’opération</button></div>
     <div class="balance-expense-dashboard">
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'fixe'})"><span data-continuity-icon="cycle">Fixes</span><strong id="balance-expense-fixed">—</strong></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'variable'})"><span data-continuity-icon="bag">Variables</span><strong id="balance-expense-variable">—</strong></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'apple'})"><span data-continuity-icon="credit">Apple Pay</span><strong id="balance-expense-apple">—</strong></button>
-      <button type="button" class="balance-button" onclick="openBalanceExpenseList()"><span data-continuity-icon="out">Total</span><strong id="balance-expense-total">—</strong><small id="balance-expense-common"></small><small id="balance-expense-history-note" hidden></small></button>
+      <button type="button" class="balance-button" onclick="openBalanceExpenseList({all:true})"><span data-continuity-icon="history">Historique</span></button>
+      <button type="button" class="balance-button" onclick="showSection('importation')"><span data-continuity-icon="in">Importer</span></button>
+      <button type="button" class="balance-button" onclick="openBalanceRecurringExpenses()"><span data-continuity-icon="cycle">Paiements réguliers</span></button>
     </div>
   </div>
   <section class="finance-panel" id="balance-category-card"><h2><span data-continuity-icon="chart"></span>Répartition des dépenses</h2>
     <div id="balance-category-analysis"></div>
   </section>
-  <button type="button" class="finance-panel balance-expense-shortcut" data-continuity-icon="history" onclick="openBalanceExpenseList({all:true})">Historique des dépenses <span aria-hidden="true">›</span></button>
   <button type="button" id="balance-expense-undated" class="finance-panel balance-expense-shortcut" data-continuity-icon="history" onclick="openBalanceExpenseList({all:true,undated:true})" hidden>Anciennes dépenses sans date <span aria-hidden="true">›</span></button>
-  <button type="button" class="finance-panel balance-expense-shortcut" data-continuity-icon="cycle" onclick="openBalanceRecurringExpenses()">Paiements réguliers <span aria-hidden="true">›</span></button>
 </div></div>
 
 <!-- ========================= -->
@@ -540,6 +544,8 @@ content="Balance Beta">
   <div class="section-scroll">
     
     <header class="balance-heading"><h1 tabindex="-1">Réglages</h1></header>
+      <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
+    <p>Version Balance Beta · 3F.6 / cache 16</p>
     <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
 

@@ -4,7 +4,8 @@ const balanceRecurringExpenses = () => financeSchedules().filter(rule =>
   !budgetIncome(budgetKind(rule)) && budgetFrequency(rule) !== "ponctuelle");
 
 function balanceRecurringEnded(rule, date = getDateAujourdhui()) {
-  return Boolean(rule.arret && rule.arret <= date || rule.fin && rule.fin < date);
+  const last = rule.regularisation?.date || rule.fin;
+  return Boolean(rule.arret && rule.arret <= date || last && last < date);
 }
 
 function balanceRecurringOccurrences(rule, month = getMoisBudget()) {
@@ -30,10 +31,10 @@ function drawBalanceRecurringExpenses(list,rules) {
   if (!rules.length) plannerRowFinance(list,"Aucun prélèvement dans cette sélection","",[]);
   for (const rule of rules) {
     const {selected,next} = balanceRecurringOccurrences(rule);
-    balanceOperationRow(list,{title:rule.nom,amount:next ? next.cents/100 : rule.montant, date:next?.date,
+    balanceOperationRow(list,{title:rule.nom,amount:next ? next.cents == null ? null : next.cents / 100 : rule.montant, date:next?.date,
       icon:rule.icone || financeCategoryIcon(rule.categorie), shared:rule.commun || rule.quotePart < 100,
       detail:budgetFrequencies[budgetFrequency(rule)],
-      state:balanceRecurringEnded(rule) ? "Terminée" : selected?.excluded ? "Exclue ce mois-ci" : "",
+      state:balanceRecurringEnded(rule) ? "Terminée" : selected?.excluded ? "Exclue ce mois-ci" : next && next.cents == null ? "Montant à confirmer" : "",
       open:() => showBalanceRecurringExpense(rule)});
   }
 }
@@ -65,17 +66,17 @@ function showBalanceRecurringExpense(rule) {
   plannerRowFinance(list,"Compte et fréquence",[account?.nom || (rule.compteId === "externe" ? "Compte externe" : "Compte non renseigné"),
     budgetFrequencies[budgetFrequency(rule)],balancePlainLabel(rule.categorie)].filter(Boolean).join(" · "),[]);
   if (rule.commun || rule.quotePart < 100) plannerRowFinance(list,"Ma part",euro(budgetPersonal(budgetCents(rule.montant),rule.quotePart)/100),[]);
-  plannerRowFinance(list,"Prochain paiement",next ? balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) : "Aucun sur la période consultée",[]);
+  plannerRowFinance(list,"Prochain paiement",next ? balanceFormatDate(next.date) + " · " + balanceCalendarAmount(next) : "Aucun sur la période consultée",[]);
   const selectedIsPaid = selected && window.depensesDetail.some(row => row.rapprochement === selected.key);
   if (selected) plannerRowFinance(list,balanceMonthLabel(month),selectedIsPaid ? "Paiement associé" :
-    selected.excluded ? "Exclue ce mois-ci" : balanceFormatDate(selected.date) + " · " + balanceMoney(selected.cents),
+    selected.excluded ? "Exclue ce mois-ci" : balanceFormatDate(selected.date) + " · " + balanceCalendarAmount(selected),
     selectedIsPaid ? [] : selected.excluded ? [["Rétablir",() => toggleFinanceOccurrence(selected)]] :
       [["Modifier ce mois-ci",() => editFinanceOccurrence(selected)],["Ignorer ce mois-ci",() => toggleFinanceOccurrence(selected)]]);
   const actions = [
     ["Modifier la dépense",() => editFinanceSchedule(rule)],
     ["Voir les anciens paiements",() => showBalanceRecurringPayments(rule)]
   ];
-  if (next) actions.splice(1,0,["Modifier les prochains montants",() => editBalanceRecurringFuture(next)]);
+  if (next && !next.regularisation) actions.splice(1,0,["Modifier les prochains montants",() => editBalanceRecurringFuture(next)]);
   if (!balanceRecurringEnded(rule)) actions.push(["Arrêter les prochains paiements",() => stopBalanceRecurringExpense(rule)]);
   plannerRowFinance(list,"Actions","",actions);
 }

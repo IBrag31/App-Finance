@@ -625,3 +625,23 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 .balance-expense-choice span { display: grid; place-items: center; min-height: 44px; width: 100%; padding: .2rem; border: 1px solid var(--card-border); border-radius: .65rem; text-align: center; }
 .balance-expense-choice input:checked + span { background: var(--balance-gold); color: var(--balance-bg); }
 .balance-expense-choice input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.balance-all-accounts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  margin-bottom: var(--balance-card-space, 1rem);
+}
+.balance-all-accounts > ul { display: contents; }
+.balance-all-accounts .balance-bank-card { padding: clamp(.7rem, 3vw, 1rem); }
+.balance-budget-total {
+  display: grid;
+  gap: .25rem;
+  width: 100%;
+  margin-top: .75rem;
+  padding: .7rem;
+  text-align: start;
+}
+.balance-budget-total strong { color: var(--balance-mint); font-size: 1.65rem; }
+.balance-monthly-category progress { accent-color: var(--balance-gold); }
+.balance-monthly-category progress::-webkit-progress-value { background: var(--balance-gold); }
+.balance-monthly-category progress::-moz-progress-bar { background: var(--balance-gold); }
+#section-resume .section-scroll > section { scroll-margin-block: .75rem; }

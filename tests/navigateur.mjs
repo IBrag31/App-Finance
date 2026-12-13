@@ -429,15 +429,23 @@ try {
       field("finance-credit-horizon").dispatchEvent(new Event("change"));
       showFinanceCreditDetails(loan);
       check(field("finance-credit-detail").textContent.includes("Non renseigné") && field("finance-credit-release").querySelector("svg"),"capital inconnu et escalier");
+      const backup = await decryptFinance(await encryptFinance(financeStore.snapshot(),"secret fictif 361"),"secret fictif 361");
+      check(JSON.parse(backup.finance_echeances).find(row => row.id === loan.id)?.financement.reprise.nombre === 6,"chiffrement des données du crédit");
       closeModal();
     `);
     if (process.env.FINANCE_SCREENSHOTS) {
+      await until("Number(getComputedStyle(document.getElementById('toast')).opacity) < 0.01");
       await mkdir(process.env.FINANCE_SCREENSHOTS,{recursive:true});
       await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
       for (const section of ["credits","depenses"]) {
         await evaluate(`showSection("${section}"); document.activeElement.blur()`);
         const capture = await cdp("Page.captureScreenshot",{format:"png"});
         await writeFile(join(process.env.FINANCE_SCREENSHOTS,"3f61-" + section + "-iphone.png"),Buffer.from(capture.data,"base64"));
+        if (section === "credits") {
+          await evaluate("document.getElementById('finance-credit-release').scrollIntoView({block:'center',behavior:'instant'})");
+          const chart = await cdp("Page.captureScreenshot",{format:"png"});
+          await writeFile(join(process.env.FINANCE_SCREENSHOTS,"3f61-budget-libere-iphone.png"),Buffer.from(chart.data,"base64"));
+        }
       }
       await cdp("Emulation.clearDeviceMetricsOverride");
     }

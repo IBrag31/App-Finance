@@ -677,3 +677,9 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
   padding: .35rem;
   text-align: center;
 }
+#section-credits .finance-panel .modal-input {
+  background: var(--balance-card);
+  color: var(--balance-mint);
+  border-color: var(--balance-content-border);
+  color-scheme: dark;
+}

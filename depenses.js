@@ -173,6 +173,7 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
     syncBalanceExpenseShare(ids);
     date.closest("label").hidden = Boolean(reference || noDate?.checked || (repeat?.checked && status?.value === "prevu"));
     if (!repeat) return;
+    if (status) el("depenseStatutChamp").hidden = repeat.checked || noDate.checked;
     el("depenseRepetition").hidden = !repeat.checked;
     el("expense-financing-fields").hidden = !credit.checked;
     el("depenseRegularisation").hidden = frequency.value !== "regularisation" || credit.checked;
@@ -198,7 +199,7 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
   };
   if (repeat) repeat.onchange = () => {
     if (repeat.checked && !first.value) first.value = row && !reference ? budgetDateOffset(today,1) : date.value || today;
-    if (!row && repeat.checked) status.value = "prevu";
+    if (!row) status.value = repeat.checked || date.value > today ? "prevu" : "paye";
     sync();
   };
   if (credit) credit.onchange = () => {

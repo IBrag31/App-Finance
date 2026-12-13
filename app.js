@@ -104,17 +104,18 @@
   // DATA CENTRALISÉE
   // =========================
 
-  function normalizeFinanceLegacy(data){
+  function normalizeFinanceLegacy(data, fingerprint = false){
     const normalized = {...data};
     const transform = (key, fn) => {
       if (data[key]) normalized[key] = JSON.stringify(JSON.parse(data[key]).map(fn));
     };
     transform("depensesDetail", row => {
       if (row.categorie === "CB") {
-        row.type = "CB";
+        if (fingerprint || balanceExpenseClass(row) === "unknown") row.type = "CB";
+        else if (!financeLegacyCard(row)) row.moyenPaiement = "CB";
         row.categorie = detecterCategorie(row.nom);
       }
-      if (row.type === "CB" && getMoisFromDate(row.date)) row.mois = getMoisFromDate(row.date);
+      if ((fingerprint ? row.type === "CB" : financeLegacyCard(row) && !validDateFinance(String(row.mois || "") + "-01")) && getMoisFromDate(row.date)) row.mois = getMoisFromDate(row.date);
       return row;
     });
     transform("revenusDetail", row => {
@@ -528,9 +529,7 @@
 
     const stats = Object.create(null);
 
-    financeExternal(window.depensesDetail).forEach(d => {
-
-      if (financeExpensePeriod(d) !== getMoisBudget() || (d.type === "fixe" && !financeDate(d))) return;
+    balanceExpenseRows({month:getMoisBudget()}).forEach(d => {
 
       const categorie =
         d.categorie || "📦 Autre";

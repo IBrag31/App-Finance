@@ -617,3 +617,11 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
   gap: .55rem; text-align: start; min-height: 44px; font-size: 1rem; font-weight: 720;
 }
 #section-depenses .balance-expense-shortcut svg { color: var(--balance-gold); }
+
+#modalContent .balance-expense-kind { border: 0; min-width: 0; }
+#modalContent .balance-expense-kind .balance-action-grid { grid-auto-columns: minmax(0,1fr); }
+#modalContent .balance-expense-choice { display: flex; margin: 0; position: relative; }
+.balance-expense-choice input { position: absolute; inset: .35rem; opacity: 0; }
+.balance-expense-choice span { display: grid; place-items: center; min-height: 44px; width: 100%; padding: .2rem; border: 1px solid var(--card-border); border-radius: .65rem; text-align: center; }
+.balance-expense-choice input:checked + span { background: var(--balance-gold); color: var(--balance-bg); }
+.balance-expense-choice input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }

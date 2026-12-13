@@ -24,338 +24,28 @@ function calculTotalDepenses(){
 // =========================
 
 function calculTotalDepensesMois() {
-  return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() && !financeExpenseExceptional(row) &&
-    (row.commun || !financeJoint(financeAccounts().find(account => sameFinanceId(account.id, row.compteId)))) &&
-    financeDate(row) <= getDateAujourdhui()).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
+  const rows = balanceExpenseRows({month:getMoisBudget()}).filter(row => !financeExpenseExceptional(row));
+  return balanceExpenseTotal(rows) / 100;
 }
 
 // =========================
 // RENDER PAGE
 // =========================
 
-function renderDepensesPage(){
-
-  const fixes =
-    document.getElementById("depensesFixesPage");
-
-  const variables =
-    document.getElementById("depensesVariablesPage");
-
-  const cb =
-  document.getElementById("depensesCBPage");
-
-  if(fixes) fixes.innerHTML = "";
-  if(variables) variables.innerHTML = "";
-  if(cb){
-  cb.innerHTML = "";
+function renderDepensesPage() {
+  const month = getMoisBudget();
+  for (const [id,kind] of [["depensesFixesPage","fixe"],["depensesVariablesPage","variable"],["depensesCBPage","CB"]]) {
+    const target = document.getElementById(id);
+    if (!target) continue;
+    const list = document.createElement("ul");
+    list.className = "finance-list";
+    const rows = kind === "CB" ? balanceExpenseRows({month}).filter(financeLegacyCard) : balanceExpenseRows({month,kind});
+    if (!rows.length) plannerRowFinance(list,"Aucune dépense pour ce mois","",[]);
+    for (const row of rows) balanceOperationRow(list,{title:row.nom,date:financeDate(row) || financeExpensePeriod(row),
+      amount:budgetExpenseAmount(row),icon:financeCategoryIcon(row.categorie),shared:row.commun,open:() => showBalanceExpense(row)});
+    target.replaceChildren(list);
+  }
 }
-
-  // sécurité
-  if(!Array.isArray(window.depensesDetail)){
-    window.depensesDetail = [];
-  }
-
-  let totalFixes = 0;
-  let totalVariables = 0;
-  let totalCB = 0;
-
-  window.depensesDetail.forEach((d, i) => {
-    if (isFinanceInternal(d)) return;
-
-    // Les transactions Apple Pay
-// ne s'affichent que pour le mois sélectionné
-if(
-  d.type === "CB" &&
-  d.mois !== getMoisBudget()
-){
-  return;
-}
-
-    const montantBrut =
-  Number(d.montant) || 0;
-
-const montant = budgetExpenseAmount(d);
-
-    const row =
-      document.createElement("div");
-
-    row.className =
-  "depense-row swipe-card";
-
-    // clic modification
-    row.addEventListener("click", () => {
-
-  if(
-    row.classList.contains("swiped")
-  ){
-    return;
-  }
-
-  modifierDepense(i);
-
-});
-
-    row.innerHTML = `
-
-<div class="depense-actions">
-
-  <button
-    class="depense-edit"
-  >
-    Modifier
-  </button>
-
-  <button
-    class="depense-delete"
-  >
-    Supprimer
-  </button>
-
-</div>
-
-<div class="depense-content">
-
-  <div style="flex:1">
-
-    <div>
-      ${escapeFinance(d.nom)}
-    </div>
-    
-    <div style="
-opacity:.7;
-font-size:12px;
-margin-top:2px;
-">
-${balanceIcon(financeCategoryIcon(d.categorie || "📦 Autre"))}${escapeFinance(balancePlainLabel(d.categorie || "📦 Autre"))}
-</div>
-
-    ${
-      d.commun
-        ? `
-          <div style="
-            color:#60a5fa;
-            font-size:12px;
-            margin-top:2px;
-          ">
-            Dépense commune
-          </div>
-        `
-        : ""
-    }
-
-
-    <div style="
-      opacity:0.6;
-      font-size:13px;
-      margin-top:2px;
-    ">
-
-      ${
-        d.commun
-          ? `${euro(montantBrut)} • Ma part : ${euro(montant)}`
-          : euro(montant)
-      }
-
-    </div>
-
-  </div>
-
-</div>
-
-`;
-
-row
-  .querySelector(".depense-edit")
-  ?.addEventListener("click", (e) => {
-
-    e.stopPropagation();
-
-    modifierDepense(i);
-
-  });
-
-row
-  .querySelector(".depense-delete")
-  ?.addEventListener("click", (e) => {
-
-    e.stopPropagation();
-
-    if(
-      confirm(
-        "Supprimer cette dépense ?"
-      )
-    ){
-
-      supprimerDepense(i);
-
-    }
-
-  });
-  
-  const content =
-  row.querySelector(
-    ".depense-content"
-  );
-
-let startX = 0;
-
-row.addEventListener(
-  "touchstart",
-  (e) => {
-
-    startX =
-      e.touches[0].clientX;
-
-  }
-);
-
-row.addEventListener(
-  "touchend",
-  (e) => {
-
-    const endX =
-      e.changedTouches[0].clientX;
-
-    const delta =
-      startX - endX;
-
-    // swipe gauche
-    if(delta > 50){
-
-      document
-        .querySelectorAll(
-          ".depense-row"
-        )
-        .forEach(c => {
-
-          c.classList.remove(
-            "swiped"
-          );
-
-          c.querySelector(
-            ".depense-content"
-          )?.classList.remove(
-            "swiped"
-          );
-
-        });
-
-      row.classList.add(
-        "swiped"
-      );
-
-      content.classList.add(
-        "swiped"
-      );
-
-    }
-
-    // swipe droite
-    if(delta < -50){
-
-      row.classList.remove(
-        "swiped"
-      );
-
-      content.classList.remove(
-        "swiped"
-      );
-
-    }
-
-  }
-);
-
-    // append
-
-if(
-  d.type === "CB" ||
-  d.categorie === "CB"
-){
-
-  if(cb){
-    cb.appendChild(row);
-  }
-
-  totalCB += montant;
-
-}
-
-else if(d.type === "fixe"){
-
-  if(fixes){
-    fixes.appendChild(row);
-  }
-
-  totalFixes += montant;
-
-}
-
-else{
-
-  if(variables){
-    variables.appendChild(row);
-  }
-
-  totalVariables += montant;
-
-}
-
-  });
-
-  // totaux
-setText(
-  "totalFixesPage",
-  euro(totalFixes)
-);
-
-setText(
-  "totalVariablesPage",
-  euro(totalVariables)
-);
-
-setText(
-  "totalCBPage",
-  euro(totalCB)
-);
-
-// Total global
-const totalGlobal =
-  totalFixes +
-  totalVariables +
-  totalCB;
-
-setText(
-  "depensesTotalPage",
-  euro(totalGlobal)
-);
-
-// Total dépenses communes
-const totalCommunes =
-  financeExternal(window.depensesDetail).reduce((sum, d) => {
-
-    // Apple Pay uniquement pour le mois sélectionné
-    if(
-      d.type === "CB" &&
-      d.mois !== getMoisBudget()
-    ){
-      return sum;
-    }
-
-    return sum + (d.commun ? budgetExpenseAmount(d) : 0);
-
-  }, 0);
-
-setText(
-  "depensesCommunesPage",
-  euro(totalCommunes)
-);
-
-}
-
-// =========================
-// AJOUT
-// =========================
 
 async function validerDepense(){
 
@@ -472,8 +162,11 @@ function balanceExpenseFormFields(ids,row,kinds,nature,account = "") {
   const categories = [...new Set([row?.categorie,...getCategoriesFinance()])].filter(Boolean);
   return `<label>Intitulé <input id="${ids.name}" class="modal-input" value="${escapeFinance(row?.nom)}"></label>
     <label>Montant (€) <input id="${ids.amount}" class="modal-input balance-amount-input" type="number" step=".01" min=".01" inputmode="decimal" value="${escapeFinance(row?.montant)}"></label>
-    <label>Type <select id="${ids.kind}" class="modal-input">${kinds.map(([id,label]) =>
-      `<option value="${escapeFinance(id)}" ${id === nature ? "selected" : ""}>${escapeFinance(label)}</option>`).join("")}</select></label>
+    <fieldset class="balance-expense-kind"><legend>Type</legend>
+      <input type="hidden" id="${ids.kind}" value="${escapeFinance(nature)}">
+      <div class="balance-action-grid">${kinds.map(([id,label]) => `<label class="balance-expense-choice">
+        <input type="radio" name="balance-expense-kind" value="${escapeFinance(id)}" ${id === nature ? "checked" : ""}><span>${escapeFinance(label)}</span>
+      </label>`).join("")}</div></fieldset>
     <label>Catégorie <select id="${ids.category}" class="modal-input">${row ? '<option value="">Sans catégorie</option>' : ""}
       ${categories.map(cat => `<option value="${escapeFinance(cat)}" ${cat === row?.categorie ? "selected" : ""}>${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
     ${transactionFieldsFinance(row || (account ? {compteId:account,date:getDateAujourdhui()} : null),false)}
@@ -482,6 +175,13 @@ function balanceExpenseFormFields(ids,row,kinds,nature,account = "") {
       <label>Ma part (%) <input id="${ids.share}" class="modal-input" type="number" step=".01" min="0" max="100" value="${row?.commun ? budgetExpenseShare(row) : 50}"></label>
       <p id="${ids.shareTotal}"></p>
     </div>`;
+}
+
+function bindBalanceExpenseKind(ids) {
+  const field = document.getElementById(ids.kind);
+  for (const option of document.querySelectorAll('input[name="balance-expense-kind"]')) {
+    option.onchange = () => { if (option.checked) field.value = option.value; };
+  }
 }
 
 function syncBalanceExpenseShare(ids) {
@@ -518,6 +218,7 @@ function openAddDepense(compteId = ""){
     <button id="btnValidateDepense" class="action-btn-liquid" type="button">Enregistrer</button>
     </div>`);
 
+  bindBalanceExpenseKind(newExpenseFields);
   const selector = document.getElementById("depenseEcheance");
   const account = document.getElementById("finance-transaction-account");
   const date = document.getElementById("finance-transaction-date");
@@ -580,18 +281,23 @@ function modifierDepense(index, onSaved){
 
   if(!depense) return;
 
-  const nature = financeExpenseNature(depense) || "";
-  const options = [["","À classer"],["fixe","Fixe"],["variable","Variable"],["recurrente","Récurrente"],["courante","Courante"],["exceptionnelle","Exceptionnelle"]];
-  if (!options.some(([id]) => id === nature)) options.push([nature,nature]);
-  const ids = {...editExpenseFields,kind:depense.type === "CB" ? "editDepenseNature" : "editTypeDepense"};
+  const classification = balanceExpenseClass(depense);
+  const options = [["fixe","Fixe"],["variable","Variable"]];
+  if (classification === "unknown") options.push(["unknown","À classer"]);
+  const ids = {...editExpenseFields,kind:financeLegacyCard(depense) ? "editDepenseNature" : "editTypeDepense"};
   openModal("Modifier la dépense", `<div class="balance-simple-expense">
-    ${balanceExpenseFormFields(ids,depense,options,nature)}
-    <details><summary>Options supplémentaires</summary>
+    ${balanceExpenseFormFields(ids,depense,options,classification)}
+    <details ${financeExpensePeriod(depense) ? "" : "open"}><summary>Options supplémentaires</summary>
+      <label>Mois de classement <input type="month" id="editDepenseMonth" class="modal-input" value="${escapeFinance(financeExpensePeriod(depense))}"></label>
+      <p>Sans choix de mois, la date du paiement détermine le mois lors d’un changement de date.</p>
       <label>Moyen de paiement <input class="modal-input" id="editDepenseCarte" value="${escapeFinance(depense.carte)}"></label>
       <label><input id="editDepenseExceptionnelle" type="checkbox" ${financeExpenseExceptional(depense) ? "checked" : ""}> Dépense exceptionnelle</label>
     </details>
     <div class="balance-inline-actions"><button type="button" id="btnSaveDepense" class="action-btn-liquid">Enregistrer</button>
     <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button></div></div>`);
+  bindBalanceExpenseKind(ids);
+  const month = document.getElementById("editDepenseMonth");
+  month.oninput = () => { month.dataset.changed = "true"; };
   for (const key of ["common","amount","share"]) document.getElementById(ids[key]).oninput = () => syncBalanceExpenseShare(ids);
   syncBalanceExpenseShare(ids);
 
@@ -625,13 +331,7 @@ function modifierDepense(index, onSaved){
             ?.value
         );
 
-      const nouveauType =
-  depense.type === "CB"
-    ? "CB"
-    : document
-        .getElementById("editTypeDepense")
-        ?.value ?? depense.type;
-          
+      const kind = document.getElementById(ids.kind).value;
           const nouvelleCategorie =
   document
     .getElementById("editCategorie")
@@ -664,11 +364,16 @@ function modifierDepense(index, onSaved){
         return;
       }
 
+      const dateChanged = financeDate(depense) !== financeDate(bankFields);
+      const monthChanged = month.dataset.changed === "true" || month.value !== financeExpensePeriod(depense);
+      if (monthChanged && month.value && !validDateFinance(month.value + "-01")) {
+        balanceOperationError("Vérifiez le mois de classement."); return;
+      }
       const updated = {
-
   ...depense,
   ...bankFields,
-  mois: depense.mois || getMoisFromDate(bankFields.date),
+  ...(dateChanged ? {mois:financeDate(bankFields).slice(0,7) || depense.mois || ""} : {}),
+  ...(monthChanged ? financeDate(bankFields) ? {moisBudget:month.value} : {mois:month.value,moisBudget:""} : {}),
   carte: document.getElementById("editDepenseCarte").value || depense.carte,
 
   nom: nouveauNom,
@@ -676,9 +381,8 @@ function modifierDepense(index, onSaved){
   montant:
     Math.round(nouveauMontant * 100) / 100,
 
-  type: nouveauType,
-  exceptionnelle: document.getElementById("editDepenseExceptionnelle").checked || nouveauType === "exceptionnelle",
-  ...(nouveauType === "CB" ? {nature: document.getElementById("editDepenseNature")?.value || ""} : {}),
+  ...financeExpenseClassificationPatch(depense,kind),
+  exceptionnelle: document.getElementById("editDepenseExceptionnelle").checked,
 
   categorie: nouvelleCategorie,
 

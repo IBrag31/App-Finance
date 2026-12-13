@@ -181,7 +181,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     const actions = [["Modifier", () => entry.income ? modifierRevenu(entry.row) : modifierDepense(window.depensesDetail.indexOf(entry.row))]];
     if (future && !entry.income && !entry.link && entry.row.id != null) {
       actions.push(["Créer une règle associée", () => editFinanceSchedule(null,
-        {...entry.row, date: entry.date, sourceId: entry.row.id}, financeExpenseNature(entry.row) || "courante")]);
+        {...entry.row, date: entry.date, sourceId: entry.row.id}, balanceExpenseClass(entry.row) === "unknown" ? "courante" : balanceExpenseClass(entry.row))]);
       const compatible = rules.filter(rule => !budgetIncome(budgetKind(rule)));
       const matches = budgetOccurrences(compatible, entry.date, entry.date, history, financeLabel)
         .filter(event => sameFinanceId(event.compteId, entry.account) && !event.excluded && !links.has(event.key) && event.cents === entry.cents);

@@ -43,7 +43,7 @@ async function migrationIdentifier(key, row, occurrence) {
 
 async function prepareFinanceMigration(snapshot, raw) {
   const original = legacyFinance(raw);
-  const incoming = normalizeFinanceLegacy(original);
+  const incoming = normalizeFinanceLegacy(original, true);
   // Restreindre le JSON Finance+ aux familles historiques. Les sauvegardes Balance utilisent le flux chiffré.
   for (const key of Object.keys(incoming)) if (!Object.hasOwn(migrationLabels, key)) delete incoming[key];
   if (!Object.keys(incoming).length) throw Error("Ce fichier ne contient aucune donnée historique Finance+.");
@@ -81,7 +81,9 @@ async function prepareFinanceMigration(snapshot, raw) {
       if (key === "depensesDetail") {
         const originalRow = originalRows[index];
         if (validDateFinance(String(originalRow.mois || "") + "-01")) row.mois = originalRow.mois;
-        if (["fixe","variable","CB"].includes(originalRow.type)) row.type = originalRow.type;
+        if (financeLegacyCard(originalRow) || balanceExpenseClass(originalRow) !== "unknown") row.type = originalRow.type;
+        if (originalRow.categorie != null && originalRow.categorie !== "CB") row.categorie = originalRow.categorie;
+        if (originalRow.categorie === "CB" && !financeLegacyCard(row)) row.moyenPaiement = "CB";
       }
       const candidates = originalId == null ? [] : byLegacyId.get(String(originalId)) || [];
       const identical = candidate => migrationMatchKey(key, candidate, true) === migrationMatchKey(key, row, true);
@@ -370,7 +372,7 @@ function openFinanceMigrationFollowup() {
     </form>`);
   const references = document.getElementById("migration-recurrences");
   const expenses = financeExternal(window.depensesDetail);
-  const known = expenses.filter(row => row.type === "fixe" && !financeDate(row));
+  const known = expenses.filter(row => balanceExpenseClass(row) === "fixe" && !financeDate(row));
   for (const row of known) plannerRowFinance(references, row.nom,
     "Charge fixe historique · " + euro(row.montant), [["Préparer une échéance", () => editFinanceSchedule(null, {...row, posted: getDateAujourdhui()})]]);
   for (const row of recurringFinance(expenses)) {

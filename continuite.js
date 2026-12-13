@@ -266,7 +266,24 @@ function editBalanceObjectives(only) {
   });
 }
 
-const financeExpenseNature = row => row.type === "CB" ? row.nature || "" : row.type;
-const financeExpenseExceptional = row => row.exceptionnelle ?? (financeExpenseNature(row) === "exceptionnelle");
-const financeExpenseFixed = row => ["fixe", "recurrente", "credit"].includes(financeExpenseNature(row));
+const financeExpenseToken = value => String(value ?? "").trim().toLowerCase();
+const financeLegacyCard = row => financeExpenseToken(row.type) === "cb" || financeExpenseToken(row.moyenPaiement) === "cb";
 
+function balanceExpenseClass(row) {
+  const classify = value => {
+    const type = financeExpenseToken(value);
+    if (["fixe", "recurrente", "credit"].includes(type)) return "fixe";
+    if (["variable", "courante"].includes(type)) return "variable";
+    return "unknown";
+  };
+  const type = classify(row.type);
+  return type === "unknown" ? classify(row.nature) : type;
+}
+
+const financeExpenseExceptional = row => row.exceptionnelle ??
+  [row.type, row.nature].some(value => financeExpenseToken(value) === "exceptionnelle");
+
+function financeExpenseClassificationPatch(row, kind) {
+  if (!["fixe", "variable"].includes(kind) || kind === balanceExpenseClass(row)) return {};
+  return financeExpenseToken(row.type) === "cb" ? {nature:kind} : {type:kind};
+}

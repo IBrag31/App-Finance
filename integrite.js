@@ -118,14 +118,17 @@ function integrityExpenseVisibility(row) {
   const period = financeExpensePeriod(row);
   if (!period) return "Sans mois · visible dans Tout l’historique";
   if (financeDate(row) > getDateAujourdhui()) return "Paiement prévu · hors du total réalisé";
+  const date = financeDate(row);
+  if (date && date.slice(0,7) !== period) return "Date et mois de classement différents · vérifier le mois de la fiche";
   if (!row.compteId) return "Compte non renseigné · visible dans Budget personnel";
   return "";
 }
 
 function integrityLabel(item) {
   if (item.key !== "depensesDetail") return item.label;
-  const type = (item.source || item.local)?.type;
-  return ({fixe:"Dépenses fixes",variable:"Dépenses variables",CB:"Dépenses CB"})[type] || "Autres dépenses";
+  const row = item.source || item.local;
+  if (financeLegacyCard(row)) return "Dépenses CB";
+  return ({fixe:"Dépenses fixes",variable:"Dépenses variables"})[balanceExpenseClass(row)] || "Dépenses à classer";
 }
 
 function showFinanceIntegrity(incoming) {
@@ -239,4 +242,57 @@ function renderFinanceIntegrityRecovery(node,snapshot,incoming,report) {
       status.textContent = error.message;
     } finally { button.disabled = false; }
   };
+}
+
+function financeExpenseDiagnostic(month, rows = window.depensesDetail) {
+  const today = getDateAujourdhui();
+  const accounts = new Map(financeAccounts().map(account => [String(account.id),account]));
+  const count = test => rows.filter(test).length;
+  const reasons = {
+    "Virement interne associé": 0, "Date de paiement future": 0, "Mois de classement inconnu": 0,
+    "Autre mois": 0, "Date dans ce mois, classée dans un autre mois": 0, "Dépense du compte commun hors budget personnel": 0
+  };
+  for (const row of rows) {
+    const period = financeExpensePeriod(row), date = financeDate(row);
+    if (isFinanceInternal(row)) reasons["Virement interne associé"]++;
+    else if (date > today) reasons["Date de paiement future"]++;
+    else if (!period) reasons["Mois de classement inconnu"]++;
+    else if (period !== month) reasons[date.slice(0,7) === month ? "Date dans ce mois, classée dans un autre mois" : "Autre mois"]++;
+    else if (!row.commun && financeJoint(accounts.get(String(row.compteId)))) reasons["Dépense du compte commun hors budget personnel"]++;
+  }
+  return {
+    total:rows.length, fixed:count(row => balanceExpenseClass(row) === "fixe"),
+    variable:count(row => balanceExpenseClass(row) === "variable"), card:count(financeLegacyCard),
+    unknown:count(row => balanceExpenseClass(row) === "unknown"),
+    undated:count(row => !financeDate(row)), noMonth:count(row => !financeExpensePeriod(row)),
+    unassigned:count(row => !row.compteId), future:count(row => financeDate(row) > today),
+    excluded:Object.values(reasons).reduce((a,b) => a+b,0), reasons
+  };
+}
+
+function openFinanceExpenseDiagnostic(initialMonth) {
+  const month = initialMonth || balanceExpenseMonth();
+  openModal("Diagnostic des dépenses",`
+    <p>Comptage local de toutes les écritures. Les moyens de paiement peuvent recouper les types.</p>
+    <label>Mois de référence <input id="expense-diagnostic-month" class="modal-input" type="month" value="${escapeFinance(month)}"></label>
+    <ul class="finance-list" id="expense-diagnostic-summary"></ul>
+    <button class="balance-button" type="button" id="expense-diagnostic-compare">Comparer une sauvegarde</button>`);
+  const control = document.getElementById("expense-diagnostic-month");
+  const render = () => {
+    const list = document.getElementById("expense-diagnostic-summary");
+    const result = financeExpenseDiagnostic(control.value || month);
+    list.replaceChildren();
+    for (const [label,key] of [
+      ["Écritures de dépenses","total"],["Fixes","fixed"],["Variables","variable"],["Anciennes CB","card"],
+      ["À classer","unknown"],["Sans date précise","undated"],["Sans mois","noMonth"],["Sans compte","unassigned"],
+      ["Écritures à date future","future"],["Hors de la sélection mensuelle personnelle","excluded"]
+    ]) plannerRowFinance(list,label,String(result[key]),[]);
+    for (const [label,value] of Object.entries(result.reasons)) if (value) plannerRowFinance(list,label,String(value),[]);
+    plannerRowFinance(list,"Règles de paiement en cours",
+      String(financeSchedules().filter(rule => !budgetIncome(budgetKind(rule)) && !balanceRecurringEnded(rule)).length),
+      [["Voir les paiements réguliers",openBalanceRecurringExpenses]]);
+  };
+  control.onchange = render;
+  document.getElementById("expense-diagnostic-compare").onclick = openFinanceIntegrity;
+  render();
 }

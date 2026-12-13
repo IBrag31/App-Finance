@@ -669,14 +669,18 @@ function renderFinancePlanner() {
 
 function transactionFieldsFinance(row, credit) {
   const date = row ? financeDate(row) : (credit ? "" : getDateAujourdhui());
-  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(row?.compteId ?? balanceState.account, !credit)}</select></label>
+  const selected = row?.compteId ?? balanceState.account;
+  const unavailable = row?.compteId && (credit || row.compteId !== "externe") &&
+    !financeAccounts().some(account => sameFinanceId(account.id,row.compteId));
+  return `<label>Compte <select id="finance-transaction-account" class="modal-input">${accountOptionsFinance(selected, !credit)}
+    ${unavailable ? `<option value="${escapeFinance(row.compteId)}" selected>Compte d’origine (indisponible)</option>` : ""}</select></label>
     <label>Date de l’opération <input id="finance-transaction-date" class="modal-input" type="date" value="${escapeFinance(date)}"></label>`;
 }
 
 function readTransactionFieldsFinance(row, credit) {
   const compteId = document.getElementById("finance-transaction-account").value;
   const date = document.getElementById("finance-transaction-date").value;
-  if ((date && !validDateFinance(date)) || (compteId && !date) || (!credit && !row && !date)) {
+  if ((date && !validDateFinance(date)) || (compteId && !date && (!row || compteId !== String(row.compteId || "") || financeDate(row))) || (!credit && !row && !date)) {
     showToast("Renseignez une date d’opération valide.");
     return null;
   }

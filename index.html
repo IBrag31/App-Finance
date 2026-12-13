@@ -277,13 +277,14 @@ content="Balance Beta">
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'fixe'})"><span data-continuity-icon="cycle">Fixes</span><strong id="balance-expense-fixed">—</strong></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'variable'})"><span data-continuity-icon="bag">Variables</span><strong id="balance-expense-variable">—</strong></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'apple'})"><span data-continuity-icon="credit">Apple Pay</span><strong id="balance-expense-apple">—</strong></button>
-      <button type="button" class="balance-button" onclick="openBalanceExpenseList()"><span data-continuity-icon="out">Total</span><strong id="balance-expense-total">—</strong><small id="balance-expense-common"></small></button>
+      <button type="button" class="balance-button" onclick="openBalanceExpenseList()"><span data-continuity-icon="out">Total</span><strong id="balance-expense-total">—</strong><small id="balance-expense-common"></small><small id="balance-expense-history-note" hidden></small></button>
     </div>
   </div>
   <section class="finance-panel" id="balance-category-card"><h2><span data-continuity-icon="chart"></span>Répartition des dépenses</h2>
     <div id="balance-category-analysis"></div>
   </section>
   <button type="button" class="finance-panel balance-expense-shortcut" data-continuity-icon="history" onclick="openBalanceExpenseList({all:true})">Historique des dépenses <span aria-hidden="true">›</span></button>
+  <button type="button" id="balance-expense-undated" class="finance-panel balance-expense-shortcut" data-continuity-icon="history" onclick="openBalanceExpenseList({all:true,undated:true})" hidden>Anciennes dépenses sans date <span aria-hidden="true">›</span></button>
   <button type="button" class="finance-panel balance-expense-shortcut" data-continuity-icon="cycle" onclick="openBalanceRecurringExpenses()">Paiements réguliers <span aria-hidden="true">›</span></button>
 </div></div>
 
@@ -539,6 +540,7 @@ content="Balance Beta">
   <div class="section-scroll">
     
     <header class="balance-heading"><h1 tabindex="-1">Réglages</h1></header>
+    <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
 
   <h3>Apparence</h3>
@@ -621,6 +623,7 @@ content="Balance Beta">
 <div class="section" id="section-sauvegardes"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Sauvegardes</h1></header>
   <button type="button" class="balance-button" onclick="openFinanceIntegrity()">Vérifier mes données</button>
+  <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
 
   <button

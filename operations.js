@@ -22,6 +22,11 @@ function showBalanceExpense(row, back) {
       else closeModal();
     }
   }]];
+  if (!date) actions.push(["Créer un paiement régulier", () => {
+    const kind = balanceExpenseClass(row);
+    if (kind === "unknown") { showToast("Choisissez Fixe ou Variable dans la fiche avant de programmer un paiement."); return; }
+    editFinanceSchedule(null,{...row,date:getDateAujourdhui()},kind);
+  }]);
   if (back) actions.push(["Retour à la liste",back]);
   plannerRowFinance(list,"Actions","",actions);
 }
@@ -55,7 +60,8 @@ function balanceOperationCatalog() {
     const date = financeDate(row);
     add("depenses", row.nom, row.montant, date || row.mois, accountName(row.compteId) || "Compte non renseigné",
       () => showBalanceExpense(row), {shared: row.commun || financeJoint(accounts.get(String(row.compteId))),
-      category: row.categorie, icon: financeCategoryIcon(row.categorie), state: !date ? "Historique" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"});
+      category: row.categorie, classification: ({fixe:"Fixe",variable:"Variable",unknown:"À classer"})[balanceExpenseClass(row)],
+      icon: financeCategoryIcon(row.categorie), state: !date ? "Historique" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"});
   }
   for (const row of financeExternal(window.revenusDetail)) add("revenus", row.nom, row.montant, financeDate(row) || row.mois,
     accountName(row.compteId), () => showBalanceIncome(row), {icon: "in", state: "Enregistré", shared: financeJoint(accounts.get(String(row.compteId)))});
@@ -103,7 +109,7 @@ function balanceSearchOperations(rows, query, kind, masked) {
     ? Number(normalized.replace(/[ €]/g, "").replace(",", ".")) : NaN;
   return rows.filter(row => {
     if (kind && row.kind !== kind) return false;
-    const text = balanceSearchText([row.title, row.date, balanceFormatDate(row.date), row.detail, row.category, row.kind, row.state].join(" "));
+    const text = balanceSearchText([row.title, row.date, balanceFormatDate(row.date), row.detail, row.category, row.kind, row.classification, row.state].join(" "));
     return normalized.split(" ").every(word => text.includes(word)) ||
       (!masked && Number.isFinite(number) && budgetCents(row.amount) === budgetCents(number));
   });
@@ -160,10 +166,6 @@ function openBalanceSearch(previous = {}) {
 
 const balanceExpenseState = {month:""};
 
-function balanceExpenseClass(row) {
-  return financeExpenseFixed(row) ? "fixe" : ["variable","courante"].includes(financeExpenseNature(row)) ? "variable" : "unknown";
-}
-
 const balanceAppleExpense = row => row.sourceImport === "apple";
 const balanceExpenseMonth = () => balanceExpenseState.month ||= getMoisBudget();
 
@@ -189,25 +191,26 @@ function shiftBalanceExpenseMonth(offset) {
 }
 
 function balanceExpenseRows({month = balanceExpenseMonth(), all = false, kind = "", category = "", account = "", scope = "budget",
-  from = "", to = "", shared = "", exceptional = "", payment = ""} = {}) {
+  from = "", to = "", shared = "", exceptional = "", payment = "", undated = false} = {}) {
   const accounts = new Map(financeAccounts().map(row => [String(row.id),row]));
   const today = getDateAujourdhui();
   return financeExternal(window.depensesDetail).filter(row => {
     const date = financeDate(row), bank = accounts.get(String(row.compteId));
-    if (date > today || (scope === "budget" ? financeJoint(bank) && !row.commun :
+    if (undated && date) return false;
+    if (date > today || (scope === "budget" ? !undated && financeJoint(bank) && !row.commun :
       !date || !bank || financeJoint(bank) !== (scope === "joint"))) return false;
     return (from || to ? date && (!from || date >= from) && (!to || date <= to) : all || financeExpensePeriod(row) === month) &&
-      (!kind || (kind === "apple" ? balanceAppleExpense(row) : kind === "CB" ? row.type === "CB" && !balanceAppleExpense(row) : balanceExpenseClass(row) === kind)) &&
+      (!kind || (kind === "apple" ? balanceAppleExpense(row) : kind === "CB" ? financeLegacyCard(row) && !balanceAppleExpense(row) : balanceExpenseClass(row) === kind)) &&
       (!category || (row.categorie || "Autre") === category) &&
       (!account || (account === "unassigned" ? !row.compteId : sameFinanceId(account,row.compteId))) &&
       (!shared || Boolean(row.commun) === (shared === "joint")) &&
       (!exceptional || financeExpenseExceptional(row) === (exceptional === "yes")) &&
-      (!payment || Boolean(row.type === "CB" || row.carte || balanceAppleExpense(row)) === (payment === "card"));
+      (!payment || Boolean(financeLegacyCard(row) || row.carte || balanceAppleExpense(row)) === (payment === "card"));
   }).sort((a,b) => (financeDate(b) || financeExpensePeriod(b)).localeCompare(financeDate(a) || financeExpensePeriod(a)));
 }
 
 function balanceExpenseTotal(rows, scope = "budget") {
-  return rows.filter(row => financeDate(row) || row.type !== "fixe" || financeExpensePeriod(row))
+  return rows.filter(row => financeDate(row) || financeExpensePeriod(row))
     .reduce((sum,row) => sum + budgetCents(scope === "budget" ? budgetExpenseAmount(row) : row.montant),0);
 }
 
@@ -220,14 +223,18 @@ function openBalanceExpenseList(options = {}) {
   const scope = options.scope || "budget";
   const title = options.category ? balancePlainLabel(options.category) :
     ({fixe:"Dépenses fixes",variable:"Dépenses variables",apple:"Paiements Apple Pay",CB:"Paiements CB",unknown:"Dépenses à classer"})[options.kind] ||
-    (scope === "joint" ? "Dépenses du compte commun" : scope === "personal" ? "Débits des comptes personnels" :
+    (options.undated ? "Anciennes dépenses sans date" : scope === "joint" ? "Dépenses du compte commun" : scope === "personal" ? "Débits des comptes personnels" :
       options.all ? "Historique des dépenses" : "Toutes les dépenses");
-  openModal(title,`<div class="balance-panel-heading"><p>${options.all ? "Tous les mois" : balanceMonthLabel(month)}</p>
+  openModal(title,`<div class="balance-panel-heading"><p>${options.undated ? "Sans date précise · hors du total si le mois est inconnu" : options.all ? "Tous les mois" : balanceMonthLabel(month)}</p>
     <button type="button" class="balance-button" id="balance-expense-filter-button">Filtrer</button></div>
     <strong id="balance-expense-list-total"></strong><ul class="finance-list" id="balance-expense-list"></ul>`);
   const query = {...options,month};
   const rows = balanceExpenseRows(query);
-  setText("balance-expense-list-total",balanceMoney(balanceExpenseTotal(rows,scope)));
+  if (options.undated) {
+    setText("balance-expense-list-total","Montants historiques · " + balanceMoney(rows.reduce((sum,row) => sum + budgetCents(budgetExpenseAmount(row)),0)));
+  } else {
+    setText("balance-expense-list-total",balanceMoney(balanceExpenseTotal(rows,scope)));
+  }
   document.getElementById("balance-expense-filter-button").onclick = () => editBalanceExpenseFilters(query);
   const list = document.getElementById("balance-expense-list");
   if (!rows.length) plannerRowFinance(list,"Aucune opération dans cette liste","",[
@@ -272,7 +279,7 @@ function editBalanceExpenseFilters(options) {
     <label><input type="checkbox" name="all" ${options.all ? "checked" : ""}> Tout l’historique</label>
     <button type="button" class="balance-button" id="balance-reset-expense-filters">Réinitialiser</button>`, data => {
       if (data.get("from") && data.get("to") && data.get("from") > data.get("to")) throw Error("La fin précède le début.");
-      setTimeout(() => openBalanceExpenseList({...Object.fromEntries(data),month:options.month}),0);
+      setTimeout(() => openBalanceExpenseList({...Object.fromEntries(data),month:options.month,undated:options.undated}),0);
   });
   document.getElementById("balance-reset-expense-filters").onclick = () => openBalanceExpenseList({month:options.month});
 }
@@ -287,6 +294,12 @@ function renderContinuityExpenses() {
   setText("balance-expense-apple",amount(rows.filter(balanceAppleExpense)));
   setText("balance-expense-total",amount(rows));
   setText("balance-expense-common","Dont dépenses communes · " + amount(rows.filter(row => row.commun)));
+  const historic = rows.filter(row => !financeDate(row));
+  const historyNote = document.getElementById("balance-expense-history-note");
+  historyNote.hidden = !historic.length;
+  historyNote.textContent = historic.length ? "Dont historique sans jour de débit · " + amount(historic) : "";
+  const undated = window.depensesDetail.some(row => !financeDate(row));
+  document.getElementById("balance-expense-undated").hidden = !undated;
   renderBalanceMonthlyCategories(rows,month);
 }
 

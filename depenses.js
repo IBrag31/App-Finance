@@ -412,7 +412,7 @@ document
   const status = document.getElementById("depenseStatut");
   const planifier = status.value === "prevu" || bankFields.date > today && !status.dataset.userChoice;
   const repeat = document.getElementById("depenseRepeter").checked;
-  if (!planifier && bankFields.date > today) { balanceOperationError("Choisissez Paiement prévu pour une date future."); return; }
+  if (!planifier && bankFields.date > today) { balanceOperationError("Choisissez À payer pour une date future."); return; }
   let schedule;
   if (planifier || repeat) {
     if (!bankFields.compteId || bankFields.compteId === "externe" && !commun) {
@@ -463,21 +463,39 @@ document
 // MODAL
 // =========================
 
+const newExpenseFields = {amount:"depenseMontant",name:"depenseNom",kind:"typeDepense",category:"categorieDepense",
+  common:"depenseCommune",share:"depenseQuotePart",shareBox:"depensePartChamps",shareTotal:"depensePartMontant"};
+const editExpenseFields = {amount:"editDepenseMontant",name:"editDepenseNom",category:"editCategorie",
+  common:"editDepenseCommune",share:"editDepenseQuotePart",shareBox:"editDepensePart",shareTotal:"editDepensePartMontant"};
+
+function balanceExpenseFormFields(ids,row,kinds,nature,account = "") {
+  const categories = [...new Set([row?.categorie,...getCategoriesFinance()])].filter(Boolean);
+  return `<label>Intitulé <input id="${ids.name}" class="modal-input" value="${escapeFinance(row?.nom)}"></label>
+    <label>Montant (€) <input id="${ids.amount}" class="modal-input balance-amount-input" type="number" step=".01" min=".01" inputmode="decimal" value="${escapeFinance(row?.montant)}"></label>
+    <label>Type <select id="${ids.kind}" class="modal-input">${kinds.map(([id,label]) =>
+      `<option value="${escapeFinance(id)}" ${id === nature ? "selected" : ""}>${escapeFinance(label)}</option>`).join("")}</select></label>
+    <label>Catégorie <select id="${ids.category}" class="modal-input">${row ? '<option value="">Sans catégorie</option>' : ""}
+      ${categories.map(cat => `<option value="${escapeFinance(cat)}" ${cat === row?.categorie ? "selected" : ""}>${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
+    ${transactionFieldsFinance(row || (account ? {compteId:account,date:getDateAujourdhui()} : null),false)}
+    <label><input id="${ids.common}" type="checkbox" ${row?.commun ? "checked" : ""}> Dépense commune</label>
+    <div id="${ids.shareBox}" ${row?.commun ? "" : "hidden"}>
+      <label>Ma part (%) <input id="${ids.share}" class="modal-input" type="number" step=".01" min="0" max="100" value="${row?.commun ? budgetExpenseShare(row) : 50}"></label>
+      <p id="${ids.shareTotal}"></p>
+    </div>`;
+}
+
+function syncBalanceExpenseShare(ids) {
+  const field = key => document.getElementById(ids[key]);
+  field("shareBox").hidden = !field("common").checked;
+  setText(ids.shareTotal, "Ma part · " + euro(Number(field("amount").value) * Number(field("share").value) / 100));
+}
+
 function openAddDepense(compteId = ""){
 
   openModal("Nouvelle dépense", `<div class="balance-simple-expense">
-    <label>Montant (€)<input id="depenseMontant" class="modal-input balance-amount-input" type="number" step=".01" min=".01" inputmode="decimal"></label>
-    <label>Intitulé<input id="depenseNom" class="modal-input"></label>
-    <label>Nature<select id="typeDepense" class="modal-input"><option value="variable">Variable</option><option value="fixe">Fixe</option></select></label>
-    ${transactionFieldsFinance(typeof compteId === "string" && compteId ? {compteId} : null, false)}
-    <label>Catégorie<select id="categorieDepense" class="modal-input">${getCategoriesFinance().map(cat =>
-      `<option value="${escapeFinance(cat)}">${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
-    <label>Statut<select id="depenseStatut" class="modal-input"><option value="paye">Déjà payée</option><option value="prevu">Paiement prévu</option></select></label>
-    <label><input id="depenseCommune" type="checkbox"> Dépense commune</label>
-    <div id="depensePartChamps" hidden>
-      <label>Part personnelle (%)<input id="depenseQuotePart" class="modal-input" type="number" step=".01" min="0" max="100" value="50"></label>
-      <p id="depensePartMontant"></p>
-    </div>
+    ${balanceExpenseFormFields(newExpenseFields,null,[["variable","Variable"],["fixe","Fixe"]],"variable",
+      typeof compteId === "string" ? compteId : "")}
+    <label>Paiement<select id="depenseStatut" class="modal-input"><option value="paye">Déjà payé</option><option value="prevu">À payer</option></select></label>
     <label><input id="depenseRepeter" type="checkbox"> Répéter chaque mois</label>
     <div id="depenseRepetition" hidden>
       <p id="depensePremierPaiement"></p>
@@ -523,10 +541,9 @@ function openAddDepense(compteId = ""){
   const status = document.getElementById("depenseStatut"), common = document.getElementById("depenseCommune");
   const part = document.getElementById("depenseQuotePart"), repeat = document.getElementById("depenseRepeter");
   const display = () => {
-    document.getElementById("depensePartChamps").hidden = !common.checked;
+    syncBalanceExpenseShare(newExpenseFields);
     document.getElementById("depenseRepetition").hidden = !repeat.checked;
     document.getElementById("depenseOptionsPrevision").hidden = !repeat.checked && status.value !== "prevu";
-    setText("depensePartMontant", "Part personnelle · " + euro(Number(amount.value) * Number(part.value) / 100));
     setText("depensePremierPaiement", status.value === "prevu" ? "Premier paiement à la date sélectionnée." :
       "Première échéance le mois suivant le paiement enregistré.");
   };
@@ -566,26 +583,17 @@ function modifierDepense(index){
   const nature = financeExpenseNature(depense) || "";
   const options = [["","À classer"],["fixe","Fixe"],["variable","Variable"],["recurrente","Récurrente"],["courante","Courante"],["exceptionnelle","Exceptionnelle"]];
   if (!options.some(([id]) => id === nature)) options.push([nature,nature]);
-  const categories = [...new Set([depense.categorie, ...getCategoriesFinance()])].filter(Boolean);
+  const ids = {...editExpenseFields,kind:depense.type === "CB" ? "editDepenseNature" : "editTypeDepense"};
   openModal("Modifier la dépense", `<div class="balance-simple-expense">
-    <label>Montant (€)<input id="editDepenseMontant" class="modal-input balance-amount-input" type="number" step=".01" min=".01" value="${escapeFinance(depense.montant)}"></label>
-    <label>Intitulé<input id="editDepenseNom" class="modal-input" value="${escapeFinance(depense.nom)}"></label>
-    <label>Nature<select id="${depense.type === "CB" ? "editDepenseNature" : "editTypeDepense"}" class="modal-input">
-      ${options.map(([id,label]) => `<option value="${escapeFinance(id)}" ${id === nature ? "selected" : ""}>${escapeFinance(label)}</option>`).join("")}</select></label>
-    ${transactionFieldsFinance(depense,false)}
-    <label>Catégorie<select id="editCategorie" class="modal-input"><option value="">Sans catégorie</option>
-      ${categories.map(cat => `<option value="${escapeFinance(cat)}" ${cat === depense.categorie ? "selected" : ""}>${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
-    <label><input id="editDepenseCommune" type="checkbox" ${depense.commun ? "checked" : ""}> Dépense commune</label>
-    <label id="editDepensePart" ${depense.commun ? "" : "hidden"}>Part personnelle (%) <input id="editDepenseQuotePart" class="modal-input" type="number" step=".01" min="0" max="100" value="${budgetExpenseShare(depense.commun ? depense : {commun:true})}"></label>
+    ${balanceExpenseFormFields(ids,depense,options,nature)}
     <details><summary>Options supplémentaires</summary>
       <label>Moyen de paiement <input class="modal-input" id="editDepenseCarte" value="${escapeFinance(depense.carte)}"></label>
       <label><input id="editDepenseExceptionnelle" type="checkbox" ${financeExpenseExceptional(depense) ? "checked" : ""}> Dépense exceptionnelle</label>
     </details>
     <div class="balance-inline-actions"><button type="button" id="btnSaveDepense" class="action-btn-liquid">Enregistrer</button>
     <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button></div></div>`);
-  document.getElementById("editDepenseCommune").onchange = event => {
-    document.getElementById("editDepensePart").hidden = !event.target.checked;
-  };
+  for (const key of ["common","amount","share"]) document.getElementById(ids[key]).oninput = () => syncBalanceExpenseShare(ids);
+  syncBalanceExpenseShare(ids);
 
   document.getElementById("balance-delete-transaction").onclick = async () => {
     if (confirm("Supprimer cette dépense ?") && await supprimerDepense(index)) closeModal();

@@ -124,7 +124,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v17") && !keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -341,7 +341,7 @@ try {
 
   await browserTest("création d’un financement, compteur, échéancier et Intelligence", `
     const account = financeAccounts()[0];
-    document.querySelector("[aria-labelledby=finance-credits-title] .finance-panel-heading button").click();
+    editFinanceSchedule(null,null,"credit");
     const form = document.getElementById("finance-planner-form");
     check(form.elements.nature.value === "credit" && form.elements.frequence.value === "mensuelle", "formulaire prérempli");
     form.elements.nom.value = "Financement test";
@@ -359,6 +359,7 @@ try {
     await saveAll();
     refreshApp();
     document.querySelector("#finance-credits li button").click();
+    document.querySelector("#finance-credit-primary button").click();
     check(document.querySelectorAll("#finance-credit-installments li").length === 3, "trois mensualités");
     document.querySelector("#finance-credit-installments li button").click();
     document.querySelector("#finance-matches li button").click();
@@ -368,6 +369,88 @@ try {
     check(document.getElementById("finance-credits").textContent.includes("1 / 3"), "compteur après rapprochement");
     check(document.getElementById("finance-insights").textContent.includes("2 échéance(s) passée(s)"), "alerte mensuelle");
   `);
+
+  if (beta) {
+    const before = await evaluate("financeStore.snapshot()");
+    await browserTest("formulaire unique, dates en fiche, reprise 6/24 et recherche du financement", `
+      const account = financeAccounts()[0];
+      const day = getDateAujourdhui();
+      const field = id => document.getElementById(id);
+      const save = async id => { field(id).click(); await financeStore.settled(); };
+      openAddDepense(String(account.id));
+      field("depenseNom").value = "Abonnement fictif 361";
+      field("depenseMontant").value = "41";
+      field("typeDepense").value = "fixe";
+      field("depenseReference").checked = true;
+      field("editDepenseCarte").value = "apple";
+      await save("btnValidateDepense");
+      const initial = window.depensesDetail.find(row => row.nom === "Abonnement fictif 361");
+      check(initial?.referenceBudget && balanceAppleExpense(initial) && !initial.sourceImport,"référence et moyen de paiement indépendant");
+      const tomorrow = budgetDateOffset(day,1);
+      modifierDepense(window.depensesDetail.indexOf(initial),updated => showBalanceExpense(updated),true);
+      field("depensePremierPaiement").value = tomorrow;
+      await save("btnSaveDepense");
+      const plan = financeSchedules().find(row => row.referenceBudgetId === String(initial.id));
+      const dateText = balanceFormatDate(tomorrow);
+      check(plan && field("balance-expense-detail").textContent.includes(dateText) &&
+        financeDate(window.depensesDetail.find(row => row.id === initial.id)) === "","date du plan visible séparément");
+      check(balanceCalendarEvents(tomorrow,tomorrow).filter(row => row.title === initial.nom).length === 1,"actualisation immédiate");
+      modifierDepense(window.depensesDetail.findIndex(row => row.id === initial.id));
+      const moved = budgetDateOffset(day,2);
+      field("depensePremierPaiement").value = moved;
+      await save("btnSaveDepense");
+      const changed = financeSchedules().filter(row => row.referenceBudgetId === String(initial.id));
+      check(changed.length === 1 && changed[0].id === plan.id && changed[0].date === moved,"modification sans seconde règle");
+      const originalConfirm = window.confirm;
+      window.confirm = () => true;
+      modifierDepense(window.depensesDetail.findIndex(row => row.id === initial.id));
+      field("depenseRepeter").checked = false;
+      await save("btnSaveDepense");
+      window.confirm = originalConfirm;
+      check(financeSchedules().find(row => row.id === plan.id).arret === day &&
+        window.depensesDetail.some(row => row.id === initial.id),"arrêt et référence conservée");
+      openExpenseEditor(null,{financing:true,compteId:String(account.id)});
+      field("depenseNom").value = "Portable fictif 361";
+      field("depenseMontant").value = "50.31";
+      field("depensePremierPaiement").value = "2026-01-15";
+      const form = field("balance-expense-editor");
+      form.elements.creditTotal.value = "24";
+      form.elements.creditPaid.value = "6";
+      form.elements.creditRef.value = "2026-06-15";
+      form.elements.creditLender.value = "Prêteur fictif";
+      await save("btnValidateDepense");
+      const loan = financeSchedules().find(row => row.nom === "Portable fictif 361");
+      const details = budgetCreditDetails(loan,window.depensesDetail,day,financeDate);
+      check(details.paid === 6 && details.remaining === 18 && details.openCents === 90558 && loan.fin === "2027-12-15","reprise 6/24");
+      check(!budgetActualRows([],window.depensesDetail,financeDate).some(row => row.name === loan.nom),"aucun débit synthétique");
+      check(balanceSearchOperations(balanceOperationCatalog(),"preteur fictif","",false).length === 1,"recherche par prêteur");
+      showSection("credits");
+      field("finance-credit-horizon").value = "all";
+      field("finance-credit-horizon").dispatchEvent(new Event("change"));
+      showFinanceCreditDetails(loan);
+      check(field("finance-credit-detail").textContent.includes("Non renseigné") && field("finance-credit-release").querySelector("svg"),"capital inconnu et escalier");
+      closeModal();
+    `);
+    if (process.env.FINANCE_SCREENSHOTS) {
+      await mkdir(process.env.FINANCE_SCREENSHOTS,{recursive:true});
+      await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+      for (const section of ["credits","depenses"]) {
+        await evaluate(`showSection("${section}"); document.activeElement.blur()`);
+        const capture = await cdp("Page.captureScreenshot",{format:"png"});
+        await writeFile(join(process.env.FINANCE_SCREENSHOTS,"3f61-" + section + "-iphone.png"),Buffer.from(capture.data,"base64"));
+      }
+      await cdp("Emulation.clearDeviceMetricsOverride");
+    }
+    await cdp("Page.reload");
+    await until("document.getElementById('finance-shell')?.inert === false");
+    await browserTest("reprise du crédit et arrêt de programmation relus dans IndexedDB", `
+      const planned = financeSchedules().find(row => row.nom === "Abonnement fictif 361");
+      const loan = financeSchedules().find(row => row.nom === "Portable fictif 361");
+      check(planned?.arret && loan?.financement.reprise.nombre === 6 &&
+        window.depensesDetail.some(row => String(row.id) === loan.referenceBudgetId),"liens persistants");
+    `);
+    await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(before)}).then(() => {refreshApp(); showSection("resume");})`);
+  }
 
   for (const width of [390, 1280]) {
     await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
@@ -426,7 +509,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v16"), "cache bêta");
+      check(await caches.has("financeplus-beta-v17"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -779,7 +862,7 @@ try {
       document.getElementById("btnValidateDepense").click();
       for (let attempt = 0; attempt < 50 && !financeSchedules().some(row => row.nom.includes("3E")); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
       await financeStore.settled();
-      check(!window.depensesDetail.some(row => row.nom.includes("3E")), "aucun faux débit");
+      check(!budgetActualRows([],window.depensesDetail,financeDate).some(row => row.name.includes("3E")), "aucun faux débit");
       balanceCalendar.month = future.slice(0, 7);
       balanceCalendar.monthDay = future;
       balanceCalendar.week = balanceWeekStart(future);
@@ -1145,7 +1228,7 @@ try {
       closeModal();
       await entry("Taxe future fictive",tomorrow);
       await financeStore.settled();
-      check(financeSchedules().length === 1 && window.depensesDetail.length === 1, "aucun faux débit planifié");
+      check(financeSchedules().length === 1 && budgetActualRows([],window.depensesDetail,financeDate).length === 1, "aucun faux débit planifié");
       check(document.getElementById("balance-expense-notice").textContent.includes("Échéance planifiée"), "confirmation échéance");
       const catalog = balanceOperationCatalog();
       for (const token of ["taxe fonciere","fiscalite","1200","Foyer fictif"]) {
@@ -1178,7 +1261,7 @@ try {
     await browserTest("taxe et règle distinctes après rechargement", `
       check(window.depensesDetail.some(row => row.nom === "Taxe foncière fictive" && row.quotePart === 50), "débit persistant");
       check(financeSchedules().some(row => row.nom === "Taxe future fictive") &&
-        !window.depensesDetail.some(row => row.nom === "Taxe future fictive"), "échéance distincte persistante");
+        window.depensesDetail.some(row => row.nom === "Taxe future fictive" && row.referenceBudget && !financeDate(row)), "référence et prélèvement persistants sans débit");
     `);
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeTax)}).then(() => { refreshApp(); showSection("resume"); })`);
 
@@ -1419,7 +1502,7 @@ try {
       await financeStore.settled();
       const planned = financeSchedules().find(row => row.nom === "Variable régulière fictive");
       check(planned?.nature === "variable" && planned.frequence === "mensuelle" && planned.exceptionnelle &&
-        window.depensesDetail.length === before,"paiement prévu, type et options indépendants");
+        window.depensesDetail.length === before + 1 && window.depensesDetail.find(row => row.nom === planned.nom)?.referenceBudget,"paiement prévu, type et options indépendants");
     `);
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeReclassification)}).then(() => {refreshApp(); showSection("resume");})`);
 

@@ -342,3 +342,64 @@ test("mensualisations bornées, régularisation distincte et prévision incompl�
   assert.equal(final.incomplete,false);
   assert.equal(final.occurrences.at(-1).personal,3150);
 });
+
+test("reprise de 6 sur 24, confirmation et rapprochement non cumulables", () => {
+  const {financeCreditEnd,validateBudgetSchedule} = runInContext("({financeCreditEnd,validateBudgetSchedule})",context);
+  assert.equal(financeCreditEnd("2028-01-31",2),"2028-02-29");
+  assert.equal(financeCreditEnd("2027-01-31",2),"2027-02-28");
+  const loan = rule({nature:"credit", montant:50.31,date:"2026-01-15",fin:"2027-12-15",
+    financement:{type:"informatique",nombre:24,reprise:{nombre:6,date:"2026-06-15"}}});
+  validateBudgetSchedule(loan);
+  const resumed = budgetCreditDetails(loan,[],"2026-07-20",dateOf);
+  assert.equal(resumed.paid,6);
+  assert.equal(resumed.percent,25);
+  assert.equal(resumed.remaining,18);
+  assert.equal(resumed.openCents,90558);
+  const confirmed = {...loan,financement:{...loan.financement,confirmations:{"2026-07-15":"2026-07-20"}}};
+  const real = row("2026-07-15",50.31,{rapprochement:budgetOccurrenceKey(loan,"2026-07-15")});
+  const result = budgetCreditDetails(confirmed,[real],"2026-07-20",dateOf);
+  assert.equal(result.paid,7);
+  assert.equal(result.percent.toFixed(2),"29.17");
+  assert.equal(result.remaining,17);
+  assert.equal(result.openCents,85527);
+  const forecast = project({schedules:[confirmed],asOf:"2026-07-20",through:"2026-07-31"});
+  assert.equal(forecast.real,100000);
+  assert.equal(forecast.forecast,100000);
+  const reconciled = project({schedules:[confirmed],expenses:[real],asOf:"2026-07-20",through:"2026-07-31"});
+  assert.equal(reconciled.real,94969);
+  assert.equal(reconciled.forecast,94969);
+});
+
+test("fin effective, dernière mensualité reportée, clôture et budget libéré", () => {
+  const {financeCreditRelease} = runInContext("({financeCreditRelease})",context);
+  const schedule = rule({nature:"credit",montant:50.31,date:"2026-01-31",fin:"2026-02-28",
+    financement:{type:"informatique",nombre:2,reprise:{nombre:0},derniere:37},
+    exceptions:{"2026-02-28":{date:"2026-03-03",montant:37,confirmee:true}}});
+  const details = budgetCreditDetails(schedule,[],"2026-01-20",dateOf);
+  assert.equal(details.final,"2026-03-03");
+  assert.equal(details.openCents,8731);
+  assert.equal(budgetCreditDetails(schedule,[],"2026-03-04",dateOf).overdue,2);
+  const closed = {...schedule,arret:"2026-02-05",financement:{...schedule.financement,cloture:{date:"2026-02-04",motif:"anticipe"}}};
+  assert.equal(budgetCreditDetails(closed,[],"2026-02-05",dateOf).percent,100);
+  assert.equal(project({schedules:[closed],asOf:"2026-02-05",through:"2026-03-31"}).forecast,100000);
+  const release = [[50.31,"2026-03-03"],[152,"2026-04-15"],[50.31,"2026-09-10"]].map(([montant,final]) =>
+    ({schedule:{montant},details:{final}}));
+  const result = financeCreditRelease(release,"2026-01-01");
+  assert.equal(result[0].date,"2026-03-04");
+  assert.deepEqual(Array.from(result,item => item.cumulative),[5031,20231,25262]);
+  assert.equal(result[2].cumulative * 12,303144);
+  const joint = [{schedule:{montant:750,commun:true,quotePart:50},details:{final:"2026-11-30"}}];
+  assert.equal(financeCreditRelease(joint,"2026-01-01")[0].cents,37500);
+  assert.equal(financeCreditRelease(joint,"2026-01-01","joint")[0].cents,75000);
+});
+
+test("fin du financement absent des budgets futurs, sans supprimer la référence", () => {
+  const {financeMonthlyBudget} = runInContext("({financeMonthlyBudget})",context);
+  const loan = rule({id:"termine",referenceBudgetId:"ref",nature:"credit",montant:50.31,
+    date:"2026-01-15",fin:"2026-02-15"});
+  const parameters = {today:"2026-01-01",schedules:[loan],accounts:[account],
+    expenses:[{id:"ref",type:"fixe",montant:50.31,referenceBudget:true}]};
+  assert.equal(financeMonthlyBudget({...parameters,month:"2026-02"})[0].budgetCentsTotal,5031);
+  assert.equal(financeMonthlyBudget({...parameters,month:"2026-03"}).length,0);
+  assert.equal(parameters.expenses.length,1);
+});

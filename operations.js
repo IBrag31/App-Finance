@@ -264,6 +264,7 @@ function renderContinuityExpenses() {
     categories.set(category, (categories.get(category) || 0) + budgetCents(amount(row)));
   }
   const period = filters.all ? "Tout l’historique" : custom ? "Période personnalisée" : balanceMonthLabel(month);
+  renderBalanceRecurringExpenses();
   renderBalanceExpenseAnalysis(categories, total, period);
   renderBalanceExpenseAnalysis(categories, total, period, "balance-category-overview");
 }

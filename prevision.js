@@ -118,7 +118,7 @@ function budgetOccurrences(schedules, from, to, history, label) {
     for (const original of originals) {
       const override = schedule.exceptions?.[original];
       const date = override?.date || original;
-      if (date < from || date > to) continue;
+      if (date < from || date > to || schedule.arret && date >= schedule.arret) continue;
       const nature = budgetKind(schedule);
       const compteId = budgetOccurrenceAccount(schedule, date);
       const revision = schedule.revisions?.[revisions.findLast(date => date <= original)];
@@ -260,6 +260,7 @@ function budgetReadTempo(text) {
 }
 
 function validateBudgetSchedule(schedule) {
+  if (schedule.arret != null && !validDateFinance(schedule.arret)) throw Error("Date d’arrêt invalide.");
   if (schedule.nature != null && !Object.hasOwn(budgetKinds, schedule.nature)) throw Error("Type d’échéance invalide");
   if (schedule.fin && (!validDateFinance(schedule.fin) || schedule.fin < schedule.date)) throw Error("Date de fin invalide");
   if (schedule.nature === "credit" && !schedule.fin) throw Error("Indiquez la date de fin du crédit");

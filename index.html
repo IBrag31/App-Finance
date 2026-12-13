@@ -285,6 +285,11 @@ content="Balance Beta">
       <ul id="balance-expense-list" class="finance-list"></ul>
       <details id="balance-expense-planned"><summary>Échéances et opérations prévues</summary><ul id="balance-expense-planned-list" class="finance-list"></ul></details>
     </section>
+    <section class="finance-panel"><div class="balance-panel-heading"><h2><span data-continuity-icon="cycle"></span>Dépenses récurrentes</h2>
+      <button type="button" class="balance-button" onclick="openAddDepense(); const repeat = document.getElementById('depenseRepeter'); repeat.checked = true; repeat.dispatchEvent(new Event('input')); document.getElementById('depenseStatut').value = 'prevu'; document.getElementById('depenseStatut').dispatchEvent(new Event('input'));">Ajouter</button></div>
+      <ul class="finance-list" id="balance-recurring-preview"></ul>
+      <button type="button" class="balance-button" onclick="openBalanceRecurringExpenses()">Voir tous les prélèvements</button>
+    </section>
     <section class="finance-panel" id="balance-category-card"><h2><span data-continuity-icon="chart"></span>Répartition des dépenses</h2>
       <div id="balance-category-analysis"></div></section>
   </div>
@@ -690,6 +695,7 @@ content="Balance Beta">
 <script src="balance.js" defer></script>
 <script src="operations.js" defer></script>
 <script src="integrite.js" defer></script>
+<script src="recurrents.js" defer></script>
 <script src="continuite.js" defer></script>
 <script src="lep-ui.js" defer></script>
 <script src="flux-ui.js" defer></script>

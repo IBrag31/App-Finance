@@ -72,6 +72,7 @@ content="Balance Beta">
         <h1 id="balance-title" tabindex="-1">Résumé</h1>
         <p>Votre argent, en équilibre.</p>
       </div>
+      <button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button>
       <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
     </header>
     <section class="balance-hero balance-wealth" aria-labelledby="balance-wealth-title">
@@ -145,7 +146,7 @@ content="Balance Beta">
 </div>
 
 <div class="section" id="section-comptes"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Comptes</h1><button class="balance-button" onclick="editFinanceAccount()">Ajouter un compte</button></header>
+  <header class="balance-heading"><h1 tabindex="-1">Comptes</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button><button class="balance-button" onclick="editFinanceAccount()">Ajouter un compte</button></header>
   <section aria-labelledby="finance-personal-title"><h2 id="finance-personal-title">Mes comptes</h2>
     <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes personnels"></ul></section>
   <section aria-labelledby="finance-joint-title"><h2 id="finance-joint-title"><span data-continuity-icon="people"></span>Compte joint</h2>
@@ -224,7 +225,7 @@ content="Balance Beta">
 <!-- ========================= -->
 
 <div class="section" id="section-revenus"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Revenus</h1></header>
+  <header class="balance-heading"><h1 tabindex="-1">Revenus</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button></header>
   <section class="finance-panel balance-income-summary">
     <div class="balance-calendar-tools">
       <button class="balance-button" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
@@ -250,7 +251,7 @@ content="Balance Beta">
 <div class="section" id="section-depenses">
   <div class="section-scroll">
 
-    <header class="balance-heading"><h1 tabindex="-1">Dépenses</h1>
+    <header class="balance-heading"><h1 tabindex="-1">Dépenses</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button>
       <button class="balance-button" type="button" onclick="importTransactionsCB()">Importer</button></header>
     <div id="balance-expense-notice" hidden><span role="status"></span> <button type="button" class="balance-button">Voir l’opération</button></div>
     <section class="finance-panel"><h2>Dépenses du mois</h2>
@@ -408,7 +409,7 @@ content="Balance Beta">
 <!-- ========================= -->
 
 <div class="section" id="section-epargne"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1"><span data-continuity-icon="save"></span>Épargne</h1></header>
+  <header class="balance-heading"><h1 tabindex="-1"><span data-continuity-icon="save"></span>Épargne</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button></header>
   <section class="balance-hero balance-savings-summary" aria-labelledby="balance-savings-title">
     <h2 id="balance-savings-title"><span data-continuity-icon="save"></span>Épargne totale</h2>
     <div class="balance-hero-total" id="epargneTotalePage">—</div>

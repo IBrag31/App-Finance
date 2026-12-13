@@ -1,6 +1,7 @@
 "use strict";
 
 const continuityIcons = {
+  search: ['Rechercher', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>'],
   in: ['Entrée', '<path d="M12 3v13m-5-5 5 5 5-5M4 20h16"/>'],
   out: ['Sortie', '<path d="M12 17V4m-5 5 5-5 5 5M4 20h16"/>'],
   progress: ['Progression', '<path d="M3 5h18M3 12h18M3 19h18" opacity=".4"/><path d="M3 5h14M3 12h9M3 19h5" stroke-width="3"/>'],

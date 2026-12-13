@@ -61,6 +61,32 @@ try {
     await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
     assert.ok(["Finance+ Beta", "Balance Beta"].includes(await evaluate("document.title")));
     await until("Boolean(navigator.serviceWorker.controller)");
+    if (process.env.FINANCE_REFERENCE_3F51 === "1") {
+      await browserTest("avant correction, Variables à zéro malgré les lignes conservées et le nouveau type", `
+        const snapshot = financeStore.snapshot();
+        const raw = {depenses:[
+          {nom:"Variable historique sans période",montant:70,type:"variable"},
+          {nom:"Libellé historique non normalisé",montant:50,type:" Variable ",mois:"2026-12",date:"2026-12-02"},
+          {nom:"Paiement déplacé",montant:100,type:"fixe",mois:"2026-11",date:"2026-11-25"}
+        ]};
+        const prepared = await prepareFinanceMigration({},raw);
+        await financeStore.restore(snapshot,{...snapshot,...financeMigrationPayload(prepared,"complete").values});
+        refreshApp();
+        balanceExpenseState.month = "2026-12";
+        renderContinuityExpenses();
+        check(document.getElementById("balance-expense-variable").textContent === euro(0) && window.depensesDetail.length === 3,"carte à zéro avec trois lignes");
+        modifierDepense(window.depensesDetail.findIndex(row => row.nom === "Paiement déplacé"));
+        document.getElementById("editTypeDepense").value = "variable";
+        document.getElementById("finance-transaction-date").value = "2026-12-07";
+        document.getElementById("btnSaveDepense").click();
+        await financeStore.settled();
+        const moved = window.depensesDetail.find(row => row.nom === "Paiement déplacé");
+        check(moved.type === "variable" && moved.mois === "2026-11" && document.getElementById("balance-expense-variable").textContent === euro(0),
+          "type écrit, mois périmé, carte inchangée");
+        await financeStore.restore(financeStore.snapshot(),snapshot);
+        refreshApp();
+      `);
+    }
     await evaluate("financeStore.write({objectifRevenus: '3123'}).then(() => true)");
     const previousIds = await evaluate("financeAccounts().map(account => account.id)");
     for (const asset of await readdir(new URL("../", import.meta.url))) {
@@ -71,7 +97,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -321,7 +347,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v14"), "cache bêta");
+      check(await caches.has("financeplus-beta-v15"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -1193,6 +1219,130 @@ try {
       check(window.depensesDetail.length === 157 && window.depensesDetail.some(row => row.id === "operation-apres-sauvegarde"), "persistance de la récupération");
     `);
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeIntegrity)}).then(() => {refreshApp(); showSection("resume");})`);
+
+    const beforeReclassification = await evaluate("financeStore.snapshot()");
+    await browserTest("après correction, reclassement 600/400 puis 500/500 et part commune inchangée", `
+      const before = financeStore.snapshot();
+      const p = {id:"reg-pers",nom:"Compte fictif personnel",usage:"courant",date:"2026-11-30",solde:2000};
+      const h = {id:"reg-commun",nom:"Compte fictif commun",usage:"courant",date:"2026-11-30",solde:2000,propriete:"joint",espaceId:"reg-foyer"};
+      const group = {id:"reg-foyer",proprietaireId:"a",participants:[{id:"a",nom:"A",part:5000},{id:"b",nom:"B",part:5000}]};
+      const row = (id,montant,type,extra={}) => ({id,nom:id,montant,type,date:"2026-12-02",mois:"2026-12",categorie:"Fiscalité fictive",compteId:p.id,...extra});
+      const rows = [row("Changer type",100,"fixe"),row("Autres fixes",500,"fixe"),row("Autres variables",400,"variable")];
+      await financeStore.restore(before,{...before,finance_comptes:JSON.stringify([p,h]),finance_foyers:JSON.stringify([group]),
+        finance_virements:"[]",finance_echeances:"[]",finance_participations:"[]",finance_rapprochements:"[]",
+        depensesDetail:JSON.stringify(rows),revenusDetail:"[]"});
+      refreshApp();
+      balanceExpenseState.month = "2026-12";
+      showSection("depenses");
+      renderContinuityExpenses();
+      const card = name => document.getElementById("balance-expense-"+name).textContent;
+      const save = async (id,kind,fields = {}) => {
+        modifierDepense(window.depensesDetail.findIndex(row => row.id === id));
+        if (kind) document.querySelector('input[name="balance-expense-kind"][value="'+kind+'"]').click();
+        for (const [field,value] of Object.entries(fields)) document.getElementById(field).value = value;
+        const old = window.confirm;
+        window.confirm = () => true;
+        document.getElementById("btnSaveDepense").click();
+        window.confirm = old;
+        await financeStore.settled();
+      };
+      const bank = account => financeProjection(account,"2026-12-10",[],[],window.depensesDetail,"2026-12-10").real;
+      const personal = bank(p);
+      check(card("fixed") === euro(600) && card("variable") === euro(400) && card("total") === euro(1000),"600/400/1000 avant reclassement");
+      await save("Changer type","variable");
+      check(card("fixed") === euro(500) && card("variable") === euro(500) && card("total") === euro(1000) && bank(p) === personal,
+        "500/500/1000 immédiat et solde constant");
+      const changed = window.depensesDetail.find(item => item.id === "Changer type");
+      check(changed.categorie === rows[0].categorie && changed.compteId === p.id,"identité compte catégorie");
+      openBalanceExpenseList({kind:"fixe"});
+      check(!document.getElementById("balance-expense-list").textContent.includes("Changer type"),"retiré des fixes");
+      closeModal();
+      openBalanceExpenseList({kind:"variable"});
+      check(document.getElementById("balance-expense-list").textContent.includes("Changer type") && document.getElementById("balance-expense-list-total").textContent === euro(500),"ajouté aux variables");
+      closeModal();
+      check(document.getElementById("balance-category-analysis").textContent.includes(euro(1000)),"répartition cohérente");
+      await save("Changer type","fixe");
+      check(card("fixed") === euro(600) && card("variable") === euro(400),"sens inverse");
+      const shared = row("Part de chacun",200,"fixe",{compteId:h.id,commun:true,quotePart:50});
+      await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,shared])});
+      refreshApp();
+      const common = bank(h);
+      await save(shared.id,"variable");
+      check(card("fixed") === euro(600) && card("variable") === euro(500) && card("total") === euro(1100) && bank(h) === common,
+        "part de 100 €, même total et solde commun");
+      const legacy = {depenses:[
+        {nom:"Variable historique sans période",montant:70,type:"variable"},
+        {nom:"Fixe historique sans période",montant:40,type:"fixe",id:12},
+        {nom:"Libellé historique non normalisé",montant:50,type:" Variable ",mois:"2026-12",date:"2026-12-02"},
+        {nom:"Paiement déplacé",montant:100,type:"fixe",mois:"2026-11",date:"2026-11-25"},
+        {nom:"Mois volontaire",montant:21,type:"fixe",mois:"2026-11",moisBudget:"2026-10",date:"2026-11-25"},
+        {nom:"CB de décembre",montant:30,type:"CB",mois:"2026-12",carte:"Carte fictive"}
+      ]};
+      const snapshot = financeStore.snapshot();
+      const prepared = await prepareFinanceMigration(snapshot,legacy);
+      const fused = financeMigrationPayload(prepared,"fusion").values;
+      await financeStore.restore(snapshot,fused);
+      refreshApp();
+      check(card("variable") === euro(550) && card("total") === euro(1180),"la variable normalisée apparaît, forfaits sans date à part");
+      check(!document.getElementById("balance-expense-undated").hidden,"accès ancien visible");
+      openBalanceExpenseList({all:true,undated:true});
+      check(document.getElementById("balance-expense-list").textContent.includes("Variable historique sans période") &&
+        document.getElementById("balance-expense-list-total").textContent.includes(euro(140)),"anciens montants identifiables");
+      closeModal();
+      const byName = name => window.depensesDetail.find(row => row.nom === name);
+      await save(byName("Paiement déplacé").id,"variable",{"finance-transaction-date":"2026-12-07"});
+      check(byName("Paiement déplacé").mois === "2026-12" && card("variable") === euro(650),"nouvelle date et nouveau mois");
+      await save(byName("Mois volontaire").id,"variable",{"finance-transaction-date":"2026-12-07"});
+      check(financeExpensePeriod(byName("Mois volontaire")) === "2026-10","mois budgétaire volontaire préservé");
+      await save(byName("CB de décembre").id,"variable");
+      check(byName("CB de décembre").type === "CB" && byName("CB de décembre").nature === "variable" &&
+        byName("CB de décembre").carte === "Carte fictive" && card("variable") === euro(680),"CB classée sans perdre son moyen de paiement");
+      await save(byName("Variable historique sans période").id,"fixe",{editDepenseMonth:"2026-11"});
+      check(byName("Variable historique sans période").mois === "2026-11" && !financeDate(byName("Variable historique sans période")),"mois renseigné sans inventer de jour");
+      const current = financeStore.snapshot();
+      const repeat = await prepareFinanceMigration(current,legacy);
+      check(financeMigrationPayload(repeat,"fusion").added === 0,"pas de doublon après seconde fusion");
+      const legacyCard = (await prepareFinanceMigration({}, {depenses:[{nom:"Variable en CB",type:"variable",
+        categorie:"CB",montant:18,mois:"2026-12"}]})).rows[0].row;
+      check(balanceExpenseClass(legacyCard) === "variable" && financeLegacyCard(legacyCard),
+        "le marqueur historique CB ne remplace pas un type connu");
+      const diagnostic = financeExpenseDiagnostic("2026-12");
+      check(diagnostic.noMonth === 1 && diagnostic.reasons["Mois de classement inconnu"] === 1 && diagnostic.card === 1,"causes de la sélection");
+      openFinanceExpenseDiagnostic("2026-12");
+      check(document.getElementById("expense-diagnostic-summary").textContent.includes("Sans mois"),"diagnostic accessible");
+      closeModal();
+    `);
+    await cdp("Page.reload");
+    await until("document.getElementById('finance-shell')?.inert === false");
+    await browserTest("reclassement, dates et CB persistants dans IndexedDB", `
+      const rows = window.depensesDetail;
+      check(rows.find(row => row.id === "Part de chacun")?.type === "variable","part commune reclassée et persistante");
+      check(rows.find(row => row.nom === "Paiement déplacé")?.mois === "2026-12","mois relu");
+      check(rows.find(row => row.nom === "CB de décembre")?.nature === "variable","nature CB relue");
+      refreshApp();
+      balanceExpenseState.month = "2026-12";
+      renderContinuityExpenses();
+      check(document.getElementById("balance-expense-variable").textContent === euro(680),"carte persistante à 680 €");
+    `);
+    await browserTest("ajout d’une variable régulière exceptionnelle sans faux débit", `
+      const tomorrow = budgetDateOffset(getDateAujourdhui(),1);
+      openAddDepense("reg-pers");
+      document.getElementById("depenseNom").value = "Variable régulière fictive";
+      document.getElementById("depenseMontant").value = "17";
+      document.querySelector('input[name="balance-expense-kind"][value="variable"]').click();
+      const date = document.getElementById("finance-transaction-date");
+      date.value = tomorrow;
+      date.dispatchEvent(new Event("input"));
+      document.getElementById("depenseRepeter").checked = true;
+      document.getElementById("depenseExceptionnelle").checked = true;
+      const before = window.depensesDetail.length;
+      document.getElementById("btnValidateDepense").click();
+      await financeStore.settled();
+      const planned = financeSchedules().find(row => row.nom === "Variable régulière fictive");
+      check(planned?.nature === "variable" && planned.frequence === "mensuelle" && planned.exceptionnelle &&
+        window.depensesDetail.length === before,"paiement prévu, type et options indépendants");
+    `);
+    await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeReclassification)}).then(() => {refreshApp(); showSection("resume");})`);
 
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",

@@ -252,3 +252,108 @@ function renderContinuityExpenses() {
   }
   renderBalanceExpenseAnalysis(categories, total, filters.all ? "Tout l’historique" : custom ? "Période personnalisée" : balanceMonthLabel(month));
 }
+
+const balanceCategoryPalette = ["#D4B77D", "#C5F5DB", "#85AC96", "#72BDA4", "#B6A88A", "#94D1BC", "#9EBD8A"];
+
+function balanceCategoryColor(category) {
+  const saved = JSON.parse(financeStore.getItem("finance_category_icons") || "[]").find(row => row.nom === category)?.couleur;
+  if (balanceCategoryPalette.includes(saved)) return saved;
+  const hash = [...balanceSearchText(category)].reduce((sum, char) => (Math.imul(sum, 31) + char.codePointAt(0)) >>> 0, 0);
+  return balanceCategoryPalette[hash % balanceCategoryPalette.length];
+}
+
+function renderBalanceExpenseAnalysis(categories, total, period) {
+  const node = document.getElementById("balance-category-analysis");
+  const entries = [...categories].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const state = balanceExpenseState;
+  if (!categories.has(state.category)) state.category = "";
+  const visible = !balanceState.masked && total > 0;
+  node.innerHTML = `<div class="balance-panel-heading"><p>${escapeFinance(period)}</p>
+    <button class="balance-button" data-category-manage type="button">Catégories</button></div>
+    ${visible ? '<div class="balance-category-ring"><svg viewBox="0 0 120 120" aria-hidden="true"></svg><div></div></div>' : ""}
+    <ul class="finance-list"></ul><div class="balance-inline-actions"></div>`;
+  node.querySelector("[data-category-manage]").onclick = openBalanceCategories;
+  const setCategory = category => {
+    state.category = state.category === category ? "" : category;
+    renderBalanceExpenseAnalysis(categories, total, period);
+    [...node.querySelectorAll("[data-category-index]")].find(button => Number(button.dataset.categoryIndex) === entries.findIndex(entry => entry[0] === category))?.focus();
+  };
+  if (visible) {
+    const svg = node.querySelector("svg"), positive = entries.reduce((sum, [,amount]) => sum + Math.max(0, amount), 0);
+    let offset = 0;
+    for (const [category, cents] of entries.filter(([, value]) => value > 0)) {
+      const segment = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const size = cents / positive * 100;
+      for (const [name,value] of Object.entries({cx:60,cy:60,r:48,pathLength:100,fill:"none",stroke:balanceCategoryColor(category),
+        "stroke-width":14,"stroke-dasharray":size+" "+(100-size),"stroke-dashoffset":-offset,
+        opacity:!state.category || state.category === category ? 1 : .24})) segment.setAttribute(name,value);
+      segment.addEventListener("click", () => setCategory(category));
+      svg.append(segment);
+      offset += size;
+    }
+    const center = node.querySelector(".balance-category-ring div");
+    center.textContent = (state.category ? balancePlainLabel(state.category) + " · " : "") + balanceMoney(state.category ? categories.get(state.category) : total);
+  }
+  const list = node.querySelector("ul");
+  if (!entries.length) plannerRowFinance(list, "Aucune dépense pour cette période", "", []);
+  entries.forEach(([category, cents], index) => {
+    const row = document.createElement("li"), button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-category-select";
+    button.dataset.categoryIndex = index;
+    button.setAttribute("aria-pressed", String(state.category === category));
+    const percent = total > 0 ? Math.max(0, cents / total * 100) : 0;
+    button.innerHTML = `<span>${balanceIcon(financeCategoryIcon(category))}${escapeFinance(balancePlainLabel(category))}</span>
+      <strong>${balanceMoney(cents)}${visible ? " · " + Math.round(percent) + " %" : ""}</strong>
+      ${visible ? `<progress max="100" value="${Math.min(100, percent)}" aria-label="Part de la catégorie" style="accent-color:${balanceCategoryColor(category)}"></progress>` : ""}`;
+    button.onclick = () => setCategory(category);
+    row.append(button);
+    list.append(row);
+  });
+  if (state.category) {
+    const actions = document.createElement("ul");
+    actions.className = "finance-list";
+    node.querySelector(".balance-inline-actions").append(actions);
+    plannerRowFinance(actions, "Catégorie sélectionnée", balancePlainLabel(state.category), [
+      ["Voir les transactions", () => { state.filters.category = state.category; renderContinuityExpenses(); document.getElementById("balance-transactions").scrollIntoView(); }],
+      ["Vue globale", () => setCategory(state.category)]]);
+  }
+}
+
+function openBalanceCategories() {
+  openModal("Catégories de dépenses", '<ul class="finance-list" id="balance-category-editor"></ul>');
+  const list = document.getElementById("balance-category-editor");
+  plannerRowFinance(list, "Catégories", "", [["Ajouter", () => editBalanceCategory()]]);
+  for (const category of new Set([...getCategoriesFinance(), ...window.depensesDetail.map(row => row.categorie).filter(Boolean)])) {
+    plannerRowFinance(list, balancePlainLabel(category), "", [["Modifier", () => editBalanceCategory(category)],
+      ["Transactions", () => { balanceExpenseState.filters = {category, all:true}; renderContinuityExpenses(); closeModal(); }]]);
+  }
+}
+
+function editBalanceCategory(category) {
+  const custom = window.categoriesPersonnalisees.includes(category);
+  financePlannerForm(category ? "Modifier la catégorie" : "Créer une catégorie", `
+    <label>Intitulé <input class="modal-input" name="nom" maxlength="80" required value="${escapeFinance(category)}" ${category && !custom ? "readonly" : ""}></label>
+    <label>Icône <select name="icone" class="modal-input">${Object.entries(continuityIcons).map(([id,[label]]) =>
+      `<option value="${id}" ${financeCategoryIcon(category) === id ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    <label>Couleur <select name="couleur" class="modal-input">${balanceCategoryPalette.map((color,i) =>
+      `<option value="${color}" ${color === balanceCategoryColor(category) ? "selected" : ""}>${["Champagne","Menthe","Sauge","Émeraude doux","Sable","Vert d’eau","Sauge claire"][i]}</option>`).join("")}</select></label>
+    ${custom ? `<label>Réaffecter vers <select class="modal-input" name="replacement"><option value="">Conserver le libellé dans l’historique</option>
+      ${getCategoriesFinance().filter(name => name !== category).map(name => `<option value="${escapeFinance(name)}">${escapeFinance(balancePlainLabel(name))}</option>`).join("")}</select></label>
+      <label><input type="checkbox" name="remove"> Retirer des catégories personnalisées</label>` : ""}`, async data => {
+    const name = data.get("nom").trim(), remove = custom && data.has("remove"), destination = remove ? data.get("replacement") : name;
+    if (!name || !remove && name !== category && getCategoriesFinance().includes(name)) throw Error("Choisissez un intitulé unique.");
+    if (remove && !confirm("Retirer cette catégorie personnalisée ? Les transactions seront conservées.")) throw Error("Suppression annulée.");
+    const registered = window.categoriesPersonnalisees.filter(row => row !== category);
+    if (!remove && (custom || !category)) registered.push(name);
+    const icons = JSON.parse(financeStore.getItem("finance_category_icons") || "[]").filter(row => row.nom !== category || remove && !destination);
+    if (!remove) icons.push({id:financeId(),nom:name,icone:data.get("icone"),couleur:data.get("couleur")});
+    const patch = {categoriesFinance:JSON.stringify(registered),finance_category_icons:JSON.stringify(icons)};
+    if (category && destination && category !== destination) {
+      const update = rows => JSON.stringify(rows.map(row => row.categorie === category ? {...row,categorie:destination} : row));
+      patch.depensesDetail = update(window.depensesDetail);
+      patch.finance_echeances = update(financeSchedules());
+    }
+    await financeStore.write(patch);
+  });
+}

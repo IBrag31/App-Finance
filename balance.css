@@ -522,3 +522,16 @@ html:has(body.theme-light) { background: var(--balance-light-bg); color-scheme: 
 #finance-joint-title svg { color: #806737; }
 body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 .balance-joint-bar { width: 100%; }
+
+.balance-expense-tiles .balance-button { display: grid; grid-template-columns: auto auto; background: var(--balance-card); }
+.balance-expense-tiles .balance-button strong { grid-column: 1 / -1; color: var(--balance-mint); }
+.balance-expense-tiles .balance-button[aria-pressed="true"] { outline: 2px solid var(--balance-gold); background: var(--balance-card); color: var(--balance-ink); }
+.balance-category-ring { position: relative; width: min(100%, 12rem); margin: .7rem auto; aspect-ratio: 1; }
+.balance-category-ring svg { width: 100%; rotate: -90deg; }
+.balance-category-ring circle { cursor: pointer; }
+.balance-category-ring div { position: absolute; inset: 20%; display: grid; place-items: center; text-align: center; pointer-events: none; overflow-wrap: anywhere; }
+.balance-category-select { color: inherit; background: transparent; border: 0; width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; text-align: start; min-height: 44px; }
+.balance-category-select progress { flex-basis: 100%; width: 100%; height: 6px; }
+.balance-operation-row { min-height: 44px; }
+.balance-search .modal-input { width: 100%; }
+#balance-expense-notice { padding: .5rem; }

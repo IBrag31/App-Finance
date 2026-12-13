@@ -77,9 +77,10 @@ function financePlannerForm(title, body, save) {
     const button = form.querySelector('button:not([type="button"])');
     button.disabled = true;
     try {
-      await save(new FormData(form));
+      const afterSave = await save(new FormData(form));
       refreshApp();
       closeModal();
+      if (typeof afterSave === "function") afterSave();
     } catch (error) {
       form.querySelector('p[role="status"]').textContent = error.message;
     } finally {
@@ -497,6 +498,7 @@ async function saveFinanceOccurrence(event, override, following = false) {
   const schedules = financeSchedules();
   const schedule = schedules.find(row => row.id === event.schedule.id);
   if (!schedule) throw Error("Cette règle a été retirée");
+  if (budgetCreditConfirmed({...event,schedule},getDateAujourdhui())) throw Error("Cette mensualité est déjà déclarée payée.");
   const allActual = [...window.depensesDetail, ...window.revenusDetail];
   if (allActual.some(row => row.rapprochement === event.key)) throw Error("Cette échéance est déjà rapprochée.");
   if (override?.exclue && event.date <= getDateAujourdhui() && allActual.some(row =>
@@ -565,7 +567,13 @@ function financeOccurrenceActions(event, linked) {
     if (cents == null && !linked && !event.excluded) actions.shift();
     if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Ignorer ce mois-ci", () => toggleFinanceOccurrence(event)]);
     if (!linked && !event.excluded && nature === "variable") actions.push(["Importer EDF Tempo", () => importFinanceTempo(event)]);
-    actions.push(["Modifier la dépense", () => editFinanceSchedule(schedule)]);
+    if (budgetKind(schedule) === "credit") actions.push(["Voir le financement",() => showFinanceCreditDetails(schedule)]);
+    actions.push(["Modifier la dépense", () => {
+      const row = window.depensesDetail.find(item => sameFinanceId(item.id,schedule.referenceBudgetId));
+      if (row) modifierDepense(window.depensesDetail.indexOf(row),updated => showBalanceExpense(updated));
+      else if (budgetKind(schedule) === "credit" && schedule.financement) editFinanceCredit(schedule);
+      else editFinanceSchedule(schedule);
+    }]);
     actions.push(["Retirer", async () => {
       if ([...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule))) {
         showToast("Annulez les rapprochements avant de retirer cette règle.");

@@ -1,8 +1,8 @@
 "use strict";
 
 function financeBudgetReference(row) {
-  if (row.referenceBudget === false || !["fixe","variable"].includes(balanceExpenseClass(row)) || financeLegacyCard(row)) return false;
   if (row.referenceBudget === true) return true;
+  if (row.referenceBudget === false || !["fixe","variable"].includes(balanceExpenseClass(row)) || financeLegacyCard(row)) return false;
   return !row.compteId && !financeDate(row) && !financeExpensePeriod(row) &&
     (String(row.id || "").startsWith("finance-legacy-") || row.financeLegacyId != null);
 }
@@ -27,7 +27,8 @@ function financeMonthlyBudget({month,today,expenses,schedules,accounts}) {
   const history = budgetActualRows([],expenses,financeDate).filter(row => row.date <= today);
   const end = monthControlsFinance(month).end;
   const events = budgetOccurrences(schedules.filter(rule => !budgetIncome(budgetKind(rule)) && budgetKind(rule) !== "epargne"),
-    month + "-01",end,history,financeLabel).filter(event => !event.excluded);
+    month + "-01",end,history,financeLabel).filter(event => !event.excluded && (!event.schedule.financement?.cloture ||
+      event.date < event.schedule.financement.cloture.date || linked.has(event.key) || budgetCreditConfirmed(event,today)));
   const represented = new Set();
   const result = [];
   const add = (row, amount, paid, flags = {}) => result.push({
@@ -43,6 +44,7 @@ function financeMonthlyBudget({month,today,expenses,schedules,accounts}) {
       personal({...event.schedule,compteId:event.compteId}));
     const paid = actual.filter(row => referenceOf(row) === id);
     if (!currentPeriod && !scheduled.length && !paid.length) continue;
+    if (!scheduled.length && !paid.length && rules.some(rule => budgetKind(rule) === "credit")) continue;
     if (!scheduled.length && rules.some(rule => rule.mensualisation && rule.date.slice(0, 4) === month.slice(0, 4) &&
       (!rule.arret || month + "-01" < rule.arret)) && !paid.length) continue;
     retained.add(id);
@@ -56,11 +58,13 @@ function financeMonthlyBudget({month,today,expenses,schedules,accounts}) {
     const remaining = Math.max(0, budgetPersonal(referenceAmount,budgetExpenseShare(reference)) -
       paid.filter(row => !scheduled.some(event => event.key === row.rapprochement))
         .reduce((sum,row) => sum + budgetCents(budgetExpenseAmount(row)),0));
-    const paidCents = paid.reduce((sum,row) => sum + (financeDate(row) ? budgetCents(budgetExpenseAmount(row)) : 0),0);
+    const declared = known.filter(event => !linked.has(event.key) && budgetCreditConfirmed(event,today));
+    const paidCents = paid.reduce((sum,row) => sum + (financeDate(row) ? budgetCents(budgetExpenseAmount(row)) : 0),0) +
+      declared.reduce((sum,event) => sum + event.personal,0);
     add(reference,gross,paidCents,{
       budgetReference:true, budgetUndated:remaining, budgetUnknown:scheduled.some(event => event.cents == null),
       budgetCentsTotal:budgetPersonal(referenceAmount,budgetExpenseShare(reference)) + known.reduce((sum,event) => sum + event.personal,0),
-      budgetRemaining:remaining + known.filter(event => !linked.has(event.key)).reduce((sum,event) => sum + event.personal,0)
+      budgetRemaining:known.filter(event => !linked.has(event.key) && !budgetCreditConfirmed(event,today)).reduce((sum,event) => sum + event.personal,0)
     });
   }
   for (const row of actual) {
@@ -71,9 +75,10 @@ function financeMonthlyBudget({month,today,expenses,schedules,accounts}) {
   for (const event of events) {
     if (represented.has(event.key) || linked.has(event.key) || !personal({...event.schedule,compteId:event.compteId})) continue;
     const row = {...event.schedule,compteId:event.compteId,type:event.nature,date:event.date,mois:month,rapprochement:event.key};
-    add(row,event.cents ?? 0,0,{
+    const declared = budgetCreditConfirmed(event,today);
+    add(row,event.cents ?? 0,declared ? event.personal : 0,{
       budgetEvent:event, budgetUnknown:event.cents == null, budgetCentsTotal:event.personal ?? 0,
-      budgetRemaining:event.personal ?? 0, budgetUndated:0
+      budgetRemaining:declared ? 0 : event.personal ?? 0, budgetUndated:0
     });
   }
   return result;

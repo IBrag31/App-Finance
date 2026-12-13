@@ -1,51 +1,76 @@
 "use strict";
 
+function openExpenseCalendar(date) {
+  balanceCalendar.month = date.slice(0, 7);
+  balanceCalendar.monthDay = date;
+  closeModal();
+  selectBalanceAccount("");
+  showSection("calendrier");
+}
+
 function showBalanceExpense(row, back) {
-  const account = financeAccounts().find(item => sameFinanceId(item.id, row.compteId));
+  row = window.depensesDetail.find(item => sameFinanceId(item.id, row.id)) || row;
+  const rules = financeSchedules().filter(rule => sameFinanceId(rule.referenceBudgetId,row.id) || hasScheduleFinance(row,rule));
+  const active = rules.find(rule => !balanceRecurringEnded(rule) && !rule.financement?.cloture &&
+    (budgetFrequency(rule) !== "ponctuelle" || rule.date >= getDateAujourdhui()));
+  const rule = active || rules.at(-1);
+  const next = active && balanceRecurringOccurrences(active).next;
+  const accountId = next?.compteId || rule?.compteId || row.compteId;
+  const account = financeAccounts().find(item => sameFinanceId(item.id,accountId));
   const date = financeDate(row);
-  const gross = budgetCents(row.montant), personal = budgetCents(budgetExpenseAmount(row));
-  openModal(row.nom || "Dépense", '<ul class="finance-list" id="balance-expense-detail"></ul>');
+  openModal(row.nom || "Dépense", '<div id="balance-expense-heading" class="balance-detail-heading"></div><ul class="finance-list" id="balance-expense-detail"></ul><div id="balance-expense-actions" class="balance-action-grid"></div><details id="balance-expense-more"><summary>Autres actions</summary><ul class="finance-list"></ul></details>');
+  const heading = document.getElementById("balance-expense-heading");
+  heading.innerHTML = balanceIcon(financeCategoryIcon(row.categorie)) + "<strong></strong><span></span>";
+  heading.querySelector("strong").textContent = balanceMoney(budgetCents(row.montant));
+  heading.querySelector("span").textContent = [balancePlainLabel(row.categorie), {fixe:"Fixe",variable:"Variable",unknown:"À classer"}[balanceExpenseClass(row)]].filter(Boolean).join(" · ");
   const list = document.getElementById("balance-expense-detail");
-  for (const [label, value] of [
-    ["Statut", !date ? "Ancienne dépense sans date précise" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"],
-    ["Date", date ? balanceFormatDate(date) : row.mois ? balanceMonthLabel(row.mois) : "Non renseignée"],
-    ["Compte", account?.nom || (row.compteId === "externe" ? "Compte externe" : "Sans compte")],
-    ["Catégorie", balancePlainLabel(row.categorie || "Autre")],
-    ["Montant total", balanceMoney(gross)],
-    ...(row.commun ? [["Ma part", balanceMoney(personal)], ["Part de l’autre personne", balanceMoney(gross - personal)]] : [])
-  ]) plannerRowFinance(list, label, value, []);
-    const index = () => window.depensesDetail.findIndex(item => item.id === row.id);
-  const actions = [["Modifier", () => modifierDepense(index(), updated => showBalanceExpense(updated,back))], ["Supprimer", async () => {
-    if (!confirm("Supprimer cette dépense ?")) return;
-    if (await supprimerDepense(index())) {
+  const fields = [
+    ["Statut", rule?.financement?.cloture ? "Financement terminé" : active ? "Prélèvement programmé" :
+      date && date <= getDateAujourdhui() ? "Paiement enregistré" : date ? "Paiement à vérifier" : "Prélèvement non programmé"],
+    ["Compte débité", account?.nom || (accountId === "externe" ? "Compte externe" : "Sans compte")],
+    ...(date ? [["Date du paiement",balanceFormatDate(date)]] : []),
+    ...(row.commun ? [["Ma part",balanceMoney(budgetCents(budgetExpenseAmount(row)))]] : []),
+    ...(row.carte ? [["Moyen de paiement",expensePaymentLabel(row.carte)]] : []),
+    ...(rule ? [["Premier prélèvement",balanceFormatDate(rule.date)],
+      ["Fréquence",rule.mensualisation ? "Mensualisation avec régularisation" : budgetFrequencies[budgetFrequency(rule)]],
+      ...(next ? [["Prochain prélèvement",balanceFormatDate(next.date)]] : []),
+      ...(rule.fin ? [["Dernier prélèvement",balanceFormatDate(rule.fin)]] : []),
+      ...(rule.regularisation ? [["Régularisation",balanceFormatDate(rule.regularisation.date)]] : [])] : [])
+  ];
+  for (const [label,value] of fields) plannerRowFinance(list,label,value,[]);
+  const index = () => window.depensesDetail.findIndex(item => sameFinanceId(item.id,row.id));
+  const edit = (program = false) => modifierDepense(index(),updated => showBalanceExpense(updated,back),program);
+  const actions = document.getElementById("balance-expense-actions");
+  for (const [label,action] of [["Modifier",() => edit()], active ? ["Calendrier",() => openExpenseCalendar(next?.date || active.date)] : ["Programmer",() => edit(true)]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-button";
+    button.textContent = label;
+    button.onclick = action;
+    actions.append(button);
+  }
+  const secondary = [];
+  if (rule) secondary.push(budgetKind(rule) === "credit" ? ["Voir le financement",() => showFinanceCreditDetails(rule)] :
+    ["Voir les prélèvements",() => showBalanceRecurringExpense(rule)]);
+  if (active && financeBudgetReference(row) && budgetKind(active) !== "credit") secondary.push(["Retirer la programmation",() => stopBalanceRecurringExpense(active,() => showBalanceExpense(row,back))]);
+  if (rule && sameFinanceId(rule.referenceBudgetId,row.id)) secondary.push(["Voir les paiements",() => showBalanceRecurringPayments(rule)]);
+  secondary.push(["Supprimer",async () => {
+    if (confirm("Supprimer cette dépense ?") && await supprimerDepense(index())) {
       if (back) back();
       else closeModal();
     }
-  }]];
-  if (financeBudgetReference(row)) {
-    const rules = financeSchedules().filter(rule => sameFinanceId(rule.referenceBudgetId,row.id));
-    const active = rules.find(rule => !balanceRecurringEnded(rule));
-    plannerRowFinance(list,"Référence de budget","Ce montant compte dans le budget. La programmation seule indique une date de paiement.",[]);
-    if (active) {
-      actions.push(["Voir les prélèvements",() => showBalanceRecurringExpense(active)]);
-      actions.push(["Retirer la programmation",() => stopBalanceRecurringExpense(active)]);
-    } else {
-      actions.push(["Programmer les prélèvements",() => editFinanceSchedule(null,
-        {...row,date:getDateAujourdhui(),referenceBudgetId:String(row.id)},balanceExpenseClass(row))]);
-    }
-  }
-  if (!date && !financeBudgetReference(row)) actions.push(["Créer un paiement régulier", () => {
-    const kind = balanceExpenseClass(row);
-    if (kind === "unknown") { showToast("Choisissez Fixe ou Variable dans la fiche avant de programmer un paiement."); return; }
-    editFinanceSchedule(null,{...row,date:getDateAujourdhui()},kind);
   }]);
-  if (back) actions.push(["Retour à la liste",back]);
-  plannerRowFinance(list,"Actions","",actions);
+  if (back) plannerRowFinance(list,"","",[["Retour à la liste",back]]);
+  plannerRowFinance(document.querySelector("#balance-expense-more ul"),"","",secondary);
 }
+
+let balanceExpenseNoticeTimer;
 
 function announceBalanceExpense(row, planned = false) {
   const notice = document.getElementById("balance-expense-notice");
   notice.hidden = false;
+  clearTimeout(balanceExpenseNoticeTimer);
+  balanceExpenseNoticeTimer = setTimeout(() => { notice.hidden = true; }, 5500);
   notice.firstElementChild.textContent = planned ? "Échéance planifiée. Elle est visible dans le calendrier." :
     "Dépense enregistrée. Retrouvez-la dans les transactions.";
   notice.querySelector("button").onclick = () => {
@@ -68,7 +93,10 @@ function balanceOperationCatalog() {
   const accountName = id => accounts.get(String(id))?.nom || (id === "externe" || String(id).startsWith("externe:") ? "Apport ou compte externe" : "");
   const rows = [];
   const add = (kind, title, amount, date, detail, open, extra = {}) => rows.push({kind, title, amount, date, detail, open, ...extra});
+  const schedules = financeSchedules();
+  const scheduledReferences = new Set(schedules.filter(rule => rule.referenceBudgetId).map(rule => String(rule.referenceBudgetId)));
   for (const row of financeExternal(window.depensesDetail)) {
+    if (financeBudgetReference(row) && scheduledReferences.has(String(row.id))) continue;
     const date = financeDate(row);
     add("depenses", row.nom, row.montant, date || row.mois, accountName(row.compteId) || "Compte non renseigné",
       () => showBalanceExpense(row), {shared: row.commun || financeJoint(accounts.get(String(row.compteId))),
@@ -99,15 +127,15 @@ function balanceOperationCatalog() {
       () => editFinanceContribution(joint, rule), {shared: true, icon: "people", state: "Règle de participation"});
   }
   const linked = [...window.depensesDetail, ...window.revenusDetail];
-  for (const rule of financeSchedules()) {
+  for (const rule of schedules) {
     const kind = budgetKind(rule);
     if (kind !== "credit" && budgetFrequency(rule) === "ponctuelle" && linked.some(row => hasScheduleFinance(row, rule))) continue;
     const account = budgetOccurrenceAccount(rule, getDateAujourdhui());
-    add("echeances", rule.nom, rule.montant, rule.date, accountName(account),
-      () => kind === "credit" ? showFinanceCredit(rule) :
+    add("echeances", rule.nom, rule.montant, rule.date, [accountName(account),rule.financement?.organisme,financeCreditTypes[rule.financement?.type]].filter(Boolean).join(" · "),
+      () => kind === "credit" ? showFinanceCreditDetails(rule) :
         budgetFrequency(rule) !== "ponctuelle" && !budgetIncome(kind) ? showBalanceRecurringExpense(rule) : editFinanceSchedule(rule),
       {category: rule.categorie, shared: rule.commun || financeJoint(accounts.get(String(account))),
-        icon: rule.icone || financeCategoryIcon(rule.categorie), state: kind === "credit" ? "Financement" : budgetFrequency(rule) === "ponctuelle" ? "Paiement prévu" :
+        icon: rule.icone || financeCategoryIcon(rule.categorie), state: kind === "credit" ? (rule.financement?.cloture ? "Financement terminé" : rule.fin < getDateAujourdhui() ? "Financement à vérifier" : "Financement en cours") : budgetFrequency(rule) === "ponctuelle" ? "Paiement prévu" :
           balanceRecurringEnded(rule) ? "Récurrence terminée" : "Dépense ou revenu récurrent"});
   }
   return rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -178,7 +206,7 @@ function openBalanceSearch(previous = {}) {
 
 const balanceExpenseState = {month:""};
 
-const balanceAppleExpense = row => row.sourceImport === "apple";
+const balanceAppleExpense = row => row.sourceImport === "apple" || row.carte === "apple";
 const balanceExpenseMonth = () => balanceExpenseState.month ||= getMoisBudget();
 
 function pickBalanceExpenseMonth() {
@@ -255,7 +283,7 @@ function openBalanceExpenseList(options = {}) {
     ["Voir toutes les dépenses",() => openBalanceExpenseList({month,all:options.all})]]);
   for (const row of rows) balanceOperationRow(list,{title:row.nom,date:financeDate(row) || financeExpensePeriod(row),
     amount:row.budgetUnknown && !row.montant ? null : scope === "budget" ? (row.budgetCentsTotal ?? budgetCents(budgetExpenseAmount(row)))/100 : Number(row.montant),shared:row.commun,
-    icon:financeCategoryIcon(row.categorie),state:row.budgetUnknown ? "Montant à confirmer" : row.budgetEvent ? "Programmé" : row.budgetReference ? "Référence de budget" : financeExpenseExceptional(row) ? "Exceptionnelle" : "",
+    icon:financeCategoryIcon(row.categorie),state:row.budgetUnknown ? "Montant à confirmer" : row.budgetEvent ? "Programmé" : row.budgetReference ? "Au budget" : financeExpenseExceptional(row) ? "Exceptionnelle" : "",
     open:() => {
       if (row.budgetEvent) { openBalanceCalendarRow(balanceCalendarEvents(row.budgetEvent.date,row.budgetEvent.date).find(event => event.key === row.budgetEvent.key) || {date:row.date,title:row.nom,cents:row.budgetEvent.cents,state:"Programmé",account:row.compteId,actions:[["Modifier",() => editFinanceOccurrence(row.budgetEvent)]]}); return; }
       const scroll = document.querySelector("#appModal .modal-box").scrollTop;
@@ -306,14 +334,24 @@ function renderContinuityExpenses() {
   const amount = subset => balanceMoney(balanceExpenseTotal(subset));
   setText("balance-expense-fixed",amount(rows.filter(row => balanceExpenseClass(row) === "fixe")));
   setText("balance-expense-variable",amount(rows.filter(row => balanceExpenseClass(row) === "variable")));
-  setText("balance-expense-apple",amount(balanceExpenseRows({month,kind:"apple"})));
+  const mix = document.getElementById("balance-expense-mix");
+  mix.replaceChildren();
+  if (!balanceState.masked) for (const kind of ["fixe","variable","unknown"]) {
+    const cents = balanceExpenseTotal(rows.filter(row => balanceExpenseClass(row) === kind));
+    if (cents <= 0) continue;
+    const segment = document.createElement("span");
+    segment.dataset.kind = kind;
+    segment.style.flexGrow = cents;
+    segment.title = ({fixe:"Fixes",variable:"Variables",unknown:"À classer"})[kind] + " · " + balanceMoney(cents);
+    mix.append(segment);
+  }
   setText("balance-expense-total",amount(rows));
   setText("balance-expense-common","Ma part des dépenses communes · " + amount(rows.filter(row => row.commun)));
   const summary = financeBudgetSummary(rows);
   setText("balance-expense-budget-status", [
-    "Déjà payé " + balanceMoney(summary.paid),
-    "Reste à payer " + balanceMoney(summary.remaining),
-    summary.undated > 0 && "Sans date " + balanceMoney(summary.undated),
+    "Déjà payé et enregistré " + balanceMoney(summary.paid),
+    "Programmé, à payer " + balanceMoney(summary.remaining),
+    summary.undated > 0 && "Sans date de paiement " + balanceMoney(summary.undated),
     summary.incomplete && "Montant à confirmer"
   ].filter(Boolean).join(" · "));
   const historic = rows.filter(row => !financeDate(row) && !row.budgetReference);

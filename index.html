@@ -157,6 +157,9 @@ content="Balance Beta">
     <button class="balance-button" type="button" onclick="document.getElementById('balance-transfers-title').scrollIntoView(); document.getElementById('balance-transfers-title').focus({preventScroll:true})" data-continuity-icon="cycle">Virements</button>
     <button class="balance-button" type="button" onclick="showFinanceSalarySplit()" data-continuity-icon="chart">Répartir</button>
   </div></section>
+  <button type="button" class="finance-panel balance-credit-shortcut" onclick="showSection('credits')">
+    <strong><span data-continuity-icon="credit"></span>Financements</strong><small id="finance-credit-shortcut"></small>
+  </button>
   <div class="finance-planner">
       <section class="finance-panel" aria-labelledby="balance-transfers-title">
         <div class="finance-panel-heading"><h2 id="balance-transfers-title" tabindex="-1">Virements internes</h2>
@@ -187,12 +190,23 @@ content="Balance Beta">
       </section></div>
 </div></div>
 <div class="section" id="section-credits"><div class="section-scroll">
-  <header class="balance-heading"><h1 tabindex="-1">Crédits et financements</h1><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></header>
-  <div class="finance-planner">      <section class="finance-panel" aria-labelledby="finance-credits-title">
-        <div class="finance-panel-heading"><h2 id="finance-credits-title">Crédits &amp; Financements</h2>
-          <button type="button" onclick="editFinanceSchedule(null, null, 'credit')">Ajouter un financement</button></div>
-        <ul class="finance-list" id="finance-credits"></ul>
-      </section></div>
+  <header class="balance-heading"><h1 tabindex="-1">Financements</h1><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></header>
+  <section class="finance-panel" aria-labelledby="finance-credits-title">
+    <div class="finance-panel-heading"><h2 id="finance-credits-title"><span data-continuity-icon="credit"></span>Mes financements</h2>
+      <button class="balance-button" type="button" onclick="openFinanceCreditCreation()">Ajouter</button></div>
+    <label>Montants <select id="finance-credits-scope" class="modal-input">
+      <option value="personal">Ma part</option><option value="joint">Financements communs · montant complet</option><option value="all">Tous · montant complet</option>
+    </select></label>
+    <p id="finance-credits-totals"></p><p id="finance-credits-open"></p><p id="finance-credits-next"></p>
+    <ul class="finance-list" id="finance-credits"></ul>
+  </section>
+  <section class="finance-panel"><h2><span data-continuity-icon="chart"></span>Budget libéré</h2>
+    <label>Horizon <select class="modal-input" id="finance-credit-horizon">
+      <option value="12">12 mois</option><option value="24">24 mois</option><option value="60">5 ans</option><option value="all">Tous les financements</option>
+    </select></label>
+    <div id="finance-credit-release"></div>
+  </section>
+  <section class="finance-panel"><h2>Financements terminés</h2><ul class="finance-list" id="finance-credits-completed"></ul></section>
 </div></div>
 <div class="section" id="section-intelligence"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Balance Intelligence</h1></header>
@@ -275,15 +289,16 @@ content="Balance Beta">
       <span>Budget mensuel</span><strong id="balance-expense-total">—</strong>
       <small id="balance-expense-common"></small><small id="balance-expense-history-note" hidden></small>
     </button>
-    <p id="balance-expense-budget-status" class="balance-forecast-scope"></p>
     <div id="balance-expense-notice" hidden><span role="status"></span> <button type="button" class="balance-button">Voir l’opération</button></div>
+    <div id="balance-expense-mix" aria-hidden="true"></div>
     <div class="balance-expense-dashboard">
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'fixe'})"><span data-continuity-icon="cycle">Fixes</span><strong id="balance-expense-fixed">—</strong></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'variable'})"><span data-continuity-icon="bag">Variables</span><strong id="balance-expense-variable">—</strong></button>
-      <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'apple'})"><span data-continuity-icon="credit">Apple Pay</span><strong id="balance-expense-apple">—</strong></button>
+      <p id="balance-expense-budget-status" class="balance-forecast-scope"></p>
+      <button type="button" class="balance-button" onclick="openBalanceExpenseList({kind:'apple'})"><span data-continuity-icon="credit">Apple Pay</span></button>
       <button type="button" class="balance-button" onclick="openBalanceExpenseList({all:true})"><span data-continuity-icon="history">Historique</span></button>
       <button type="button" class="balance-button" onclick="showSection('importation')"><span data-continuity-icon="in">Importer</span></button>
-      <button type="button" class="balance-button" onclick="openBalanceRecurringExpenses()"><span data-continuity-icon="cycle">Paiements réguliers</span></button>
+      <button type="button" class="balance-button" onclick="openBalanceRecurringExpenses()"><span data-continuity-icon="cycle">Réguliers</span></button>
     </div>
   </div>
   <section class="finance-panel" id="balance-category-card"><h2><span data-continuity-icon="chart"></span>Répartition des dépenses</h2>
@@ -545,7 +560,7 @@ content="Balance Beta">
     
     <header class="balance-heading"><h1 tabindex="-1">Réglages</h1></header>
       <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
-    <p>Version Balance Beta · 3F.6 / cache 16</p>
+    <p>Version Balance Beta · 3F.6.1 / cache 17</p>
     <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
 

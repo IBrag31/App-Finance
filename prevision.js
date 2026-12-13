@@ -55,6 +55,7 @@ function budgetScheduleHasDate(schedule, date) {
 function budgetChargeStatus(event, linked, today, dateOf) {
   if (linked) return dateOf(linked) <= today ? (budgetIncome(event.nature) ? "Encaissée" : "Débitée") : "Rapprochée";
   if (event.excluded) return "Exclue";
+  if (budgetCreditConfirmed(event,today)) return "Payée (déclarée)";
   if (event.cents == null) return "Montant à confirmer";
   if (event.date < today) return event.status === "confirmé" ? "En retard · Confirmée" : "En retard";
   return event.status === "confirmé" ? "Confirmée" : "À venir";
@@ -133,6 +134,7 @@ function budgetOccurrences(schedules, from, to, history, label) {
       const adjustmentAmount = override ? override.montant : adjustment?.montant;
       const cents = adjustment ? (adjustmentAmount == null ? null : budgetCents(adjustmentAmount))
         : override?.montant != null ? budgetCents(override.montant)
+        : schedule.financement?.derniere != null && original === schedule.fin ? budgetCents(schedule.financement.derniere)
         : revision ? budgetCents(revision.montant)
         : !confirmed && schedule.estimation === "historique"
           ? budgetEstimate({...schedule, compteId}, date, history, label) : budgetCents(schedule.montant);
@@ -180,7 +182,8 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     if (entry.date <= current) real += sign * entry.cents;
   }
   for (const event of occurrences) {
-    if (event.excluded || event.date <= account.date) continue;
+    if (event.excluded || event.date <= account.date || budgetCreditConfirmed(event,current) ||
+      event.schedule.financement?.cloture?.date <= current) continue;
     const match = linked.get(event.key);
     if (match && match.income === budgetIncome(event.nature)) continue;
     if (event.cents == null) { unknown.push(event); continue; }
@@ -271,6 +274,7 @@ function budgetReadTempo(text) {
 }
 
 function validateBudgetSchedule(schedule) {
+  validateFinanceCredit(schedule);
   if (schedule.arret != null && !validDateFinance(schedule.arret)) throw Error("Date d’arrêt invalide.");
   if (schedule.nature != null && !Object.hasOwn(budgetKinds, schedule.nature)) throw Error("Type d’échéance invalide");
   if (schedule.fin && (!validDateFinance(schedule.fin) || schedule.fin < schedule.date)) throw Error("Date de fin invalide");

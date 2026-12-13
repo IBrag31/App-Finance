@@ -16,7 +16,7 @@ function balanceRecurringOccurrences(rule, month = getMoisBudget()) {
   const occurrences = (from, to) => budgetOccurrences([rule], from, to, history, financeLabel);
   return {
     selected: occurrences(month + "-01",through)[0],
-    next: occurrences(today,budgetDateOffset(today,740)).find(event => !event.excluded && !links.has(event.key))
+    next: occurrences(today,budgetDateOffset(today,740)).find(event => !event.excluded && !budgetCreditConfirmed(event,today) && !links.has(event.key))
   };
 }
 
@@ -99,7 +99,7 @@ function showBalanceRecurringPayments(rule) {
   plannerRowFinance(list,"Prélèvement","",[["Retour",() => showBalanceRecurringExpense(rule)]]);
 }
 
-function stopBalanceRecurringExpense(rule) {
+function stopBalanceRecurringExpense(rule, onSaved) {
   const today = getDateAujourdhui();
   financePlannerForm("Arrêter les prochains paiements",`<p>Les paiements et réglages historiques sont conservés.</p>
     <label>Arrêter à partir du <input name="date" class="modal-input" type="date" min="${today}" value="${today}" required></label>
@@ -110,5 +110,6 @@ function stopBalanceRecurringExpense(rule) {
     const current = rules.find(row => row.id === rule.id);
     if (!current) throw Error("Le prélèvement a changé.");
     await financeStore.write({finance_echeances:JSON.stringify(rules.map(row => row === current ? {...row,arret:date} : row))});
+    return onSaved;
   });
 }

@@ -254,40 +254,29 @@ content="Balance Beta">
     <header class="balance-heading"><h1 tabindex="-1">Dépenses</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button>
       <button class="balance-button" type="button" onclick="importTransactionsCB()">Importer</button></header>
     <div id="balance-expense-notice" hidden><span role="status"></span> <button type="button" class="balance-button">Voir l’opération</button></div>
-    <section class="finance-panel"><h2>Dépenses du mois</h2>
-      <div class="balance-figure-grid" id="balance-expense-summary"></div>
+    <section class="finance-panel" id="balance-transactions">
+      <div class="balance-panel-heading"><h2><span data-continuity-icon="out"></span>Transactions</h2>
+        <button type="button" class="balance-button" id="balance-expense-filter-button" onclick="editBalanceExpenseFilters()">Filtres</button></div>
+      <div class="balance-period" role="group" aria-label="Mois des dépenses">
+        <button type="button" class="balance-button" aria-label="Mois précédent" onclick="shiftBalanceExpenseMonth(-1)">‹</button>
+        <strong id="balance-expense-month"></strong>
+        <button type="button" class="balance-button" aria-label="Mois suivant" onclick="shiftBalanceExpenseMonth(1)">›</button>
+      </div>
+      <label class="balance-calendar-tools">Périmètre <select id="balance-expense-scope" onchange="selectBalanceExpenseScope(this.value)">
+        <option value="budget">Budget personnel · quotes-parts comprises</option><option value="personal">Débits des comptes personnels</option>
+        <option value="joint">Débits du compte joint</option></select></label>
+      <strong class="balance-hero-total balance-savings-amount" id="balance-expense-total"></strong>
+      <div class="balance-action-grid balance-expense-tiles" id="balance-quick-expenses">
+        <button type="button" class="balance-button" data-expense-type="fixe" onclick="selectExpenseNature('fixe')"><span data-continuity-icon="cycle"></span>Fixes<strong></strong></button>
+        <button type="button" class="balance-button" data-expense-type="variable" onclick="selectExpenseNature('variable')"><span data-continuity-icon="bag"></span>Variables<strong></strong></button>
+      </div>
       <div class="balance-expense-bar" id="balance-expense-bar" aria-hidden="true"></div>
+      <ul id="balance-expense-list" class="finance-list"></ul>
+      <details id="balance-expense-planned"><summary>Échéances et opérations prévues</summary><ul id="balance-expense-planned-list" class="finance-list"></ul></details>
     </section>
-<section class="finance-panel">
-  <h2>Transactions</h2>
-  <div class="balance-inline-actions" id="balance-quick-expenses">
-    <button type="button" data-expense-type="" aria-pressed="true" onclick="selectExpenseNature('')">Toutes</button>
-    <button type="button" data-expense-type="fixe" aria-pressed="false" onclick="selectExpenseNature('fixe')">Fixes</button>
-    <button type="button" data-expense-type="variable" aria-pressed="false" onclick="selectExpenseNature('variable')">Variables</button>
+    <section class="finance-panel" id="balance-category-card"><h2><span data-continuity-icon="chart"></span>Répartition des dépenses</h2>
+      <div id="balance-category-analysis"></div></section>
   </div>
-  <details><summary>Filtres complémentaires</summary>
-  <form id="balance-expense-filters" class="balance-filters" onchange="renderContinuityExpenses()" onsubmit="return false">
-    <label>Période <select name="period"><option value="month">Mois sélectionné</option><option value="all">Tout l’historique</option><option value="undated">Sans date de débit</option></select></label>
-    <label>Mois <input name="month" type="month"></label>
-    <label>Compte <select name="account"></select></label>
-    <label>Catégorie <select name="category"></select></label>
-    <label>Type <select name="type"><option value="">Tous les types</option><option value="fixe">Fixe</option><option value="variable">Variable</option><option value="recurrente">Récurrente</option><option value="courante">Courante</option><option value="exceptionnelle">Exceptionnelle</option><option value="CB">Carte et Apple Pay</option></select></label>
-    <label>Moyen <select name="payment"><option value="">Tous</option><option value="card">Carte et Apple Pay</option><option value="other">Autres ou non renseignés</option></select></label>
-    <label>Statut <select name="status"><option value="">Tous</option><option value="debit">Datée et passée</option><option value="future">Datée et future</option><option value="undated">Sans date</option></select></label>
-  </form></details>
-  <ul id="balance-expense-list" class="finance-list"></ul>
-</section>
-<!-- 📊 STATS CATEGORIES -->
-
-<div class="card depenses-stats-card">
-
-  <h3>Répartition des dépenses</h3>
-
-  <div id="statsCategories"></div>
-
-</div>
-
-</div>
 </div>
 
 <!-- ========================= -->

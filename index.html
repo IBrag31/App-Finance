@@ -151,11 +151,11 @@ content="Balance Beta">
     <ul class="balance-bank-grid" id="finance-balances" aria-label="Comptes personnels"></ul></section>
   <section aria-labelledby="finance-joint-title"><h2 id="finance-joint-title"><span data-continuity-icon="people"></span>Compte joint</h2>
     <ul class="balance-bank-grid" id="finance-joint-balances"></ul></section>
-  <section class="finance-panel"><h2>Gestion financière</h2><div class="balance-menu balance-flow-actions">
-    <button type="button" onclick="showSection('revenus')">Revenus</button>
-    <button type="button" onclick="showSection('depenses')">Dépenses et imports</button>
-    <button type="button" onclick="document.getElementById('balance-transfers-title').scrollIntoView(); document.getElementById('balance-transfers-title').focus()">Virements</button>
-    <button type="button" onclick="showFinanceSalarySplit()">Répartir le salaire</button>
+  <section class="finance-panel"><h2>Gestion financière</h2><div class="balance-finance-shortcuts">
+    <button class="balance-button" type="button" onclick="showSection('revenus')" data-continuity-icon="in">Revenus</button>
+    <button class="balance-button" type="button" onclick="showSection('depenses')" data-continuity-icon="out">Dépenses</button>
+    <button class="balance-button" type="button" onclick="document.getElementById('balance-transfers-title').scrollIntoView(); document.getElementById('balance-transfers-title').focus({preventScroll:true})" data-continuity-icon="cycle">Virements</button>
+    <button class="balance-button" type="button" onclick="showFinanceSalarySplit()" data-continuity-icon="chart">Répartir</button>
   </div></section>
   <div class="finance-planner">
       <section class="finance-panel" aria-labelledby="balance-transfers-title">

@@ -541,3 +541,20 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 .balance-income-chart button span { width: min(60%, 2.5rem); max-height: 80%; border-radius: 6px 6px 0 0; background: var(--balance-mint); }
 .balance-income-chart button[aria-pressed="true"] { background: transparent; color: var(--balance-gold); }
 .balance-income-chart button[aria-pressed="true"] span { background: var(--balance-gold); }
+
+#finance-balances { grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap: .6rem; }
+#finance-joint-balances, #finance-balances:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
+.balance-bank-wide { grid-column: 1 / -1; }
+.balance-bank-card { min-width: 0; }
+.balance-bank-open { overflow-wrap: anywhere; padding-inline: 0; }
+.balance-bank-open strong { display: block; margin-inline-start: 0; }
+.balance-bank-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.balance-bank-actions .balance-button { min-width: 44px; min-height: 44px; border-radius: var(--balance-control-radius); color: var(--balance-gold); border-color: var(--balance-content-border); }
+.balance-finance-shortcuts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .45rem; margin-top: .6rem; max-width: 29rem; }
+.balance-finance-shortcuts .balance-button { display: grid; place-content: center; justify-items: center; aspect-ratio: 1; min-width: 0; padding: .18rem; font-size: clamp(.62rem,2.4vw,.83rem); background: var(--balance-card); overflow-wrap: anywhere; }
+.balance-finance-shortcuts svg { display: block; width: 23px; height: 23px; margin: 0; }
+@media (min-width: 366px) and (max-width: 759px) {
+  #finance-balances { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #finance-balances:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
+  #finance-balances .balance-bank-card { padding: .7rem; }
+}

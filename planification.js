@@ -597,11 +597,12 @@ function renderFinancePlanner() {
     if (balanceCurrentAccount(account) || financeJoint(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
     const current = project(today);
     const card = document.createElement("li");
-    card.className = "balance-bank-card";
+    card.className = "balance-bank-card" + (!balanceCurrentAccount(account) || financeJoint(account) ? " balance-bank-wide" : "");
     const role = financeAccountRoles[account.usage || "courant"];
     card.innerHTML = `<button type="button" class="balance-bank-open">
       <span class="balance-bank-name">${balanceIcon(financeJoint(account) ? "people" : account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
-      <span>${escapeFinance(role || "Compte")}</span>
+      ${financeJoint(account) || account.usage === "epargne" ? `<span>${escapeFinance(role || "Compte")}</span>` : ""}
+      ${account.lep ? `<span>Taux ${escapeFinance((lepLatestRate(account.lep, today)?.bps / 100 || 0).toLocaleString("fr-FR"))} %</span>` : ""}
       <span>Solde réel <strong>${current?.real == null ? "—" : money(current.real)}</strong></span>
       <span>Fin du mois <strong>${monthly ? money(monthly.forecast) : "—"}</strong></span>
       ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
@@ -618,6 +619,22 @@ function renderFinancePlanner() {
       plannerRowFinance(list, "Actions", "", [["Mouvements", () => showFinanceAccountMovements(account)],
         ["Contrôler le solde", () => showFinanceStatement(account)], ["Modifier", () => editFinanceAccount(account)]]);
     };
+    const actions = document.createElement("div");
+    actions.className = "balance-bank-actions";
+    for (const [label, icon, action] of [
+      ["Mouvements", "history", () => showFinanceAccountMovements(account)],
+      ["Détails du compte", "tools", () => card.querySelector(".balance-bank-open").click()]
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "balance-button";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.innerHTML = balanceIcon(icon);
+      button.onclick = action;
+      actions.append(button);
+    }
+    card.append(actions);
     (financeJoint(account) ? jointBalances : balances).append(card);
   }
   const history = budgetActualRows(credits, expenses, financeDate).filter(row => row.date <= today);

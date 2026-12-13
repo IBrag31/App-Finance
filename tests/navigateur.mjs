@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -321,7 +321,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v12"), "cache bêta");
+      check(await caches.has("financeplus-beta-v13"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -670,10 +670,8 @@ try {
       document.getElementById("typeDepense").value = "fixe";
       document.getElementById("finance-transaction-account").value = String(account.id);
       document.getElementById("finance-transaction-date").value = future;
+      document.getElementById("depenseRepeter").checked = true;
       document.getElementById("btnValidateDepense").click();
-      const form = document.getElementById("finance-planner-form");
-      check(form.elements.nom.value === "Charge fixe fictive 3E", "saisie réutilisée");
-      form.requestSubmit();
       for (let attempt = 0; attempt < 50 && !financeSchedules().some(row => row.nom.includes("3E")); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
       await financeStore.settled();
       check(!window.depensesDetail.some(row => row.nom.includes("3E")), "aucun faux débit");
@@ -1040,9 +1038,6 @@ try {
       check(document.getElementById("balance-account-movements").textContent.includes("Taxe foncière"), "mouvements du foyer");
       closeModal();
       await entry("Taxe future fictive",tomorrow);
-      const schedule = document.getElementById("finance-planner-form");
-      check(schedule, "formulaire distinct pour une échéance");
-      schedule.requestSubmit();
       await financeStore.settled();
       check(financeSchedules().length === 1 && window.depensesDetail.length === 1, "aucun faux débit planifié");
       check(document.getElementById("balance-expense-notice").textContent.includes("Échéance planifiée"), "confirmation échéance");
@@ -1079,6 +1074,87 @@ try {
         !window.depensesDetail.some(row => row.nom === "Taxe future fictive"), "échéance distincte persistante");
     `);
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeTax)}).then(() => { refreshApp(); showSection("resume"); })`);
+
+    const beforeIntegrity = await evaluate("financeStore.snapshot()");
+    const historical = JSON.parse(await readFile(new URL("./fixtures/finance-legacy-3f4-synthetique.json", import.meta.url), "utf8"));
+    await browserTest("156 dépenses historiques, mois d’origine et récupération sélective", `
+      const history = ${JSON.stringify(historical)};
+      const base = financeStore.snapshot();
+      const prepared = await prepareFinanceMigration({},history);
+      const restored = financeMigrationPayload(prepared,"complete").values;
+      const incoming = await readFinanceIntegrityBackup(history);
+      check(JSON.parse(restored.depensesDetail).length === 156,"156 dépenses restaurées");
+      const totals = (rows,month) => rows.filter(row => row.mois === month).reduce((sum,row) => sum + budgetCents(row.montant),0);
+      for (const month of new Set(history.depenses.map(row => row.mois))) {
+        check(totals(history.depenses,month) === totals(JSON.parse(restored.depensesDetail),month),"totaux identiques " + month);
+      }
+      const account = {id:"compte-historique",nom:"Compte fictif historique",solde:1000,usage:"courant",date:"2026-11-30"};
+      await financeStore.restore(base,{...base,...restored,finance_comptes:JSON.stringify([account]),finance_virements:"[]",finance_echeances:"[]"});
+      refreshApp();
+      balanceExpenseState.month = "2026-12";
+      balanceExpenseState.filters = {};
+      selectBalanceExpenseScope("personal");
+      check(document.getElementById("balance-expense-total").textContent === euro(0) && document.getElementById("balance-expense-list").textContent.includes("masquées"),"périmètre bancaire sans affectation");
+      selectBalanceExpenseScope("budget");
+      selectExpenseNature("variable");
+      check(document.getElementById("balance-expense-total").textContent !== euro(0) &&
+        document.getElementById("balance-expense-list").textContent.includes("Compte non renseigné"),"variables sans compte visibles");
+      balanceExpenseState.month = "2024-01";
+      balanceExpenseState.filters = {type:"unknown"};
+      renderContinuityExpenses();
+      check(document.getElementById("balance-expense-list").textContent.includes("Opération fictive 3F.4"),"CB ancienne non reclassée");
+      const catalog = balanceOperationCatalog();
+      check(balanceSearchOperations(catalog,"operation fictive 3f.4 001","depenses",false).length === 1,"recherche sur plusieurs années");
+      const full = financeStore.snapshot();
+      const original = JSON.parse(full.depensesDetail);
+      const missing = original[0], untouched = {...original[1],id:"operation-apres-sauvegarde",nom:"Nouvelle opération fictive"};
+      const edited = {...original[2],montant:original[2].montant + 1};
+      const partial = {...full,depensesDetail:JSON.stringify([...original.slice(1).map(row => row.id === edited.id ? edited : row), untouched])};
+      await financeStore.restore(full,partial);
+      const report = compareFinanceIntegrity(partial,incoming);
+      const candidate = report.find(row => row.source?.id === missing.id);
+      check(candidate.status === "potentiellement manquante" &&
+        report.find(row => row.source?.id === edited.id).status === "modifiée", "perte distinguée d’une modification");
+      const withoutIdentity = {...missing,id:"autre",montant:999};
+      const ambiguous = compareFinanceIntegrity({...partial,depensesDetail:JSON.stringify([withoutIdentity])},
+        {depensesDetail:JSON.stringify([missing])});
+      check(ambiguous.some(row => row.status === "ambiguë"),"correspondance ambiguë");
+      showFinanceIntegrity(incoming);
+      check(document.getElementById("integrity-summary").textContent.includes("Dépenses variables"),"bilan par famille");
+      const selected = new Set([candidate.key + ":" + candidate.index]);
+      const next = financeIntegrityRecovery(partial,incoming,selected);
+      await financeStore.restore(partial,next);
+      refreshApp();
+      check(window.depensesDetail.length === 157 && window.depensesDetail.some(row => row.id === untouched.id) &&
+        !window.depensesDetail.find(row => row.id === missing.id).compteId,"récupération sans écraser et sans affectation");
+      const checkAgain = compareFinanceIntegrity(financeStore.snapshot(),incoming);
+      check(checkAgain.find(row => row.source?.id === missing.id)?.status === "retrouvée","répétition sans doublon");
+      const old = window.depensesDetail.find(row => row.id === missing.id).montant;
+      const schedule = {id:"recurrence-fictive",nom:"Taxe récurrente fictive",compteId:account.id,nature:"fixe",
+        montant:65,date:getDateAujourdhui(),frequence:"mensuelle"};
+      await financeStore.write({finance_echeances:JSON.stringify([schedule])});
+      refreshApp();
+      showBalanceRecurringExpense(schedule);
+      check(document.getElementById("balance-recurring-detail").textContent.includes("Arrêter les prélèvements"),"registre accessible");
+      stopBalanceRecurringExpense(schedule);
+      const form = document.getElementById("finance-planner-form");
+      form.elements.confirmed.checked = true;
+      form.requestSubmit();
+      await financeStore.settled();
+      check(financeSchedules()[0].arret === getDateAujourdhui() && window.depensesDetail.find(row => row.id === missing.id).montant === old,
+        "arrêt sans réécriture historique");
+      showFinanceIntegrity(incoming);
+    `);
+    if (process.env.FINANCE_SCREENSHOTS) {
+      const shot = await cdp("Page.captureScreenshot",{format:"png"});
+      await writeFile(join(process.env.FINANCE_SCREENSHOTS,"balance-integrite.png"),Buffer.from(shot.data,"base64"));
+    }
+    await cdp("Page.reload");
+    await until("document.getElementById('finance-shell')?.inert === false");
+    await browserTest("récupération historique relue dans IndexedDB", `
+      check(window.depensesDetail.length === 157 && window.depensesDetail.some(row => row.id === "operation-apres-sauvegarde"), "persistance de la récupération");
+    `);
+    await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeIntegrity)}).then(() => {refreshApp(); showSection("resume");})`);
 
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",

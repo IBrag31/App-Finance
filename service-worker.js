@@ -3,7 +3,7 @@
 // =========================
 
 const DEV_MODE = false ; // 🔥 true = dev / false = production
-const CACHE_NAME = "financeplus-beta-v12";
+const CACHE_NAME = "financeplus-beta-v13";
 
 // fichiers à cacher (prod uniquement)
 const urlsToCache = [
@@ -12,6 +12,8 @@ const urlsToCache = [
   "./balance.css",
   "./balance.js",
   "./operations.js",
+  "./integrite.js",
+  "./recurrents.js",
   "./continuite.js",
   "./flux.js",
   "./foyer.js",

@@ -42,7 +42,8 @@ async function migrationIdentifier(key, row, occurrence) {
 }
 
 async function prepareFinanceMigration(snapshot, raw) {
-  const incoming = normalizeFinanceLegacy(legacyFinance(raw));
+  const original = legacyFinance(raw);
+  const incoming = normalizeFinanceLegacy(original);
   // Restreindre le JSON Finance+ aux familles historiques. Les sauvegardes Balance utilisent le flux chiffré.
   for (const key of Object.keys(incoming)) if (!Object.hasOwn(migrationLabels, key)) delete incoming[key];
   if (!Object.keys(incoming).length) throw Error("Ce fichier ne contient aucune donnée historique Finance+.");
@@ -60,7 +61,8 @@ async function prepareFinanceMigration(snapshot, raw) {
       byLegacyId.get(identifier).push(row);
     }
     const seen = new Map(), matched = new Set();
-    for (const source of migrationRows(incoming, key)) {
+    const originalRows = migrationRows(original, key);
+    for (const [index, source] of migrationRows(incoming, key).entries()) {
       const row = {...source};
       if (typeof row.date === "string" && migrationTransactionKeys.includes(key)) {
         const date = dateImportFinance(row.date);
@@ -76,7 +78,11 @@ async function prepareFinanceMigration(snapshot, raw) {
       const id = await migrationIdentifier(key, row, occurrence);
       const originalId = row.id;
       // L’empreinte reste compatible avec les précédentes restaurations.
-      if (key === "depensesDetail" && validDateFinance(String(source.mois || "") + "-01")) row.mois = source.mois;
+      if (key === "depensesDetail") {
+        const originalRow = originalRows[index];
+        if (validDateFinance(String(originalRow.mois || "") + "-01")) row.mois = originalRow.mois;
+        if (["fixe","variable","CB"].includes(originalRow.type)) row.type = originalRow.type;
+      }
       const candidates = originalId == null ? [] : byLegacyId.get(String(originalId)) || [];
       const identical = candidate => migrationMatchKey(key, candidate, true) === migrationMatchKey(key, row, true);
       const sameOriginal = candidates.find(candidate => !matched.has(candidate) && (identical(candidate) ||

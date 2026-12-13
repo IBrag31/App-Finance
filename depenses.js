@@ -26,7 +26,7 @@ function calculTotalDepenses(){
 function calculTotalDepensesMois() {
   return financeExternal(window.depensesDetail).filter(row => financeExpensePeriod(row) === getMoisBudget() && !financeExpenseExceptional(row) &&
     (row.commun || !financeJoint(financeAccounts().find(account => sameFinanceId(account.id, row.compteId)))) &&
-    financeDate(row) <= getDateAujourdhui() && (financeDate(row) || row.type !== "fixe")).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
+    financeDate(row) <= getDateAujourdhui()).reduce((sum, row) => sum + budgetExpenseAmount(row), 0);
 }
 
 // =========================
@@ -419,6 +419,9 @@ document
       balanceOperationError("Sélectionnez le compte à débiter."); return;
     }
     const jour = Number(document.getElementById("depenseJour").value || bankFields.date.slice(8));
+    if (!Number.isInteger(jour) || jour < 1 || jour > 31) {
+      balanceOperationError("Le jour du prélèvement doit être compris entre 1 et 31."); return;
+    }
     const first = repeat && !planifier ? budgetNextMonth(bankFields.date.slice(0,7)) : bankFields.date.slice(0,7);
     const date = repeat && !planifier ? first + "-" + String(Math.min(jour, monthControlsFinance(first).lastDay)).padStart(2,"0") : bankFields.date;
     const frequence = repeat ? document.getElementById("depenseFrequence").value : "ponctuelle";

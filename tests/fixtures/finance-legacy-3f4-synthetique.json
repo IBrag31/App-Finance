@@ -1,0 +1,1700 @@
+{
+  "revenus": [
+    {
+      "id": 31000.25,
+      "nom": "Salaire fictif migration",
+      "montant": 1850.25,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40000.25,
+      "nom": "Revenu d’essai 1",
+      "montant": 50.0,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40001.25,
+      "nom": "Revenu d’essai 2",
+      "montant": 53.11,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40002.25,
+      "nom": "Revenu d’essai 3",
+      "montant": 56.22,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40003.25,
+      "nom": "Revenu d’essai 4",
+      "montant": 59.33,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40004.25,
+      "nom": "Revenu d’essai 5",
+      "montant": 62.44,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40005.25,
+      "nom": "Revenu d’essai 6",
+      "montant": 65.55,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40006.25,
+      "nom": "Revenu d’essai 7",
+      "montant": 68.66,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40007.25,
+      "nom": "Revenu d’essai 8",
+      "montant": 71.77,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    },
+    {
+      "id": 40008.25,
+      "nom": "Revenu d’essai 9",
+      "montant": 74.88,
+      "mois": "2026-03",
+      "moisBudget": "2026-04"
+    }
+  ],
+  "depenses": [
+    {
+      "nom": "Opération fictive 3F.4 001",
+      "type": "fixe",
+      "montant": 12.35,
+      "mois": "2024-01",
+      "categorie": "Fiscalité fictive",
+      "commun": true,
+      "date": "2024-01-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 002",
+      "type": "variable",
+      "montant": 13.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 1.125,
+      "date": "03/01/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 003",
+      "type": "CB",
+      "montant": 14.85,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 2.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 004",
+      "type": "fixe",
+      "montant": 16.1,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 005",
+      "type": "variable",
+      "montant": 17.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 4.125,
+      "date": "2024-01-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 006",
+      "type": "CB",
+      "montant": 18.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 5.125,
+      "date": "03/01/2024 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 007",
+      "type": "fixe",
+      "montant": 19.85,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 008",
+      "type": "variable",
+      "montant": 21.1,
+      "mois": "2024-01",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 7.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 009",
+      "type": "CB",
+      "montant": 22.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 8.125,
+      "date": "2024-01-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 010",
+      "type": "fixe",
+      "montant": 23.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/01/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 011",
+      "type": "variable",
+      "montant": 24.85,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 10.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 012",
+      "type": "CB",
+      "montant": 26.1,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 11.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 013",
+      "type": "fixe",
+      "montant": 27.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2024-01-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 014",
+      "type": "variable",
+      "montant": 28.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 13.125,
+      "date": "03/01/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 015",
+      "type": "CB",
+      "montant": 29.85,
+      "mois": "2024-01",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 14.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 016",
+      "type": "fixe",
+      "montant": 31.1,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 017",
+      "type": "variable",
+      "montant": 32.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 16.125,
+      "date": "2024-01-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 018",
+      "type": "CB",
+      "montant": 33.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 17.125,
+      "date": "03/01/2024 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 019",
+      "type": "fixe",
+      "montant": 34.85,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 020",
+      "type": "variable",
+      "montant": 36.1,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 19.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 021",
+      "type": "CB",
+      "montant": 37.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 20.125,
+      "date": "2024-01-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 022",
+      "type": "fixe",
+      "montant": 38.6,
+      "mois": "2024-01",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "date": "03/01/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 023",
+      "type": "variable",
+      "montant": 39.85,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 22.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 024",
+      "type": "CB",
+      "montant": 41.1,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 23.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 025",
+      "type": "fixe",
+      "montant": 42.35,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2024-01-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 026",
+      "type": "variable",
+      "montant": 43.6,
+      "mois": "2024-01",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 25.125,
+      "date": "03/01/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 027",
+      "type": "CB",
+      "montant": 44.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 26.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 028",
+      "type": "fixe",
+      "montant": 46.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 029",
+      "type": "variable",
+      "montant": 47.35,
+      "mois": "2024-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 28.125,
+      "date": "2024-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 030",
+      "type": "CB",
+      "montant": 48.6,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 29.125,
+      "date": "03/11/2024 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 031",
+      "type": "fixe",
+      "montant": 49.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 032",
+      "type": "variable",
+      "montant": 51.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 31.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 033",
+      "type": "CB",
+      "montant": 52.35,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 32.125,
+      "date": "2024-11-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 034",
+      "type": "fixe",
+      "montant": 53.6,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/11/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 035",
+      "type": "variable",
+      "montant": 54.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 34.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 036",
+      "type": "CB",
+      "montant": 56.1,
+      "mois": "2024-11",
+      "categorie": "Fiscalité fictive",
+      "commun": true,
+      "id": 35.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 037",
+      "type": "fixe",
+      "montant": 57.35,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2024-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 038",
+      "type": "variable",
+      "montant": 58.6,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 37.125,
+      "date": "03/11/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 039",
+      "type": "CB",
+      "montant": 59.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 38.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 040",
+      "type": "fixe",
+      "montant": 61.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 041",
+      "type": "variable",
+      "montant": 62.35,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 40.125,
+      "date": "2024-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 042",
+      "type": "CB",
+      "montant": 63.6,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 41.125,
+      "date": "03/11/2024 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 043",
+      "type": "fixe",
+      "montant": 64.85,
+      "mois": "2024-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 044",
+      "type": "variable",
+      "montant": 66.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 43.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 045",
+      "type": "CB",
+      "montant": 67.35,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 44.125,
+      "date": "2024-11-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 046",
+      "type": "fixe",
+      "montant": 68.6,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "date": "03/11/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 047",
+      "type": "variable",
+      "montant": 69.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 46.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 048",
+      "type": "CB",
+      "montant": 71.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 47.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 049",
+      "type": "fixe",
+      "montant": 72.35,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2024-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 050",
+      "type": "variable",
+      "montant": 73.6,
+      "mois": "2024-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 49.125,
+      "date": "03/11/2024 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 051",
+      "type": "CB",
+      "montant": 74.85,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 50.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 052",
+      "type": "fixe",
+      "montant": 76.1,
+      "mois": "2024-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 053",
+      "type": "variable",
+      "montant": 77.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 52.125,
+      "date": "2025-03-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 054",
+      "type": "CB",
+      "montant": 78.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 53.125,
+      "date": "03/03/2025 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 055",
+      "type": "fixe",
+      "montant": 79.85,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 056",
+      "type": "variable",
+      "montant": 81.1,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 55.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 057",
+      "type": "CB",
+      "montant": 82.35,
+      "mois": "2025-03",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 56.125,
+      "date": "2025-03-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 058",
+      "type": "fixe",
+      "montant": 83.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/03/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 059",
+      "type": "variable",
+      "montant": 84.85,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 58.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 060",
+      "type": "CB",
+      "montant": 86.1,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 59.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 061",
+      "type": "fixe",
+      "montant": 87.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "date": "2025-03-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 062",
+      "type": "variable",
+      "montant": 88.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 61.125,
+      "date": "03/03/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 063",
+      "type": "CB",
+      "montant": 89.85,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 62.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 064",
+      "type": "fixe",
+      "montant": 91.1,
+      "mois": "2025-03",
+      "categorie": "Fiscalité fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 065",
+      "type": "variable",
+      "montant": 92.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 64.125,
+      "date": "2025-03-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 066",
+      "type": "CB",
+      "montant": 93.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 65.125,
+      "date": "03/03/2025 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 067",
+      "type": "fixe",
+      "montant": 94.85,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 068",
+      "type": "variable",
+      "montant": 96.1,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 67.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 069",
+      "type": "CB",
+      "montant": 97.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 68.125,
+      "date": "2025-03-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 070",
+      "type": "fixe",
+      "montant": 98.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/03/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 071",
+      "type": "variable",
+      "montant": 99.85,
+      "mois": "2025-03",
+      "categorie": "Fiscalité fictive",
+      "commun": true,
+      "id": 70.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 072",
+      "type": "CB",
+      "montant": 101.1,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 71.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 073",
+      "type": "fixe",
+      "montant": 102.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2025-03-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 074",
+      "type": "variable",
+      "montant": 103.6,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 73.125,
+      "date": "03/03/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 075",
+      "type": "CB",
+      "montant": 104.85,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 74.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 076",
+      "type": "fixe",
+      "montant": 106.1,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 077",
+      "type": "variable",
+      "montant": 107.35,
+      "mois": "2025-03",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 76.125,
+      "date": "2025-03-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 078",
+      "type": "CB",
+      "montant": 108.6,
+      "mois": "2025-03",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 77.125,
+      "date": "03/03/2025 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 079",
+      "type": "fixe",
+      "montant": 109.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 080",
+      "type": "variable",
+      "montant": 111.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 79.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 081",
+      "type": "CB",
+      "montant": 112.35,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 80.125,
+      "date": "2025-10-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 082",
+      "type": "fixe",
+      "montant": 113.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/10/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 083",
+      "type": "variable",
+      "montant": 114.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 82.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 084",
+      "type": "CB",
+      "montant": 116.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 83.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 085",
+      "type": "fixe",
+      "montant": 117.35,
+      "mois": "2025-10",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "date": "2025-10-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 086",
+      "type": "variable",
+      "montant": 118.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 85.125,
+      "date": "03/10/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 087",
+      "type": "CB",
+      "montant": 119.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 86.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 088",
+      "type": "fixe",
+      "montant": 121.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 089",
+      "type": "variable",
+      "montant": 122.35,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 88.125,
+      "date": "2025-10-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 090",
+      "type": "CB",
+      "montant": 123.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 89.125,
+      "date": "03/10/2025 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 091",
+      "type": "fixe",
+      "montant": 124.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 092",
+      "type": "variable",
+      "montant": 126.1,
+      "mois": "2025-10",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 91.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 093",
+      "type": "CB",
+      "montant": 127.35,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 92.125,
+      "date": "2025-10-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 094",
+      "type": "fixe",
+      "montant": 128.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/10/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 095",
+      "type": "variable",
+      "montant": 129.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 94.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 096",
+      "type": "CB",
+      "montant": 131.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 95.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 097",
+      "type": "fixe",
+      "montant": 132.35,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2025-10-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 098",
+      "type": "variable",
+      "montant": 133.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 97.125,
+      "date": "03/10/2025 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 099",
+      "type": "CB",
+      "montant": 134.85,
+      "mois": "2025-10",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 98.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 100",
+      "type": "fixe",
+      "montant": 136.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 101",
+      "type": "variable",
+      "montant": 137.35,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 100.125,
+      "date": "2025-10-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 102",
+      "type": "CB",
+      "montant": 138.6,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 101.125,
+      "date": "03/10/2025 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 103",
+      "type": "fixe",
+      "montant": 139.85,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 104",
+      "type": "variable",
+      "montant": 141.1,
+      "mois": "2025-10",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 103.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 105",
+      "type": "CB",
+      "montant": 142.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 104.125,
+      "date": "2026-11-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 106",
+      "type": "fixe",
+      "montant": 143.6,
+      "mois": "2026-11",
+      "categorie": "Fiscalité fictive",
+      "commun": true,
+      "date": "03/11/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 107",
+      "type": "variable",
+      "montant": 144.85,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 106.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 108",
+      "type": "CB",
+      "montant": 146.1,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 107.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 109",
+      "type": "fixe",
+      "montant": 147.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2026-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 110",
+      "type": "variable",
+      "montant": 148.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 109.125,
+      "date": "03/11/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 111",
+      "type": "CB",
+      "montant": 149.85,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 110.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 112",
+      "type": "fixe",
+      "montant": 151.1,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 113",
+      "type": "variable",
+      "montant": 152.35,
+      "mois": "2026-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 112.125,
+      "date": "2026-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 114",
+      "type": "CB",
+      "montant": 153.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 113.125,
+      "date": "03/11/2026 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 115",
+      "type": "fixe",
+      "montant": 154.85,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 116",
+      "type": "variable",
+      "montant": 156.1,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 115.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 117",
+      "type": "CB",
+      "montant": 157.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 116.125,
+      "date": "2026-11-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 118",
+      "type": "fixe",
+      "montant": 158.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/11/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 119",
+      "type": "variable",
+      "montant": 159.85,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 118.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 120",
+      "type": "CB",
+      "montant": 161.1,
+      "mois": "2026-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 119.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 121",
+      "type": "fixe",
+      "montant": 162.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "date": "2026-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 122",
+      "type": "variable",
+      "montant": 163.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 121.125,
+      "date": "03/11/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 123",
+      "type": "CB",
+      "montant": 164.85,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 122.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 124",
+      "type": "fixe",
+      "montant": 166.1,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 125",
+      "type": "variable",
+      "montant": 167.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 124.125,
+      "date": "2026-11-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 126",
+      "type": "CB",
+      "montant": 168.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 125.125,
+      "date": "03/11/2026 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 127",
+      "type": "fixe",
+      "montant": 169.85,
+      "mois": "2026-11",
+      "categorie": "Fiscalité fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 128",
+      "type": "variable",
+      "montant": 171.1,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 127.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 129",
+      "type": "CB",
+      "montant": 172.35,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 128.125,
+      "date": "2026-11-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 130",
+      "type": "fixe",
+      "montant": 173.6,
+      "mois": "2026-11",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/11/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 131",
+      "type": "variable",
+      "montant": 174.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 130.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 132",
+      "type": "CB",
+      "montant": 176.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 131.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 133",
+      "type": "fixe",
+      "montant": 177.35,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2026-12-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 134",
+      "type": "variable",
+      "montant": 178.6,
+      "mois": "2026-12",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 133.125,
+      "date": "03/12/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 135",
+      "type": "CB",
+      "montant": 179.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 134.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 136",
+      "type": "fixe",
+      "montant": 181.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 137",
+      "type": "variable",
+      "montant": 182.35,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 136.125,
+      "date": "2026-12-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 138",
+      "type": "CB",
+      "montant": 183.6,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 137.125,
+      "date": "03/12/2026 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 139",
+      "type": "fixe",
+      "montant": 184.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 140",
+      "type": "variable",
+      "montant": 186.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 139.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 141",
+      "type": "CB",
+      "montant": 187.35,
+      "mois": "2026-12",
+      "categorie": "Fiscalité fictive",
+      "commun": true,
+      "id": 140.125,
+      "date": "2026-12-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 142",
+      "type": "fixe",
+      "montant": 188.6,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/12/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 143",
+      "type": "variable",
+      "montant": 189.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 142.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 144",
+      "type": "CB",
+      "montant": 191.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 143.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 145",
+      "type": "fixe",
+      "montant": 192.35,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "2026-12-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 146",
+      "type": "variable",
+      "montant": 193.6,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 145.125,
+      "date": "03/12/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 147",
+      "type": "CB",
+      "montant": 194.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 146.125,
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 148",
+      "type": "fixe",
+      "montant": 196.1,
+      "mois": "2026-12",
+      "categorie": "Fiscalité fictive",
+      "commun": false
+    },
+    {
+      "nom": "Opération fictive 3F.4 149",
+      "type": "variable",
+      "montant": 197.35,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 148.125,
+      "date": "2026-12-02"
+    },
+    {
+      "nom": "Opération fictive 3F.4 150",
+      "type": "CB",
+      "montant": 198.6,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 149.125,
+      "date": "03/12/2026 12:45",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 151",
+      "type": "fixe",
+      "montant": 199.85,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": true
+    },
+    {
+      "nom": "Opération fictive 3F.4 152",
+      "type": "variable",
+      "montant": 201.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 151.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 153",
+      "type": "CB",
+      "montant": 202.35,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "id": 152.125,
+      "date": "2026-12-02",
+      "carte": "Carte fictive"
+    },
+    {
+      "nom": "Opération fictive 3F.4 154",
+      "type": "fixe",
+      "montant": 203.6,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": false,
+      "date": "03/12/2026 12:45"
+    },
+    {
+      "nom": "Opération fictive 3F.4 155",
+      "type": "variable",
+      "montant": 204.85,
+      "mois": "2026-12",
+      "categorie": "Fiscalité fictive",
+      "commun": false,
+      "id": 154.125
+    },
+    {
+      "nom": "Opération fictive 3F.4 156",
+      "type": "CB",
+      "montant": 206.1,
+      "mois": "2026-12",
+      "categorie": "Catégorie fictive",
+      "commun": true,
+      "id": 155.125,
+      "carte": "Carte fictive"
+    }
+  ],
+  "epargne": [
+    {
+      "id": 31003,
+      "type": "versement",
+      "montant": 140.4,
+      "mois": "2026-03"
+    },
+    {
+      "id": 31004,
+      "type": "retrait",
+      "montant": 20.25,
+      "mois": "2026-04",
+      "motif": "Motif fictif"
+    },
+    {
+      "id": 60000,
+      "type": "retrait",
+      "montant": 10.55,
+      "mois": "2026-04",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60001,
+      "type": "versement",
+      "montant": 11.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60002,
+      "type": "versement",
+      "montant": 12.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60003,
+      "type": "retrait",
+      "montant": 13.55,
+      "mois": "2026-03",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60004,
+      "type": "versement",
+      "montant": 14.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60005,
+      "type": "versement",
+      "montant": 15.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60006,
+      "type": "retrait",
+      "montant": 16.55,
+      "mois": "2026-04",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60007,
+      "type": "versement",
+      "montant": 17.55,
+      "mois": "2026-03"
+    },
+    {
+      "id": 60008,
+      "type": "versement",
+      "montant": 18.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60009,
+      "type": "retrait",
+      "montant": 19.55,
+      "mois": "2026-03",
+      "motif": "Motif d’essai"
+    },
+    {
+      "id": 60010,
+      "type": "versement",
+      "montant": 20.55,
+      "mois": "2026-04"
+    },
+    {
+      "id": 60011,
+      "type": "versement",
+      "montant": 21.55,
+      "mois": "2026-03"
+    }
+  ],
+  "especes": 53.42,
+  "atelier": [
+    {
+      "id": 31005,
+      "appareil": "Téléphone fictif migration",
+      "achat": 100.25,
+      "pieces": 22.4,
+      "frais": 5.35,
+      "vente": 175,
+      "statut": "vendu",
+      "date": "2026-04"
+    },
+    {
+      "id": 31006,
+      "appareil": "Tablette fictive en cours",
+      "achat": 20,
+      "pieces": 10,
+      "vente": 70,
+      "statut": "encours",
+      "date": "2026-04"
+    },
+    {
+      "id": 31007,
+      "appareil": "Tablette fictive réparée",
+      "achat": 25,
+      "pieces": 10,
+      "frais": 5,
+      "vente": 85,
+      "statut": "repare",
+      "date": "2026-04"
+    }
+  ],
+  "objectifsBudget": {
+    "revenus": "1800.50",
+    "depenses": "1300",
+    "epargne": "150"
+  },
+  "objectifsEpargne": [
+    {
+      "id": 31008,
+      "nom": "Cagnotte fictive",
+      "montant": 100,
+      "cible": 800,
+      "emoji": "🌱"
+    }
+  ],
+  "categoriesPersonnalisees": [
+    "Fiscalité fictive",
+    "Catégorie fictive"
+  ],
+  "theme": "dark"
+}

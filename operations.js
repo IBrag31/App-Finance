@@ -7,12 +7,12 @@ function showBalanceExpense(row, back) {
   openModal(row.nom || "Dépense", '<ul class="finance-list" id="balance-expense-detail"></ul>');
   const list = document.getElementById("balance-expense-detail");
   for (const [label, value] of [
-    ["Statut", !date ? "Historique sans date de débit" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"],
+    ["Statut", !date ? "Ancienne dépense sans date précise" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"],
     ["Date", date ? balanceFormatDate(date) : row.mois ? balanceMonthLabel(row.mois) : "Non renseignée"],
     ["Compte", account?.nom || (row.compteId === "externe" ? "Compte externe" : "Sans compte")],
     ["Catégorie", balancePlainLabel(row.categorie || "Autre")],
-    ["Montant intégral", balanceMoney(gross)],
-    ...(row.commun ? [["Quote-part personnelle", balanceMoney(personal)], ["Autre quote-part", balanceMoney(gross - personal)]] : [])
+    ["Montant total", balanceMoney(gross)],
+    ...(row.commun ? [["Ma part", balanceMoney(personal)], ["Part de l’autre personne", balanceMoney(gross - personal)]] : [])
   ]) plannerRowFinance(list, label, value, []);
     const index = () => window.depensesDetail.findIndex(item => item.id === row.id);
   const actions = [["Modifier", () => modifierDepense(index())], ["Supprimer", async () => {

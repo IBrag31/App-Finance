@@ -120,7 +120,7 @@ function renderContinuitySavings() {
   if (!accounts.length) plannerRowFinance(list, "Aucun compte d’épargne configuré", "Ajoutez un livret dans Comptes. Le registre historique reste accessible.", []);
   for (const {account, actual} of accounts) {
     if (account.lep) { renderFinanceLEPCard(lepCards, account, actual); continue; }
-    plannerRowFinance(list, account.nom, actual == null ? "Solde de référence futur" : balanceMoney(actual),
+    plannerRowFinance(list, account.nom, actual == null ? "Dernier solde renseigné pour une date future" : balanceMoney(actual),
       [["Historique", () => showFinanceAccountMovements(account)],
         ["Versement", () => editFinanceTransfer(null, {destination: account.id, nom: "Versement épargne"})],
         ["Retrait", () => editFinanceTransfer(null, {source: account.id, nom: "Retrait épargne"})],

@@ -54,7 +54,7 @@ function lepSavingsOverview(account, actual, today = getDateAujourdhui(), additi
   const latest = savings.credited.sort((a, b) => b.date.localeCompare(a.date))[0];
   const currentYear = known.years[year];
   const missing = [];
-  if (!openingKnown) missing.push("Capital au 1er janvier ou solde de référence antérieur à l’année");
+  if (!openingKnown) missing.push("Solde de départ au 1er janvier ou solde de référence antérieur à l’année");
   if (!lepLatestRate(lep, first) || currentYear?.missing) missing.push("Taux applicables depuis janvier");
   if (savings.uncertain) missing.push("Mouvements ou dates bancaires à vérifier");
   if (!currentKnown) missing.push("Solde de référence actuel");
@@ -92,8 +92,8 @@ function editFinanceLEP(account) {
     <details><summary>Capital bancaire au 1er janvier</summary>
       <label>Année <input class="modal-input" name="annee" type="number" min="1900" max="${today.slice(0,4)}" value="${config?.debut?.date.slice(0,4) || today.slice(0,4)}"></label>
       <label>Capital au début de l’année (€) <input class="modal-input" name="capital" type="number" min="0" step="0.01" value="${config?.debut ? config.debut.cents / 100 : ""}"></label>
-      <label><input name="reset" type="checkbox"> Retirer le capital d’ouverture renseigné</label>
-      <p>Utilisez un relevé bancaire. Un capital d’ouverture sert au calcul des intérêts. Il ne modifie pas le solde réel de Balance.</p>
+      <label><input name="reset" type="checkbox"> Retirer le solde de départ renseigné</label>
+      <p>Utilisez un relevé bancaire. Un solde de départ sert au calcul des intérêts. Il ne modifie pas le solde actuel de Balance.</p>
     </details>`,
   async data => {
     const banque = data.get("banque").trim();
@@ -206,7 +206,7 @@ function renderFinanceLEPCard(container, account, actual) {
       <p>${actual >= lepCeiling ? "Plafond des versements atteint" : "Capacité de versement " + balanceMoney(lepAvailableDeposit(actual))} · plafond 10 000 €</p>`}
     <h3>Intérêts du LEP</h3>
     <dl class="balance-lep-values">
-      <div><dt>Intérêts estimés acquis depuis janvier</dt><dd>${metrics.missing.length ? "Historique à compléter" : metrics.acquired == null ? "Aucune quinzaine terminée" : display(metrics.acquired)}</dd></div>
+      <div><dt>Intérêts gagnés à ce jour (estimation)</dt><dd>${metrics.missing.length ? "Historique à compléter" : metrics.acquired == null ? "Aucune quinzaine terminée" : display(metrics.acquired)}</dd></div>
       <div><dt>Intérêts crédités · ${metrics.year}</dt><dd>${display(metrics.credited)}</dd></div>
       <div><dt>Intérêts estimés au 31 décembre</dt><dd>${display(metrics.annual)}</dd></div>
       <div><dt>Intérêts estimés · 12 prochains mois</dt><dd>${display(metrics.future)}</dd></div>
@@ -233,7 +233,7 @@ function renderFinanceLEPCard(container, account, actual) {
     ["Historique", "history", () => showFinanceAccountMovements(account)]
   ]);
   addActions(card.querySelector(".balance-inline-actions"), [
-    ["Taux et capital d’ouverture", "edit", () => editFinanceLEP(account)],
+    ["Taux et solde de départ", "edit", () => editFinanceLEP(account)],
     ["Dates de valeur", "history", () => editLEPValueDate(account)],
     ["Intérêts crédités", "cash", () => recordFinanceLEPInterest(account)]
   ]);

@@ -173,25 +173,25 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
   const frequency = !suggestion?.sourceId && (defaultKind === "credit" || Boolean(suggestion)) ? "mensuelle" : "ponctuelle";
   const goalOptions = (window.objectifsEpargne || []).map(goal =>
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
-  financePlannerForm(schedule ? "Modifier la dépense ou le revenu prévu" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
+  financePlannerForm(schedule ? "Modifier le paiement prévu" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
     <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account, true)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
     <label><input name="exceptionnelle" type="checkbox" ${selected?.exceptionnelle || defaultKind === "exceptionnelle" || budgetKind(selected || {}) === "exceptionnelle" ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
-    <label>Montant de référence (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
+    <label>Montant habituel (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
     <label>Début <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
     <label>Jour du prélèvement <input class="modal-input" name="jour" type="number" min="1" max="31" value="${schedule?.jour || ""}" placeholder="Jour de la date de début"></label>
     <label>Catégorie <select class="modal-input" name="categorie"><option value="">Sans catégorie</option>${categoryOptions}</select></label>
     <details><summary>Options supplémentaires</summary>
     <label>Icône <select class="modal-input" name="icone"><option value="">Icône de catégorie</option>${iconOptions}</select></label>
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
-    <label><input name="commun" type="checkbox" ${selected?.commun ? "checked" : ""}> Charge commune</label>
-    <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
+    <label><input name="commun" type="checkbox" ${selected?.commun ? "checked" : ""}> Dépense commune</label>
+    <label>Ma part (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
     <button class="balance-button" type="button" data-foyer-share>Reprendre la quote-part du foyer</button>
     <label data-schedule-goal>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
     ${financeScheduleFrequencyFields(schedule, frequency)}
     <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer le montant d’après l’historique</label>
-    <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant de référence confirmé</label></details>`,
+    <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant habituel confirmé</label></details>`,
   async data => {
     const updated = {
       ...schedule, id: schedule?.id || financeId(), nom: data.get("nom").trim(), compteId: data.get("compteId"),
@@ -285,7 +285,7 @@ function showFinanceReconciliation(schedule, date, original = date, cents) {
   const key = occurrenceKeyFinance(schedule, original);
   const rows = financeExternal(budgetIncome(budgetKind(schedule)) ? window.revenusDetail : window.depensesDetail);
   const candidates = reconcileCandidatesFinance(schedule, date, rows, cents);
-  openModal("Rapprocher l’échéance", '<ul id="finance-matches" class="finance-list"></ul>');
+  openModal("Associer au paiement enregistré l’échéance", '<ul id="finance-matches" class="finance-list"></ul>');
   const list = document.getElementById("finance-matches");
   if (!candidates.length) plannerRowFinance(list, "Aucune opération compatible", "Compte et date à ±5 jours. Le montant doit aussi correspondre pour les échéances non variables.", []);
   for (const row of candidates) {
@@ -544,12 +544,12 @@ function importFinanceTempo(event) {
 
 function financeOccurrenceActions(event, linked) {
   const {schedule, date, original, cents, nature} = event;
-  const actions = linked ? [["Annuler le lien", () => linkFinanceTransaction(linked, "")]]
-      : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Rapprocher", () => showFinanceReconciliation({...schedule, compteId: event.compteId}, date, original, cents)],
+  const actions = linked ? [["Dissocier le paiement", () => linkFinanceTransaction(linked, "")]]
+      : event.excluded ? [["Rétablir", () => toggleFinanceOccurrence(event)]] : [["Associer au paiement enregistré", () => showFinanceReconciliation({...schedule, compteId: event.compteId}, date, original, cents)],
         ["Cette échéance", () => editFinanceOccurrence(event)]];
-    if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Exclure ce mois-ci", () => toggleFinanceOccurrence(event)]);
+    if (!linked && !event.excluded && budgetFrequency(schedule) !== "ponctuelle") actions.push(["Ignorer ce mois-ci", () => toggleFinanceOccurrence(event)]);
     if (!linked && !event.excluded && nature === "variable") actions.push(["Importer EDF Tempo", () => importFinanceTempo(event)]);
-    actions.push(["Modifier la règle", () => editFinanceSchedule(schedule)]);
+    actions.push(["Modifier la dépense", () => editFinanceSchedule(schedule)]);
     actions.push(["Retirer", async () => {
       if ([...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule))) {
         showToast("Annulez les rapprochements avant de retirer cette règle.");

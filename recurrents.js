@@ -39,7 +39,7 @@ function drawBalanceRecurringExpenses(list,rules) {
 }
 
 function openBalanceRecurringExpenses() {
-  openModal("Dépenses récurrentes",`<label>État <select class="modal-input" id="balance-recurring-status">
+  openModal("Paiements réguliers",`<label>État <select class="modal-input" id="balance-recurring-status">
     <option value="active">Actives ou à venir</option><option value="ended">Terminées</option><option value="all">Toutes</option></select></label>
     <label>Compte <select class="modal-input" id="balance-recurring-account">${accountOptionsFinance("",true).replace("Sans compte","Tous les comptes")}</select></label>
     <label>Catégorie <select class="modal-input" id="balance-recurring-category"><option value="">Toutes</option>${getCategoriesFinance().map(name =>
@@ -61,22 +61,22 @@ function showBalanceRecurringExpense(rule) {
   const account = financeAccounts().find(row => sameFinanceId(row.id,(next || selected)?.compteId ?? rule.compteId));
   openModal(rule.nom,'<ul class="finance-list" id="balance-recurring-detail"></ul>');
   const list = document.getElementById("balance-recurring-detail");
-  plannerRowFinance(list,"Montant de référence",euro(rule.montant),[]);
+  plannerRowFinance(list,"Montant habituel",euro(rule.montant),[]);
   plannerRowFinance(list,"Compte et fréquence",[account?.nom || (rule.compteId === "externe" ? "Compte externe" : "Compte non renseigné"),
     budgetFrequencies[budgetFrequency(rule)],balancePlainLabel(rule.categorie)].filter(Boolean).join(" · "),[]);
-  if (rule.commun || rule.quotePart < 100) plannerRowFinance(list,"Quote-part personnelle",euro(budgetPersonal(budgetCents(rule.montant),rule.quotePart)/100),[]);
+  if (rule.commun || rule.quotePart < 100) plannerRowFinance(list,"Ma part",euro(budgetPersonal(budgetCents(rule.montant),rule.quotePart)/100),[]);
   plannerRowFinance(list,"Prochain paiement",next ? balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) : "Aucun sur la période consultée",[]);
   const selectedIsPaid = selected && window.depensesDetail.some(row => row.rapprochement === selected.key);
-  if (selected) plannerRowFinance(list,balanceMonthLabel(month),selectedIsPaid ? "Paiement rapproché" :
+  if (selected) plannerRowFinance(list,balanceMonthLabel(month),selectedIsPaid ? "Paiement associé" :
     selected.excluded ? "Exclue ce mois-ci" : balanceFormatDate(selected.date) + " · " + balanceMoney(selected.cents),
     selectedIsPaid ? [] : selected.excluded ? [["Rétablir",() => toggleFinanceOccurrence(selected)]] :
-      [["Modifier ce mois-ci",() => editFinanceOccurrence(selected)],["Exclure ce mois-ci",() => toggleFinanceOccurrence(selected)]]);
+      [["Modifier ce mois-ci",() => editFinanceOccurrence(selected)],["Ignorer ce mois-ci",() => toggleFinanceOccurrence(selected)]]);
   const actions = [
     ["Modifier la dépense",() => editFinanceSchedule(rule)],
-    ["Historique",() => showBalanceRecurringPayments(rule)]
+    ["Voir les anciens paiements",() => showBalanceRecurringPayments(rule)]
   ];
   if (next) actions.splice(1,0,["Modifier les prochains montants",() => editBalanceRecurringFuture(next)]);
-  if (!balanceRecurringEnded(rule)) actions.push(["Arrêter les prélèvements",() => stopBalanceRecurringExpense(rule)]);
+  if (!balanceRecurringEnded(rule)) actions.push(["Arrêter les prochains paiements",() => stopBalanceRecurringExpense(rule)]);
   plannerRowFinance(list,"Actions","",actions);
 }
 
@@ -92,7 +92,7 @@ function showBalanceRecurringPayments(rule) {
   const list = document.getElementById("balance-recurring-payments");
   const rows = window.depensesDetail.filter(row => hasScheduleFinance(row,rule))
     .sort((a,b) => financeDate(b).localeCompare(financeDate(a)));
-  if (!rows.length) plannerRowFinance(list,"Aucun paiement associé","",[]);
+  if (!rows.length) plannerRowFinance(list,"Aucun ancien paiement associé","",[]);
   for (const row of rows) balanceOperationRow(list,{title:row.nom,date:financeDate(row),amount:row.montant,
     icon:financeCategoryIcon(row.categorie),shared:row.commun,open:() => showBalanceExpense(row)});
   plannerRowFinance(list,"Prélèvement","",[["Retour",() => showBalanceRecurringExpense(rule)]]);
@@ -100,7 +100,7 @@ function showBalanceRecurringPayments(rule) {
 
 function stopBalanceRecurringExpense(rule) {
   const today = getDateAujourdhui();
-  financePlannerForm("Arrêter les prélèvements",`<p>Les paiements et réglages historiques sont conservés.</p>
+  financePlannerForm("Arrêter les prochains paiements",`<p>Les paiements et réglages historiques sont conservés.</p>
     <label>Arrêter à partir du <input name="date" class="modal-input" type="date" min="${today}" value="${today}" required></label>
     <label><input name="confirmed" type="checkbox" required> Confirmer l’arrêt des futurs prélèvements</label>`, async data => {
     const date = data.get("date");

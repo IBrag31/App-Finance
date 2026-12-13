@@ -190,10 +190,10 @@ function editFinanceContributionOccurrence(account, {event, transfer}) {
 function financeJointAlerts(accounts, today, to) {
   const alerts = [];
   for (const account of accounts.filter(financeJoint)) {
-    if (account.solde == null || account.date > today) alerts.push({name: account.nom, message: "Solde de référence à renseigner."});
+    if (account.solde == null || account.date > today) alerts.push({name: account.nom, message: "Dernier solde renseigné à renseigner."});
     else if (account.date < budgetDateOffset(today, -90) && !financeStatements().some(row =>
       sameFinanceId(row.compteId, account.id) && row.date >= budgetDateOffset(today, -90))) {
-      alerts.push({name: account.nom, message: "Solde de référence à actualiser."});
+      alerts.push({name: account.nom, message: "Dernier solde renseigné à actualiser."});
     }
     const rules = financeContributions().filter(row => sameFinanceId(row.destination, account.id));
     const monthStart = today.slice(0, 7) + "-01";
@@ -205,7 +205,7 @@ function financeJointAlerts(accounts, today, to) {
       .reduce((sum, row) => sum + row.cents, 0);
     const funding = entries.filter(row => !row.event.excluded && !row.transfer.credite)
       .reduce((sum, row) => sum + budgetCents(row.transfer.montant), 0);
-    if (charges > funding) alerts.push({name: account.nom, message: "Charges restantes supérieures aux participations encore attendues."});
+    if (charges > funding) alerts.push({name: account.nom, message: "Paiements restants supérieurs aux participations encore attendues."});
   }
   for (const rule of financeSchedules().filter(row => row.commun && !row.compteId)) {
     alerts.push({name: rule.nom, message: "Échéance commune sans compte de prélèvement identifié."});
@@ -248,13 +248,13 @@ function showFinanceJoint(account, period) {
     <section class="finance-panel"><h2>${balanceIcon("in")}Participations mensuelles</h2>
       <div class="balance-period"><button type="button" class="balance-button" data-contribution-month="-1" aria-label="Mois précédent">‹</button>
          <strong>${balanceMonthLabel(month)}</strong><button type="button" class="balance-button" data-contribution-month="1" aria-label="Mois suivant">›</button></div><ul class="finance-list" id="joint-contributions"></ul></section>
-    <section class="finance-panel"><h2>${balanceIcon("cycle")}Charges du foyer</h2><p>Total restant · ${money(charges)}</p><ul class="finance-list" id="joint-charges"></ul></section></div>`);
+    <section class="finance-panel"><h2>${balanceIcon("cycle")}Dépenses du foyer</h2><p>Total restant · ${money(charges)}</p><ul class="finance-list" id="joint-charges"></ul></section></div>`);
   const actions = document.getElementById("joint-main-actions");
   plannerRowFinance(actions, "Actions", "", [["Ajouter une dépense", () => openAddDepense(account.id)],
     ["Enregistrer une participation", () => editFinanceContribution(account, null, true)],
     ["Contrôler le solde", () => account.solde == null ? editFinanceAccount(account) : showFinanceStatement(account)],
     ["Consulter les mouvements", () => showFinanceAccountMovements(account)],
-    ["Dépenses du compte joint", () => { closeModal(); openBalanceJointExpenses(account.id); }], ["Configurer", () => editFinanceAccount(account)],
+    ["Dépenses du compte commun", () => { closeModal(); openBalanceJointExpenses(account.id); }], ["Configurer", () => editFinanceAccount(account)],
     ["Réaffecter des échéances", () => editFinanceReassignment(account)],
     ["Calendrier commun", () => { closeModal(); selectBalanceAccount(String(account.id)); showSection("calendrier"); }]]);
   for (const button of document.querySelectorAll("[data-contribution-month]")) button.onclick = () => {
@@ -270,7 +270,7 @@ function showFinanceJoint(account, period) {
     const shared = financeHouseholdContribution(entry);
     const label = group?.participants.find(person => person.id === event.schedule.participantId)?.nom || event.schedule.nom;
     plannerRowFinance(contributions, label, [money(budgetCents(shared.montant)), balanceFormatDate(shared.credit), shared.statut].join(" · "),
-      [["Occurrence", () => editFinanceContributionOccurrence(account, {event, transfer})]]);
+      [["Voir le paiement", () => editFinanceContributionOccurrence(account, {event, transfer})]]);
   }
   const total = entries.filter(row => !row.event.excluded).reduce((sum, row) => sum + budgetCents(row.transfer.montant), 0);
   if (!balanceState.masked && total > 0) {
@@ -292,7 +292,7 @@ function showFinanceJoint(account, period) {
   }
   plannerRowFinance(contributions, "Total du mois", money(total), [["Ajouter une règle", () => editFinanceContribution(account)]]);
   for (const rule of rules) plannerRowFinance(contributions, rule.nom, budgetFrequencies[rule.frequence],
-    [["Modifier la règle", () => editFinanceContribution(account, rule)]]);
+    [["Modifier la participation", () => editFinanceContribution(account, rule)]]);
   const list = document.getElementById("joint-charges");
   if (!pending.length) plannerRowFinance(list, "Aucune charge restante", "", []);
   for (const row of pending) plannerRowFinance(list, row.title, [balanceFormatDate(row.date), money(row.cents), row.state].join(" · "),

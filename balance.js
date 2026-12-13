@@ -206,7 +206,7 @@ function openBalanceCalendarRow(row) {
   const details = [balanceDateLabel(row.date), balanceMoney(row.cents), row.state,
     financeAccounts().find(account => sameFinanceId(account.id, row.account))?.nom,
     row.category && balancePlainLabel(row.category),
-    row.shared && "Quote-part personnelle " + balanceMoney(row.personal), row.exceptional && "Hors budget courant"].filter(Boolean);
+    row.shared && "Ma part " + balanceMoney(row.personal), row.exceptional && "Dépense exceptionnelle"].filter(Boolean);
   openModal(row.title || "Opération", '<ul class="finance-list" id="balance-occurrence-detail"></ul>');
   plannerRowFinance(document.getElementById("balance-occurrence-detail"), "Détail", details.join(" · "), row.actions);
 }

@@ -29,7 +29,13 @@ function announceBalanceExpense(row, planned = false) {
     selectBalanceAccount("");
     showSection("calendrier");
   };
+  if (!planned) {
+    balanceExpenseState.month = financeExpensePeriod(row) || getMoisBudget();
+    balanceExpenseState.scope = financeJoint(financeAccounts().find(account => sameFinanceId(account.id,row.compteId))) ? "joint" : "budget";
+    balanceExpenseState.filters = {};
+  }
   showSection("depenses");
+  renderContinuityExpenses();
 }
 
 function balanceOperationCatalog() {
@@ -44,7 +50,7 @@ function balanceOperationCatalog() {
       category: row.categorie, icon: financeCategoryIcon(row.categorie), state: !date ? "Historique" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"});
   }
   for (const row of financeExternal(window.revenusDetail)) add("revenus", row.nom, row.montant, financeDate(row) || row.mois,
-    accountName(row.compteId), () => modifierRevenu(row), {icon: "in", state: "Enregistré", shared: financeJoint(accounts.get(String(row.compteId)))});
+    accountName(row.compteId), () => showBalanceIncome(row), {icon: "in", state: "Enregistré", shared: financeJoint(accounts.get(String(row.compteId)))});
   for (const [index, row] of window.epargneHistorique.entries()) add("epargne", row.type === "retrait" ? "Retrait d’épargne" : "Versement d’épargne",
     row.montant, financeDate(row) || row.mois, row.motif, () => modifierEpargne(index), {icon: "save"});
   for (const row of financeCashHistory()) add("epargne", ({ajout:"Ajout d’espèces", retrait:"Retrait d’espèces", solde:"Correction du solde d’espèces"})[row.type],
@@ -356,4 +362,18 @@ function editBalanceCategory(category) {
     }
     await financeStore.write(patch);
   });
+}
+
+
+function balanceOperationError(message) {
+  const modal = document.getElementById("appModal");
+  if (modal.classList.contains("hidden")) { showToast(message); return; }
+  let alert = modal.querySelector("[data-operation-error]");
+  if (!alert) {
+    alert = document.createElement("p");
+    alert.dataset.operationError = "";
+    alert.setAttribute("role", "alert");
+    modal.querySelector("#modalContent").append(alert);
+  }
+  alert.textContent = message;
 }

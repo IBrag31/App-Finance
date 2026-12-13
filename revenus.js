@@ -147,15 +147,19 @@ function modifierRevenu(revenu) {
       throw Error("Annulez d’abord le rapprochement de ce revenu.");
     }
     const updated = {...revenu, ...bank, id: revenu?.id ?? financeId(), nom, montant: budgetCents(montant) / 100, mois, moisBudget};
-    window.revenusDetail = revenu ? window.revenusDetail.map(row => row.id === revenu.id ? updated : row) : [...window.revenusDetail, updated];
-    await saveAll();
+    const rows = revenu ? window.revenusDetail.map(row => row.id === revenu.id ? updated : row) : [...window.revenusDetail, updated];
+    await financeStore.write({revenusDetail:JSON.stringify(rows)});
   });
   const button = document.getElementById("balance-delete-transaction");
   if (button) button.onclick = async () => {
     if (!confirm("Supprimer ce revenu ?")) return;
-    window.revenusDetail = window.revenusDetail.filter(row => row.id !== revenu.id);
-    await saveAll();
-    refreshApp();
-    closeModal();
+    button.disabled = true;
+    try {
+      await financeStore.write({revenusDetail:JSON.stringify(window.revenusDetail.filter(row => row.id !== revenu.id))});
+      refreshApp();
+      closeModal();
+    } catch (error) {
+      balanceOperationError(error.message);
+    } finally { button.disabled = false; }
   };
 }

@@ -425,7 +425,7 @@ document
   try {
     await financeStore.write({depensesDetail: JSON.stringify([...window.depensesDetail, transaction])});
   } catch (error) {
-    showToast(error.message);
+    balanceOperationError(error.message);
     return;
   }
 
@@ -514,7 +514,7 @@ function openAddDepense(compteId = ""){
     </label>
 
     <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
-    ${transactionFieldsFinance(compteId ? {compteId} : null, false)}
+    ${transactionFieldsFinance(typeof compteId === "string" && compteId ? {compteId} : null, false)}
     <button type="button" class="balance-button" onclick="financeUseHouseholdShare(document.getElementById('finance-transaction-account').value,
       document.getElementById('depenseQuotePart'), document.getElementById('depenseCommune'))">Reprendre la quote-part du foyer</button>
     <label><input id="depensePlanifier" type="checkbox"> Créer une règle à partir de cette dépense prévue</label>
@@ -682,11 +682,8 @@ function modifierDepense(index){
 
   `);
 
-  document.getElementById("balance-delete-transaction").onclick = () => {
-    if (confirm("Supprimer cette dépense ?")) {
-      supprimerDepense(index);
-      closeModal();
-    }
+  document.getElementById("balance-delete-transaction").onclick = async () => {
+    if (confirm("Supprimer cette dépense ?") && await supprimerDepense(index)) closeModal();
   };
 
 
@@ -700,7 +697,7 @@ function modifierDepense(index){
 
   document
     .getElementById("btnSaveDepense")
-    ?.addEventListener("click", () => {
+    ?.addEventListener("click", async event => {
 
       const nouveauNom =
         document
@@ -754,7 +751,7 @@ function modifierDepense(index){
         return;
       }
 
-      window.depensesDetail[index] = {
+      const updated = {
 
   ...depense,
   ...bankFields,
@@ -776,8 +773,16 @@ function modifierDepense(index){
 
 };
 
-      saveAll();
-
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await financeStore.write({depensesDetail: JSON.stringify(window.depensesDetail.map((row,i) => i === index ? updated : row))});
+      } catch (error) {
+        balanceOperationError(error.message);
+        return;
+      } finally {
+        button.disabled = false;
+      }
       refreshApp();
 
       closeModal();
@@ -792,15 +797,17 @@ function modifierDepense(index){
 // SUPPRIMER
 // =========================
 
-function supprimerDepense(index){
-
-  window.depensesDetail.splice(index,1);
-
-  saveAll();
-  refreshApp();
-
-  showToast?.("Dépense supprimée");
-  
+async function supprimerDepense(index){
+  if (!window.depensesDetail[index]) return false;
+  try {
+    await financeStore.write({depensesDetail: JSON.stringify(window.depensesDetail.filter((_,i) => i !== index))});
+    refreshApp();
+    showToast("Dépense supprimée");
+    return true;
+  } catch (error) {
+    balanceOperationError(error.message);
+    return false;
+  }
 }
 
 // =========================

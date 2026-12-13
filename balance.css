@@ -577,3 +577,6 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
   }
   .modal-box { max-height: 100%; }
 }
+#modalContent :is(.balance-search, #finance-planner-form) label { display: block; margin-block: .65rem; }
+#modalContent .modal-input { min-height: 44px; }
+#modalContent [data-operation-error] { border-inline-start: 3px solid var(--balance-gold); padding-inline-start: .55rem; margin-top: .6rem; }

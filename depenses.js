@@ -411,7 +411,7 @@ document
   const planifier = document.getElementById("depensePlanifier").checked || bankFields.date > getDateAujourdhui();
   if (planifier) {
     if (!bankFields.compteId) { showToast("Sélectionnez le compte à débiter."); return; }
-    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart, exceptionnelle}, type);
+    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart, exceptionnelle}, type, updated => announceBalanceExpense(updated, true));
     return;
   }
   const link = document.getElementById("depenseEcheance").value;
@@ -433,7 +433,7 @@ document
 
   closeModal();
 
-  showToast?.("Dépense ajoutée");
+  announceBalanceExpense(transaction);
 
 }
 

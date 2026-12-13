@@ -243,7 +243,8 @@ function showFinanceJoint(account, period) {
   plannerRowFinance(actions, "Actions", "", [["Ajouter une dépense", () => openAddDepense(account.id)],
     ["Enregistrer une participation", () => editFinanceContribution(account, null, true)],
     ["Contrôler le solde", () => account.solde == null ? editFinanceAccount(account) : showFinanceStatement(account)],
-    ["Consulter les mouvements", () => showFinanceAccountMovements(account)], ["Configurer", () => editFinanceAccount(account)],
+    ["Consulter les mouvements", () => showFinanceAccountMovements(account)],
+    ["Dépenses du compte joint", () => { closeModal(); openBalanceJointExpenses(account.id); }], ["Configurer", () => editFinanceAccount(account)],
     ["Réaffecter des échéances", () => editFinanceReassignment(account)],
     ["Calendrier commun", () => { closeModal(); selectBalanceAccount(String(account.id)); showSection("calendrier"); }]]);
   for (const button of document.querySelectorAll("[data-contribution-month]")) button.onclick = () => {

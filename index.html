@@ -252,6 +252,7 @@ content="Balance Beta">
 
     <header class="balance-heading"><h1 tabindex="-1">Dépenses</h1>
       <button class="balance-button" type="button" onclick="importTransactionsCB()">Importer</button></header>
+    <div id="balance-expense-notice" hidden><span role="status"></span> <button type="button" class="balance-button">Voir l’opération</button></div>
     <section class="finance-panel"><h2>Dépenses du mois</h2>
       <div class="balance-figure-grid" id="balance-expense-summary"></div>
       <div class="balance-expense-bar" id="balance-expense-bar" aria-hidden="true"></div>
@@ -685,6 +686,7 @@ content="Balance Beta">
 
 <script src="ui.js" defer></script>
 <script src="balance.js" defer></script>
+<script src="operations.js" defer></script>
 <script src="continuite.js" defer></script>
 <script src="lep-ui.js" defer></script>
 <script src="flux-ui.js" defer></script>

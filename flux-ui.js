@@ -89,7 +89,7 @@ function showFinanceAccountMovements(account) {
   const history = budgetActualRows(financeExternal(window.revenusDetail), financeExternal(window.depensesDetail), financeDate)
     .filter(row => sameFinanceId(row.account, account.id)).map(row => ({
       date: row.date, name: row.name, cents: row.income ? row.cents : -row.cents,
-      actions: [["Modifier", () => row.income ? modifierRevenu(row.row) : modifierDepense(window.depensesDetail.indexOf(row.row))]]
+      actions: [["Modifier", () => row.income ? modifierRevenu(row.row) : showBalanceExpense(row.row)]]
     }));
   for (const entry of financeLedger()) {
     if (!sameFinanceId(entry.account, account.id)) continue;

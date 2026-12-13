@@ -429,7 +429,7 @@ try {
       field("finance-credit-horizon").dispatchEvent(new Event("change"));
       showFinanceCreditDetails(loan);
       check(field("finance-credit-detail").textContent.includes("Non renseigné") && field("finance-credit-release").querySelector("svg"),"capital inconnu et escalier");
-      const backup = await decryptFinance(await encryptFinance(financeStore.snapshot(),"secret fictif 361"),"secret fictif 361");
+      const backup = await decryptFinance(JSON.parse(await encryptFinance(financeStore.snapshot(),"secret fictif 361")),"secret fictif 361");
       check(JSON.parse(backup.finance_echeances).find(row => row.id === loan.id)?.financement.reprise.nombre === 6,"chiffrement des données du crédit");
       closeModal();
     `);

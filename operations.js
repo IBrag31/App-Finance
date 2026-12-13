@@ -45,7 +45,7 @@ function balanceOperationCatalog() {
   const add = (kind, title, amount, date, detail, open, extra = {}) => rows.push({kind, title, amount, date, detail, open, ...extra});
   for (const row of financeExternal(window.depensesDetail)) {
     const date = financeDate(row);
-    add("depenses", row.nom, row.montant, date || row.mois, accountName(row.compteId),
+    add("depenses", row.nom, row.montant, date || row.mois, accountName(row.compteId) || "Compte non renseigné",
       () => showBalanceExpense(row), {shared: row.commun || financeJoint(accounts.get(String(row.compteId))),
       category: row.categorie, icon: financeCategoryIcon(row.categorie), state: !date ? "Historique" : date > getDateAujourdhui() ? "Prévue" : "Enregistrée"});
   }
@@ -78,9 +78,11 @@ function balanceOperationCatalog() {
     if (kind !== "credit" && budgetFrequency(rule) === "ponctuelle" && linked.some(row => hasScheduleFinance(row, rule))) continue;
     const account = budgetOccurrenceAccount(rule, getDateAujourdhui());
     add("echeances", rule.nom, rule.montant, rule.date, accountName(account),
-      () => kind === "credit" ? showFinanceCredit(rule) : editFinanceSchedule(rule),
+      () => kind === "credit" ? showFinanceCredit(rule) :
+        budgetFrequency(rule) !== "ponctuelle" && !budgetIncome(kind) ? showBalanceRecurringExpense(rule) : editFinanceSchedule(rule),
       {category: rule.categorie, shared: rule.commun || financeJoint(accounts.get(String(account))),
-        icon: rule.icone || financeCategoryIcon(rule.categorie), state: kind === "credit" ? "Financement" : "Règle d’échéance"});
+        icon: rule.icone || financeCategoryIcon(rule.categorie), state: kind === "credit" ? "Financement" : budgetFrequency(rule) === "ponctuelle" ? "Paiement prévu" :
+          balanceRecurringEnded(rule) ? "Récurrence terminée" : "Dépense ou revenu récurrent"});
   }
   return rows.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
@@ -112,7 +114,7 @@ function balanceOperationRow(list, row) {
   list.append(item);
 }
 
-function openBalanceSearch() {
+function openBalanceSearch(previous = {}) {
   openModal("Rechercher une opération", `<div class="balance-search">
     <label>Rechercher <input id="balance-search-query" class="modal-input" type="search" autocomplete="off" placeholder="Intitulé, date, catégorie, compte…"></label>
     <label>Type <select id="balance-search-kind" class="modal-input"><option value="">Tout</option>
@@ -122,17 +124,30 @@ function openBalanceSearch() {
   const query = document.getElementById("balance-search-query"), kind = document.getElementById("balance-search-kind");
   const results = document.getElementById("balance-search-results");
   const catalog = balanceOperationCatalog();
-  let limit = 50;
+  query.value = previous.query || "";
+  kind.value = previous.kind || "";
+  let limit = previous.limit || 50;
   const render = () => {
     const rows = balanceSearchOperations(catalog, query.value, kind.value, balanceState.masked);
     results.replaceChildren();
     setText("balance-search-count", rows.length ? new Intl.NumberFormat("fr-FR").format(rows.length) + " résultat(s)" : "Aucune opération trouvée");
-    rows.slice(0, limit).forEach(row => balanceOperationRow(results, row));
+    rows.slice(0, limit).forEach(row => balanceOperationRow(results, {...row,open:() => {
+      const current = {query:query.value,kind:kind.value,limit,scroll:document.querySelector("#appModal .modal-box").scrollTop};
+      row.open();
+      const content = document.getElementById("modalContent");
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "balance-button";
+      back.textContent = "Retour aux résultats";
+      back.onclick = () => openBalanceSearch(current);
+      content.prepend(back);
+    }}));
     if (rows.length > limit) plannerRowFinance(results, "Autres résultats", "", [["Afficher plus", () => { limit += 50; render(); }]]);
   };
   query.oninput = kind.onchange = () => { limit = 50; render(); };
   render();
-  query.focus();
+  query.focus({preventScroll:true});
+  if (previous.scroll) document.querySelector("#appModal .modal-box").scrollTop = previous.scroll;
 }
 
 const balanceExpenseState = {month: "", scope: "budget", filters: {}, category: ""};

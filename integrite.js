@@ -165,3 +165,78 @@ function showFinanceIntegrity(incoming) {
   document.getElementById("integrity-month").onchange = render;
   render();
 }
+
+function integrityRecoveryCandidate(item, incoming) {
+  if (!integrityRecoverable.has(item.key) || !["ambiguë","potentiellement manquante"].includes(item.status)) return false;
+  const row = item.source;
+  if (row.rapprochement || row.lepAnnee) return false;
+  const id = String(row.id);
+  return !migrationRows(incoming,"finance_virements").some(transfer => [transfer.debitId,transfer.creditId].some(value => value != null && String(value) === id));
+}
+
+function financeIntegrityRecovery(snapshot,incoming,selected) {
+  const values = {...snapshot};
+  const verified = compareFinanceIntegrity(snapshot,incoming);
+  for (const key of integrityRecoverable) {
+    const rows = migrationRows(snapshot,key);
+    const identifiers = new Set(rows.flatMap(integrityIdentities));
+    for (const item of verified.filter(row => row.key === key && selected.has(key + ":" + row.index))) {
+      if (!integrityRecoveryCandidate(item,incoming)) throw Error("Une ligne sélectionnée n’est plus récupérable.");
+      const row = {...item.source};
+      if (integrityIdentities(row).some(id => identifiers.has(id))) throw Error("Une ligne possède déjà un identifiant correspondant.");
+      row.id ??= financeId();
+      // Une récupération historique ne doit pas ajouter un débit ou crédit à un compte actif.
+      if (migrationTransactionKeys.includes(key)) row.compteId = "";
+      rows.push(row);
+      for (const id of integrityIdentities(row)) identifiers.add(id);
+    }
+    if (rows.length !== migrationRows(snapshot,key).length) values[key] = JSON.stringify(rows);
+  }
+  return validateFinance(values);
+}
+
+function renderFinanceIntegrityRecovery(node,snapshot,incoming,report) {
+  const candidates = report.filter(item => integrityRecoveryCandidate(item,incoming));
+  if (!candidates.length) return;
+  const group = document.createElement("details");
+  group.innerHTML = '<summary>Récupérer certaines opérations</summary><p>Cochez uniquement les opérations à rétablir. Les transactions récupérées restent sans compte bancaire. Les soldes actuels ne changent pas.</p>';
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "balance-button";
+  all.textContent = "Sélectionner les lignes sans correspondance";
+  group.append(all);
+  const fields = candidates.map(item => {
+    const label = document.createElement("label"), field = document.createElement("input");
+    field.type = "checkbox";
+    field.value = item.key + ":" + item.index;
+    const source = item.source;
+    label.append(field, " " + (source.nom || source.motif || integrityLabel(item)) + " · " +
+      (source.mois || source.date || "Sans mois") + " · " + euro(source.montant) +
+      (item.status === "ambiguë" ? " · Correspondance ambiguë, à vérifier" : ""));
+    group.append(label);
+    return {field,item};
+  });
+  all.onclick = () => fields.forEach(({field,item}) => { field.checked = item.status !== "ambiguë"; });
+  const button = document.createElement("button"), status = document.createElement("p");
+  button.type = "button";
+  button.className = "balance-button";
+  button.textContent = "Confirmer la récupération";
+  status.setAttribute("role","status");
+  group.append(button,status);
+  node.prepend(group);
+  button.onclick = async () => {
+    const chosen = fields.filter(({field}) => field.checked);
+    if (!chosen.length) { status.textContent = "Sélectionnez au moins une opération à récupérer."; return; }
+    if (!confirm("Récupérer " + chosen.length + " opération(s) sélectionnée(s) ? Un point de retour sera créé.")) return;
+    button.disabled = true;
+    try {
+      const next = financeIntegrityRecovery(snapshot,incoming,new Set(chosen.map(({field}) => field.value)));
+      await financeStore.restore(snapshot,next);
+      refreshApp();
+      showFinanceIntegrity(incoming);
+      showToast("Récupération enregistrée et vérifiée.");
+    } catch (error) {
+      status.textContent = error.message;
+    } finally { button.disabled = false; }
+  };
+}

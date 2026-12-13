@@ -136,7 +136,7 @@ function budgetOccurrences(schedules, from, to, history, label) {
 }
 
 function budgetActualRows(credits, expenses, dateOf) {
-  return [[credits, true], [expenses, false]].flatMap(([rows, income]) => rows.map(row => {
+  return [[credits, true], [expenses, false]].flatMap(([rows, income]) => rows.filter(row => income || row.referenceBudget !== true).map(row => {
     const cents = budgetCents(row.montant);
     return {row, date: dateOf(row), cents, name: row.nom, income, account: row.compteId, link: row.rapprochement,
       personal: budgetPersonal(cents, income ? 100 : budgetExpenseShare(row))};

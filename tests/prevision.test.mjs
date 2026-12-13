@@ -269,3 +269,43 @@ test("participation ponctuelle, confirmation, exclusion et dates du transfert", 
   assert.equal(financeContributionLegs([{...rule, source: "", frequence: "ponctuelle", exceptions: {}}], [],
     "2026-01-01", "2026-03-15").length, 1);
 });
+
+for (const path of ["continuite.js","budget.js"]) runInContext(readFileSync(new URL("../" + path,import.meta.url),"utf8"),context,{filename:path});
+runInContext(`
+  const financeDate = row => row.date || "";
+  const financeLabel = value => String(value).toLowerCase();
+  const monthControlsFinance = month => ({end: budgetDateOffset(budgetNextMonth(month) + "-01",-1)});
+`,context);
+const {financeMonthlyBudget, financeBudgetSummary} = runInContext("({financeMonthlyBudget,financeBudgetSummary})",context);
+
+test("budget Finance+ 600/400 sans date, programmation et débit associé sans duplication", () => {
+  const fixtures = [
+    {id:"finance-legacy-40",nom:"Eau fictive",type:"fixe",montant:40},
+    {id:"finance-legacy-100",nom:"Fixe fictive",type:"fixe",montant:100},
+    {id:"finance-legacy-460",nom:"Autres fixes",type:"fixe",montant:460},
+    {id:"finance-legacy-var",nom:"Variables fictives",type:"variable",montant:400},
+    {id:"sans-provenance",nom:"Ancienne ligne indéterminée",type:"variable",montant:900}
+  ];
+  const monthly = (expenses=fixtures,schedules=[]) => financeMonthlyBudget({month:"2027-02",today:"2027-02-16",expenses,schedules,accounts:[account]});
+  const amount = (rows,kind) => rows.filter(row => !kind || row.type === kind).reduce((sum,row) => sum + row.budgetCentsTotal,0);
+  const initial = monthly();
+  assert.equal(amount(initial,"fixe"),60000);
+  assert.equal(amount(initial,"variable"),40000);
+  assert.equal(financeBudgetSummary(initial).undated,100000);
+  assert.equal(project({expenses:fixtures}).real,100000);
+  const schedule = rule({id:"eau",date:"2027-02-15",montant:40,nature:"fixe",referenceBudgetId:fixtures[0].id});
+  const planned = monthly(fixtures,[schedule]);
+  assert.equal(amount(planned),100000);
+  assert.equal(financeBudgetSummary(planned).undated,96000);
+  assert.equal(project({schedules:[schedule],asOf:"2027-02-14",through:"2027-02-28"}).forecast,96000);
+  const payment = row("2027-02-15",40,{type:"fixe",rapprochement:budgetOccurrenceKey(schedule,"2027-02-15")});
+  const paid = monthly([...fixtures,payment],[schedule]);
+  assert.equal(amount(paid),100000);
+  assert.equal(financeBudgetSummary(paid).paid,4000);
+  assert.equal(paid.find(item => item.id === fixtures[0].id).budgetRemaining,0);
+  assert.equal(project({schedules:[schedule],expenses:[payment],asOf:"2027-02-16",through:"2027-02-28"}).flows.length,1);
+  assert.equal(amount(monthly(fixtures,[{...schedule,arret:"2027-02-01"}])),100000);
+  const classified = monthly(fixtures.map((item,index) => index === 1 ? {...item,type:"variable"} : item));
+  assert.equal(amount(classified,"fixe"),50000);
+  assert.equal(amount(classified,"variable"),50000);
+});

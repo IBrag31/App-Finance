@@ -84,6 +84,8 @@ async function prepareFinanceMigration(snapshot, raw) {
         if (financeLegacyCard(originalRow) || balanceExpenseClass(originalRow) !== "unknown") row.type = originalRow.type;
         if (originalRow.categorie != null && originalRow.categorie !== "CB") row.categorie = originalRow.categorie;
         if (originalRow.categorie === "CB" && !financeLegacyCard(row)) row.moyenPaiement = "CB";
+        if (!originalRow.compteId && !financeDate(row) && !financeExpensePeriod(row) &&
+          !financeLegacyCard(row) && balanceExpenseClass(row) !== "unknown") row.referenceBudget = true;
       }
       const candidates = originalId == null ? [] : byLegacyId.get(String(originalId)) || [];
       const identical = candidate => migrationMatchKey(key, candidate, true) === migrationMatchKey(key, row, true);
@@ -111,7 +113,8 @@ function financeMigrationPayload(prepared, mode, ignore = new Set()) {
   const transfers = migrationRows(snapshot, "finance_virements");
   const atelier = migrationRows(snapshot, "atelier");
   const protectedIds = new Set([...transfers.flatMap(row => [row.debitId, row.creditId]),
-    ...atelier.flatMap(row => [row.achatTransactionId, row.venteTransactionId])].filter(Boolean).map(String));
+    ...atelier.flatMap(row => [row.achatTransactionId, row.venteTransactionId]),
+    ...migrationRows(snapshot,"finance_echeances").map(rule => rule.referenceBudgetId)].filter(Boolean).map(String));
   const log = new Map(migrationRows(snapshot, "finance_migrations").map(row => [row.id, row]));
   let retained = 0, added = 0, keptLocalScalars = 0, omitted = 0;
   for (const key of Object.keys(migrationLists)) {

@@ -194,7 +194,8 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
     <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant habituel confirmé</label></details>`,
   async data => {
     const updated = {
-      ...schedule, id: schedule?.id || financeId(), nom: data.get("nom").trim(), compteId: data.get("compteId"),
+      ...schedule, ...(suggestion?.referenceBudgetId ? {referenceBudgetId:suggestion.referenceBudgetId} : {}),
+      id: schedule?.id || financeId(), nom: data.get("nom").trim(), compteId: data.get("compteId"),
       montant: Number(data.get("montant")), date: data.get("date"), mensuelle: data.get("frequence") === "mensuelle",
       frequence: data.get("frequence"), ...(data.get("jour") ? {jour: Number(data.get("jour"))} : {jour: null}),
       moisActifs: data.getAll("moisActifs").map(Number), moisExclus: data.getAll("moisExclus").map(Number),
@@ -207,6 +208,11 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
       !(updated.compteId === "externe" && updated.commun && !budgetIncome(updated.nature)) &&
       !financeAccounts().some(account => String(account.id) === updated.compteId)) throw Error("Échéance invalide");
 
+    if (suggestion?.referenceBudgetId && (!window.depensesDetail.some(row => sameFinanceId(row.id,suggestion.referenceBudgetId) && financeBudgetReference(row)) ||
+      financeSchedules().some(rule => sameFinanceId(rule.referenceBudgetId,suggestion.referenceBudgetId) &&
+        (!rule.arret || rule.arret > getDateAujourdhui()) && (!rule.fin || rule.fin >= getDateAujourdhui())))) {
+      throw Error("Une programmation existe déjà pour cette référence, ou la référence a changé.");
+    }
     validateBudgetSchedule(updated);
     const schedules = financeSchedules();
     const linked = schedule && [...window.depensesDetail, ...window.revenusDetail].filter(row => hasScheduleFinance(row, schedule));
@@ -680,7 +686,7 @@ function transactionFieldsFinance(row, credit) {
 function readTransactionFieldsFinance(row, credit) {
   const compteId = document.getElementById("finance-transaction-account").value;
   const date = document.getElementById("finance-transaction-date").value;
-  if ((date && !validDateFinance(date)) || (compteId && !date && (!row || compteId !== String(row.compteId || "") || financeDate(row))) || (!credit && !row && !date)) {
+  if ((date && !validDateFinance(date)) || (compteId && !date && (!row || !financeBudgetReference(row) && (compteId !== String(row.compteId || "") || financeDate(row)))) || (!credit && !row && !date)) {
     showToast("Renseignez une date d’opération valide.");
     return null;
   }

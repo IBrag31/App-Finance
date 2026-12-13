@@ -168,7 +168,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     const income = budgetIncome(nature);
     const active = !event.excluded && (!linked || linked.date > today) &&
       day > (accounts.get(String(accountId))?.date || "");
-    rows.push({date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
+    rows.push({key,date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
       personal: linked?.personal ?? event.personal, category: schedule.categorie,
       icon: schedule.icone, account: accountId, shared: Boolean(linked?.row.commun || (!income && (schedule.commun || schedule.quotePart < 100 || financeJoint(accounts.get(String(accountId)))))),
       exceptional: linked ? financeExpenseExceptional(linked.row) : schedule.exceptionnelle || nature === "exceptionnelle",

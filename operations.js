@@ -22,7 +22,19 @@ function showBalanceExpense(row, back) {
       else closeModal();
     }
   }]];
-  if (!date) actions.push(["Créer un paiement régulier", () => {
+  if (financeBudgetReference(row)) {
+    const rules = financeSchedules().filter(rule => sameFinanceId(rule.referenceBudgetId,row.id));
+    const active = rules.find(rule => !balanceRecurringEnded(rule));
+    plannerRowFinance(list,"Référence de budget","Ce montant compte dans le budget. La programmation seule indique une date de paiement.",[]);
+    if (active) {
+      actions.push(["Voir les prélèvements",() => showBalanceRecurringExpense(active)]);
+      actions.push(["Retirer la programmation",() => stopBalanceRecurringExpense(active)]);
+    } else {
+      actions.push(["Programmer les prélèvements",() => editFinanceSchedule(null,
+        {...row,date:getDateAujourdhui(),referenceBudgetId:String(row.id)},balanceExpenseClass(row))]);
+    }
+  }
+  if (!date && !financeBudgetReference(row)) actions.push(["Créer un paiement régulier", () => {
     const kind = balanceExpenseClass(row);
     if (kind === "unknown") { showToast("Choisissez Fixe ou Variable dans la fiche avant de programmer un paiement."); return; }
     editFinanceSchedule(null,{...row,date:getDateAujourdhui()},kind);
@@ -194,12 +206,14 @@ function balanceExpenseRows({month = balanceExpenseMonth(), all = false, kind = 
   from = "", to = "", shared = "", exceptional = "", payment = "", undated = false} = {}) {
   const accounts = new Map(financeAccounts().map(row => [String(row.id),row]));
   const today = getDateAujourdhui();
-  return financeExternal(window.depensesDetail).filter(row => {
+  const budget = scope === "budget" && !all && !undated && !from && !to && !["apple","CB"].includes(kind);
+  const entries = budget ? balanceMonthlyBudget(month) : financeExternal(window.depensesDetail);
+  return entries.filter(row => {
     const date = financeDate(row), bank = accounts.get(String(row.compteId));
     if (undated && date) return false;
-    if (date > today || (scope === "budget" ? !undated && financeJoint(bank) && !row.commun :
-      !date || !bank || financeJoint(bank) !== (scope === "joint"))) return false;
-    return (from || to ? date && (!from || date >= from) && (!to || date <= to) : all || financeExpensePeriod(row) === month) &&
+    if (!budget && (date > today || (scope === "budget" ? !undated && financeJoint(bank) && !row.commun :
+      !date || !bank || financeJoint(bank) !== (scope === "joint")))) return false;
+    return (from || to ? date && (!from || date >= from) && (!to || date <= to) : budget || all || financeExpensePeriod(row) === month) &&
       (!kind || (kind === "apple" ? balanceAppleExpense(row) : kind === "CB" ? financeLegacyCard(row) && !balanceAppleExpense(row) : balanceExpenseClass(row) === kind)) &&
       (!category || (row.categorie || "Autre") === category) &&
       (!account || (account === "unassigned" ? !row.compteId : sameFinanceId(account,row.compteId))) &&
@@ -210,8 +224,8 @@ function balanceExpenseRows({month = balanceExpenseMonth(), all = false, kind = 
 }
 
 function balanceExpenseTotal(rows, scope = "budget") {
-  return rows.filter(row => financeDate(row) || financeExpensePeriod(row))
-    .reduce((sum,row) => sum + budgetCents(scope === "budget" ? budgetExpenseAmount(row) : row.montant),0);
+  return rows.filter(row => row.budgetReference || financeDate(row) || financeExpensePeriod(row))
+    .reduce((sum,row) => sum + (scope === "budget" ? row.budgetCentsTotal ?? budgetCents(budgetExpenseAmount(row)) : budgetCents(row.montant)),0);
 }
 
 function openBalanceJointExpenses(id) {
@@ -240,16 +254,17 @@ function openBalanceExpenseList(options = {}) {
   if (!rows.length) plannerRowFinance(list,"Aucune opération dans cette liste","",[
     ["Voir toutes les dépenses",() => openBalanceExpenseList({month,all:options.all})]]);
   for (const row of rows) balanceOperationRow(list,{title:row.nom,date:financeDate(row) || financeExpensePeriod(row),
-    amount:scope === "budget" ? budgetExpenseAmount(row) : Number(row.montant),shared:row.commun,
-    icon:financeCategoryIcon(row.categorie),state:financeExpenseExceptional(row) ? "Exceptionnelle" : "",
+    amount:row.budgetUnknown && !row.montant ? null : scope === "budget" ? (row.budgetCentsTotal ?? budgetCents(budgetExpenseAmount(row)))/100 : Number(row.montant),shared:row.commun,
+    icon:financeCategoryIcon(row.categorie),state:row.budgetUnknown ? "Montant à confirmer" : row.budgetEvent ? "Programmé" : row.budgetReference ? "Référence de budget" : financeExpenseExceptional(row) ? "Exceptionnelle" : "",
     open:() => {
+      if (row.budgetEvent) { openBalanceCalendarRow(balanceCalendarEvents(row.budgetEvent.date,row.budgetEvent.date).find(event => event.key === row.budgetEvent.key) || {date:row.date,title:row.nom,cents:row.budgetEvent.cents,state:"Programmé",account:row.compteId,actions:[["Modifier",() => editFinanceOccurrence(row.budgetEvent)]]}); return; }
       const scroll = document.querySelector("#appModal .modal-box").scrollTop;
-      showBalanceExpense(row,() => {
+      showBalanceExpense(window.depensesDetail.find(item => sameFinanceId(item.id,row.id)) || row,() => {
         openBalanceExpenseList(query);
         document.querySelector("#appModal .modal-box").scrollTop = scroll;
       });
     }});
-  if (!options.kind && !options.category && !options.all) {
+  if (scope !== "budget" && !options.kind && !options.category && !options.all) {
     const planned = balanceCalendarEvents(month + "-01",monthControlsFinance(month).end,id =>
       !options.account || sameFinanceId(id,options.account)).filter(row => row.due);
     if (planned.length) {
@@ -291,10 +306,10 @@ function renderContinuityExpenses() {
   const amount = subset => balanceMoney(balanceExpenseTotal(subset));
   setText("balance-expense-fixed",amount(rows.filter(row => balanceExpenseClass(row) === "fixe")));
   setText("balance-expense-variable",amount(rows.filter(row => balanceExpenseClass(row) === "variable")));
-  setText("balance-expense-apple",amount(rows.filter(balanceAppleExpense)));
+  setText("balance-expense-apple",amount(balanceExpenseRows({month,kind:"apple"})));
   setText("balance-expense-total",amount(rows));
   setText("balance-expense-common","Dont dépenses communes · " + amount(rows.filter(row => row.commun)));
-  const historic = rows.filter(row => !financeDate(row));
+  const historic = rows.filter(row => !financeDate(row) && !row.budgetReference);
   const historyNote = document.getElementById("balance-expense-history-note");
   historyNote.hidden = !historic.length;
   historyNote.textContent = historic.length ? "Dont historique sans jour de débit · " + amount(historic) : "";

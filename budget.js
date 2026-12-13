@@ -43,7 +43,7 @@ function financeMonthlyBudget({month,today,expenses,schedules,accounts}) {
       personal({...event.schedule,compteId:event.compteId}));
     const paid = actual.filter(row => referenceOf(row) === id);
     if (!currentPeriod && !scheduled.length && !paid.length) continue;
-    if (!scheduled.length && rules.some(rule => rule.mensualisation &&
+    if (!scheduled.length && rules.some(rule => rule.mensualisation && rule.date.slice(0, 4) === month.slice(0, 4) &&
       (!rule.arret || month + "-01" < rule.arret)) && !paid.length) continue;
     retained.add(id);
     for (const event of scheduled) represented.add(event.key);

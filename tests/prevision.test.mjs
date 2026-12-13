@@ -309,3 +309,36 @@ test("budget Finance+ 600/400 sans date, programmation et débit associé sans d
   assert.equal(amount(classified,"fixe"),50000);
   assert.equal(amount(classified,"variable"),50000);
 });
+
+test("mensualisations bornées, régularisation distincte et prévision incomplète", () => {
+  const water = rule({id:"eau", date:"2027-02-10", fin:"2027-10-10", montant:51,
+    mensualisation:true, regularisation:{date:"2027-12-10", montant:null, confirmee:false}, quotePart:50});
+  const tax = rule({id:"taxe", date:"2027-01-15", fin:"2027-10-15", montant:50,
+    mensualisation:true, regularisation:{date:"2027-11-16", montant:null, confirmee:false}});
+  const validate = runInContext("validateBudgetSchedule", context);
+  for (const [schedule, count] of [[water,9],[tax,10]]) {
+    validate(schedule);
+    const events = budgetOccurrences([schedule],"2027-01-01","2028-12-31",[],label);
+    const monthly = events.filter(event => !event.regularisation);
+    assert.equal(monthly.length,count);
+    assert.equal(monthly[0].date,schedule.date);
+    assert.equal(monthly.at(-1).date,schedule.fin);
+    assert.equal(events.at(-1).date,schedule.regularisation.date);
+    assert.equal(events.at(-1).cents,null);
+    assert.equal(events.at(-1).personal,null);
+  }
+  const parameters = {account:{...account,date:"2027-01-01"},asOf:"2027-01-01",through:"2027-12-31"};
+  const result = project({...parameters,schedules:[water]});
+  assert.equal(result.forecast,54100);
+  assert.equal(result.incomplete,true);
+  assert.equal(result.unknown[0].date,"2027-12-10");
+  const amended = {...water,exceptions:{
+    "2027-08-10":{date:"2027-08-10",montant:51,exclue:true,confirmee:false},
+    "2027-12-10":{date:"2027-12-11",montant:63,confirmee:true}
+  }};
+  validate(amended);
+  const final = project({...parameters,schedules:[amended]});
+  assert.equal(final.forecast,52900);
+  assert.equal(final.incomplete,false);
+  assert.equal(final.occurrences.at(-1).personal,3150);
+});

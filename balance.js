@@ -123,6 +123,17 @@ function renderBalanceSummary() {
   document.getElementById("balance-availability").textContent = !selected.length
     ? "Ajoutez un compte courant pour calculer le solde."
     : eligible.length < selected.length ? "Le solde de référence de certains comptes est postérieur à aujourd’hui." : "";
+  const currentMonth = today.slice(0, 7);
+  const monthEnd = monthControlsFinance(currentMonth).end;
+  const monthly = eligible.map(account => financeProjection(account, monthEnd, schedules, credits, expenses, today));
+  const budget = financeBudgetSummary(balanceMonthlyBudget(currentMonth));
+  const free = monthly.reduce((sum, item) => sum + item.forecast, 0) - budget.undated;
+  const details = [
+    monthly.length && "Budget libre prévu en fin de mois · " + balanceMoney(free),
+    budget.undated > 0 && "Les dépenses sans date réduisent le budget libre sans modifier la courbe bancaire.",
+    (projections.some(item => item.incomplete) || budget.incomplete) && "Prévision partielle · des montants restent à confirmer."
+  ].filter(Boolean);
+  setText("balance-free-budget", details.join(" "));
   for (const button of document.querySelectorAll("[data-days]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.days) === balanceState.horizon));
   }
@@ -168,7 +179,7 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
     const income = budgetIncome(nature);
     const active = !event.excluded && (!linked || linked.date > today) &&
       day > (accounts.get(String(accountId))?.date || "");
-    rows.push({key,date: day, title: schedule.nom, cents: linked?.cents ?? event.cents,
+    rows.push({key,date: day, title: event.regularisation ? schedule.nom + " · Régularisation" : schedule.nom, cents: linked?.cents ?? event.cents,
       personal: linked?.personal ?? event.personal, category: schedule.categorie,
       icon: schedule.icone, account: accountId, shared: Boolean(linked?.row.commun || (!income && (schedule.commun || schedule.quotePart < 100 || financeJoint(accounts.get(String(accountId)))))),
       exceptional: linked ? financeExpenseExceptional(linked.row) : schedule.exceptionnelle || nature === "exceptionnelle",
@@ -202,11 +213,20 @@ function balanceCalendarEvents(from, through, accountFilter = () => true) {
   return rows.sort((a, b) => a.date.localeCompare(b.date) || String(a.title).localeCompare(String(b.title)));
 }
 
+function balanceCalendarAmount(row) {
+  return row.cents == null ? "Montant à confirmer" : balanceMoney(row.cents);
+}
+
+function balanceCalendarTotal(rows, label) {
+  return label + " · " + balanceMoney(rows.reduce((sum, row) => sum + (row.cents ?? 0), 0)) +
+    (rows.some(row => row.cents == null) ? " · Montant à confirmer" : "");
+}
+
 function openBalanceCalendarRow(row) {
-  const details = [balanceDateLabel(row.date), balanceMoney(row.cents), row.state,
+  const details = [balanceDateLabel(row.date), balanceCalendarAmount(row), row.cents == null ? "" : row.state,
     financeAccounts().find(account => sameFinanceId(account.id, row.account))?.nom,
     row.category && balancePlainLabel(row.category),
-    row.shared && "Ma part " + balanceMoney(row.personal), row.exceptional && "Dépense exceptionnelle"].filter(Boolean);
+    row.shared && row.personal != null && "Ma part " + balanceMoney(row.personal), row.exceptional && "Dépense exceptionnelle"].filter(Boolean);
   openModal(row.title || "Opération", '<ul class="finance-list" id="balance-occurrence-detail"></ul>');
   plannerRowFinance(document.getElementById("balance-occurrence-detail"), "Détail", details.join(" · "), row.actions);
 }
@@ -221,8 +241,8 @@ function renderBalanceCalendarRows(list, rows, dates = false) {
     button.className = "balance-calendar-row";
     button.innerHTML = `${balanceIcon(row.icon || financeCategoryIcon(row.category))}
       <span><strong>${escapeFinance(row.title || "Opération")}</strong>${dates ? `<small>${balanceDateLabel(row.date)}</small>` : ""}</span>
-      <span class="balance-calendar-money">${balanceMoney(row.cents)}
-        ${row.shared ? `<small>${balanceIcon("people")}<span>Part personnelle ${balanceMoney(row.personal)}</span></small>` : ""}</span>`;
+      <span class="balance-calendar-money">${balanceCalendarAmount(row)}
+        ${row.shared && row.personal != null ? `<small>${balanceIcon("people")}<span>Part personnelle ${balanceMoney(row.personal)}</span></small>` : ""}</span>`;
     button.onclick = () => openBalanceCalendarRow(row);
     item.append(button);
     list.append(item);
@@ -304,8 +324,7 @@ function renderBalanceUpcoming(today) {
     reset: () => { state.week = balanceWeekStart(today); state.weekDay = today; state.allWeek = false; renderBalanceUpcoming(today); },
     actions: [[state.allWeek ? "Voir le jour" : "Voir la semaine", () => { state.allWeek = !state.allWeek; renderBalanceUpcoming(today); }, state.allWeek]]});
   renderBalanceCalendarRows(document.getElementById("balance-upcoming"), selected, state.allWeek);
-  document.getElementById("balance-week-total").textContent = (state.allWeek ? "Total de la semaine" : "Total du jour") +
-    " · " + balanceMoney(selected.reduce((sum, row) => sum + row.cents, 0));
+  document.getElementById("balance-week-total").textContent = balanceCalendarTotal(selected, state.allWeek ? "Total de la semaine" : "Total du jour");
 }
 
 function renderBalanceMonthly() {
@@ -330,7 +349,7 @@ function renderBalanceMonthly() {
     choose: date => { state.monthDay = date; renderBalanceMonthly(); },
     reset: () => { state.month = today.slice(0, 7); state.monthDay = today; renderBalanceMonthly(); }});
   renderBalanceCalendarRows(document.getElementById("finance-calendar"), selected);
-  const totals = (items, scope) => scope + " · " + balanceMoney(items.filter(row => row.due).reduce((sum, row) => sum + row.cents, 0));
+  const totals = (items, scope) => balanceCalendarTotal(items.filter(row => row.due), scope);
   document.getElementById("balance-month-total").textContent = totals(rows, "Charges programmées du mois");
   document.getElementById("balance-day-total").textContent = totals(selected, "Prélèvements du jour");
 }

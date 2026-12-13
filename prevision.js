@@ -48,9 +48,14 @@ function budgetOccurrenceDate(schedule, month) {
   return date;
 }
 
+function budgetScheduleHasDate(schedule, date) {
+  return schedule.regularisation?.date === date || budgetOccurrenceDate(schedule, budgetMonth(date)) === date;
+}
+
 function budgetChargeStatus(event, linked, today, dateOf) {
   if (linked) return dateOf(linked) <= today ? (budgetIncome(event.nature) ? "Encaissée" : "Débitée") : "Rapprochée";
   if (event.excluded) return "Exclue";
+  if (event.cents == null) return "Montant à confirmer";
   if (event.date < today) return event.status === "confirmé" ? "En retard · Confirmée" : "En retard";
   return event.status === "confirmé" ? "Confirmée" : "À venir";
 }
@@ -110,9 +115,10 @@ function budgetOccurrences(schedules, from, to, history, label) {
     } else {
       originals.add(schedule.date);
     }
+    if (schedule.regularisation) originals.add(schedule.regularisation.date);
     // Une échéance déplacée peut entrer dans la période depuis un autre mois.
     for (const original of Object.keys(schedule.exceptions || {})) {
-      if (budgetOccurrenceDate(schedule, budgetMonth(original)) === original) originals.add(original);
+      if (budgetScheduleHasDate(schedule, original)) originals.add(original);
     }
     const revisions = Object.keys(schedule.revisions || {}).sort();
     for (const original of originals) {
@@ -121,14 +127,17 @@ function budgetOccurrences(schedules, from, to, history, label) {
       if (date < from || date > to || schedule.arret && date >= schedule.arret) continue;
       const nature = budgetKind(schedule);
       const compteId = budgetOccurrenceAccount(schedule, date);
+      const adjustment = schedule.regularisation?.date === original ? schedule.regularisation : null;
       const revision = schedule.revisions?.[revisions.findLast(date => date <= original)];
-      const confirmed = override?.confirmee ?? revision?.confirmee ?? schedule.confirmee;
-      const cents = override?.montant != null ? budgetCents(override.montant)
+      const confirmed = override?.confirmee ?? (adjustment ? adjustment.confirmee : revision?.confirmee ?? schedule.confirmee);
+      const adjustmentAmount = override ? override.montant : adjustment?.montant;
+      const cents = adjustment ? (adjustmentAmount == null ? null : budgetCents(adjustmentAmount))
+        : override?.montant != null ? budgetCents(override.montant)
         : revision ? budgetCents(revision.montant)
         : !confirmed && schedule.estimation === "historique"
           ? budgetEstimate({...schedule, compteId}, date, history, label) : budgetCents(schedule.montant);
       events.push({schedule, compteId, original, date, nature, cents, key: budgetOccurrenceKey(schedule, original),
-        personal: budgetPersonal(cents, schedule.quotePart), excluded: Boolean(override?.exclue),
+        regularisation: Boolean(adjustment), personal: cents == null ? null : budgetPersonal(cents, schedule.quotePart), excluded: Boolean(override?.exclue),
         status: confirmed ? "confirmé" : "estimé"});
     }
   }
@@ -161,6 +170,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   let balance = opening, real = current >= account.date ? opening : null;
   let personalBalance = opening;
   const flows = [];
+  const unknown = [];
   const goalRemaining = new Map(goals.map(goal => [String(goal.id), Math.max(0, budgetCents(goal.cible) - budgetCents(goal.montant || 0))]));
   for (const entry of actual) {
     if (entry.date <= account.date || entry.date > through) continue;
@@ -173,6 +183,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
     if (event.excluded || event.date <= account.date) continue;
     const match = linked.get(event.key);
     if (match && match.income === budgetIncome(event.nature)) continue;
+    if (event.cents == null) { unknown.push(event); continue; }
     const sign = budgetIncome(event.nature) ? 1 : -1;
     let cents = event.cents;
     if (event.nature === "epargne" && event.schedule.objectifId) {
@@ -216,7 +227,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   }
   if (!overdraft && balance < limit) overdraft = current;
   return {real, forecast: balance, free: personalBalance,
-    overdraft, occurrences, linked, opening, timeline,
+    overdraft, occurrences, linked, opening, timeline, incomplete: unknown.length > 0, unknown,
     minimum: budgetMinimumBalance(opening, timeline, current < account.date ? account.date : current), flows};
 }
 
@@ -263,6 +274,17 @@ function validateBudgetSchedule(schedule) {
   if (schedule.arret != null && !validDateFinance(schedule.arret)) throw Error("Date d’arrêt invalide.");
   if (schedule.nature != null && !Object.hasOwn(budgetKinds, schedule.nature)) throw Error("Type d’échéance invalide");
   if (schedule.fin && (!validDateFinance(schedule.fin) || schedule.fin < schedule.date)) throw Error("Date de fin invalide");
+  if (schedule.regularisation != null || schedule.mensualisation) {
+    const adjustment = schedule.regularisation;
+    if (!adjustment || !validDateFinance(adjustment.date) || !schedule.fin ||
+      budgetFrequency(schedule) !== "mensuelle" || schedule.fin >= adjustment.date ||
+      schedule.date.slice(0, 4) !== adjustment.date.slice(0, 4) ||
+      !["fixe", "variable", "courante", "exceptionnelle"].includes(budgetKind(schedule)) ||
+      (adjustment.montant !== null && (!finiteFinance(adjustment.montant) || adjustment.montant <= 0)) ||
+      typeof adjustment.confirmee !== "boolean" || (adjustment.montant === null && adjustment.confirmee)) {
+      throw Error("Indiquez les dates de la mensualisation et une régularisation ultérieure dans la même année.");
+    }
+  }
   if (schedule.nature === "credit" && !schedule.fin) throw Error("Indiquez la date de fin du crédit");
   if (schedule.quotePart != null && (typeof schedule.quotePart !== "number" || !Number.isFinite(schedule.quotePart) ||
     schedule.quotePart < 0 || schedule.quotePart > 100)) throw Error("Quote-part invalide");
@@ -293,8 +315,9 @@ function validateBudgetSchedule(schedule) {
   if (schedule.exceptions == null) return;
   if (typeof schedule.exceptions !== "object" || Array.isArray(schedule.exceptions)) throw Error("Exceptions invalides");
   for (const [original, override] of Object.entries(schedule.exceptions)) {
-    if (!validDateFinance(original) || budgetOccurrenceDate(schedule, budgetMonth(original)) !== original || !override || typeof override !== "object" ||
-      !validDateFinance(override.date) || !finiteFinance(override.montant) || Number(override.montant) <= 0 ||
+    if (!validDateFinance(original) || !budgetScheduleHasDate(schedule, original) || !override || typeof override !== "object" ||
+      !validDateFinance(override.date) || (!(schedule.regularisation?.date === original && override.montant === null && !override.confirmee) &&
+      (!finiteFinance(override.montant) || Number(override.montant) <= 0)) ||
       typeof override.confirmee !== "boolean" || (override.exclue != null && typeof override.exclue !== "boolean")) throw Error("Exception invalide");
   }
 }

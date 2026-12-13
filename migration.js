@@ -194,7 +194,7 @@ function checkFinanceMigrationReferences(snapshot) {
       let key;
       try { key = JSON.parse(row.rapprochement); } catch { invalid++; continue; }
       const rule = Array.isArray(key) && rules.get(String(key[0]));
-      if (!rule || !validDateFinance(key[1]) || budgetOccurrenceDate(rule, key[1].slice(0, 7)) !== key[1] ||
+      if (!rule || !validDateFinance(key[1]) || !budgetScheduleHasDate(rule, key[1]) ||
         String(rule.compteId) !== String(row.compteId) || budgetIncome(budgetKind(rule)) !== income) invalid++;
     }
   }

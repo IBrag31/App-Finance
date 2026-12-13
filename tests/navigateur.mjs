@@ -71,7 +71,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -321,7 +321,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v13"), "cache bêta");
+      check(await caches.has("financeplus-beta-v14"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -691,7 +691,7 @@ try {
       const through = monthControlsFinance(future.slice(0, 7)).end;
       const project = () => financeProjection(account, through, financeSchedules(), window.revenusDetail, window.depensesDetail).forecast;
       const baseline = project();
-      button("Exclure ce mois-ci").click();
+      button("Ignorer ce mois-ci").click();
       await financeStore.settled();
       entry().click();
       check(document.getElementById("balance-occurrence-detail").textContent.includes("Exclue") && project() === baseline + 789, "trace et prévision hors exclusion");
@@ -862,7 +862,7 @@ try {
       const full = {...account, lep: {...account.lep, debut: {date: first, cents: 600000}, taux: [{date: first, bps: 250}]}};
       const incomplete = {...full, date: today, lep: {...full.lep, debut: undefined}};
       const metrics = lepSavingsOverview(incomplete, 600000, today);
-      check(metrics.acquired === null && metrics.missing.some(text => text.includes("Capital")), "capital manquant identifié");
+      check(metrics.acquired === null && metrics.missing.some(text => text.includes("Solde de départ")), "capital manquant identifié");
       const cannotUseFutureRates = lepSavingsOverview({...full, lep: {...full.lep, taux: [{date: today.slice(0,4) + "-12-16", bps: 250}]}}, 600000, today);
       check(cannotUseFutureRates.acquired === null && cannotUseFutureRates.missing.some(text => text.includes("Taux")), "taux historique absent");
       if (today > today.slice(0,4) + "-01-16") check(lepSavingsOverview(full, 600000, today).acquired > 0, "historique complet");
@@ -1026,13 +1026,14 @@ try {
       document.querySelector("#balance-expense-notice button").click();
       check(document.getElementById("balance-expense-detail").textContent.includes(euro(600)), "deux quotes-parts");
       closeModal();
-      selectBalanceExpenseScope("joint");
-      check(document.getElementById("balance-expense-total").textContent === euro(1200), "débit joint");
-      selectBalanceExpenseScope("budget");
+      openBalanceExpenseList({scope:"joint",month});
+      check(document.getElementById("balance-expense-list-total").textContent === euro(1200), "débit commun");
+      closeModal();
       check(document.getElementById("balance-expense-total").textContent === euro(600), "budget personnel");
-      check(document.querySelector("#balance-category-analysis .balance-category-ring").textContent === euro(600), "répartition cohérente");
-      selectBalanceExpenseScope("personal");
-      check(document.getElementById("balance-expense-total").textContent === euro(0), "aucun débit personnel");
+      check(document.querySelector("#balance-category-analysis .balance-monthly-category").textContent.includes(euro(600)), "répartition cohérente");
+      openBalanceExpenseList({scope:"personal",month});
+      check(document.getElementById("balance-expense-list-total").textContent === euro(0), "aucun débit personnel");
+      closeModal();
       check(financeProjection(p,today,[],[],window.depensesDetail).real === 100000, "solde personnel intact");
       showFinanceAccountMovements(h);
       check(document.getElementById("balance-account-movements").textContent.includes("Taxe foncière"), "mouvements du foyer");
@@ -1053,11 +1054,12 @@ try {
       document.querySelector("#balance-search-results button").click();
       check(document.getElementById("balance-expense-detail"), "fiche exacte");
       closeModal();
-      selectBalanceExpenseScope("budget");
-      selectExpenseNature("fixe");
-      check(document.querySelector('[data-expense-type="fixe"]').getAttribute("aria-pressed") === "true", "sous-carte active");
-      selectExpenseNature("fixe");
-      check(!balanceExpenseState.filters.type, "retour à toutes");
+      openBalanceExpenseList({kind:"fixe",month});
+      check(document.getElementById("modalTitle").textContent === "Dépenses fixes", "liste fixe distincte");
+      closeModal();
+      openBalanceExpenseList({month});
+      check(document.getElementById("modalTitle").textContent === "Toutes les dépenses", "retour à toutes");
+      closeModal();
       await financeStore.write({revenusDetail:JSON.stringify([{id:"salaire-fictif",nom:"Salaire fictif",date:today,mois:month,moisBudget:month,montant:1500,compteId:p.id},
         {id:"versement-foyer",nom:"Versement foyer fictif",date:today,mois:month,moisBudget:month,montant:500,compteId:h.id}])});
       refreshApp();
@@ -1092,19 +1094,55 @@ try {
       await financeStore.restore(base,{...base,...restored,finance_comptes:JSON.stringify([account]),finance_virements:"[]",finance_echeances:"[]"});
       refreshApp();
       balanceExpenseState.month = "2026-12";
-      balanceExpenseState.filters = {};
-      selectBalanceExpenseScope("personal");
-      check(document.getElementById("balance-expense-total").textContent === euro(0) && document.getElementById("balance-expense-list").textContent.includes("masquées"),"périmètre bancaire sans affectation");
-      selectBalanceExpenseScope("budget");
-      selectExpenseNature("variable");
-      check(document.getElementById("balance-expense-total").textContent !== euro(0) &&
-        document.getElementById("balance-expense-list").textContent.includes("Compte non renseigné"),"variables sans compte visibles");
-      balanceExpenseState.month = "2024-01";
-      balanceExpenseState.filters = {type:"unknown"};
       renderContinuityExpenses();
+      openBalanceExpenseList({scope:"personal",month:"2026-12"});
+      check(document.getElementById("balance-expense-list-total").textContent === euro(0),"périmètre bancaire sans affectation");
+      closeModal();
+      openBalanceExpenseList({kind:"variable",month:"2026-12"});
+      check(document.getElementById("balance-expense-list-total").textContent !== euro(0),"variables sans compte visibles");
+      document.querySelector("#balance-expense-list .balance-operation-row").click();
+      check(document.getElementById("balance-expense-detail").textContent.includes("Sans compte"),"compte non renseigné conservé");
+      closeModal();
+      balanceExpenseState.month = "2024-01";
+      renderContinuityExpenses();
+      openBalanceExpenseList({kind:"CB",month:"2024-01"});
       check(document.getElementById("balance-expense-list").textContent.includes("Opération fictive 3F.4"),"CB ancienne non reclassée");
+      closeModal();
       const catalog = balanceOperationCatalog();
       check(balanceSearchOperations(catalog,"operation fictive 3f.4 001","depenses",false).length === 1,"recherche sur plusieurs années");
+      const legacySum = rows => rows.reduce((sum,row) => sum + budgetPersonal(budgetCents(row.montant),row.commun ? 50 : 100),0);
+      const month = "2026-12";
+      const inMonth = history.depenses.filter(row => row.mois === month);
+      check(balanceExpenseTotal(balanceExpenseRows({month})) === legacySum(inMonth),"mêmes parts pour la même sélection mensuelle");
+      const financePlus = history.depenses.filter(row => row.type !== "CB" || row.mois === month);
+      check(legacySum(financePlus) > legacySum(inMonth),"ancienne synthèse Finance+ toutes dates pour fixes et variables");
+      for (const kind of ["fixe","variable","CB"]) {
+        check(balanceExpenseTotal(balanceExpenseRows({month,kind})) === legacySum(inMonth.filter(row => row.type === kind)),
+          "fidélité historique " + kind);
+      }
+      check(balanceExpenseRows({month,kind:"apple"}).length === 0,"anciens CB sans provenance Apple Pay");
+      const knownApple = {...inMonth.find(row => row.type === "variable"),id:"ap-fictif-3f5",sourceImport:"apple",nom:"Paiement test Apple"};
+      await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,knownApple])});
+      refreshApp();
+      check(balanceExpenseRows({month,kind:"apple"}).length === 1 &&
+        balanceExpenseTotal(balanceExpenseRows({month})) === legacySum([...inMonth,knownApple]),"Apple Pay et variable sans double addition");
+      await financeStore.write({depensesDetail:JSON.stringify(window.depensesDetail.filter(row => row.id !== knownApple.id))});
+      refreshApp();
+      balanceExpenseState.month = month;
+      showSection("depenses");
+      renderContinuityExpenses();
+      const page = document.getElementById("section-depenses");
+      const tiles = [...page.querySelectorAll(".balance-expense-dashboard button")];
+      check(tiles.length === 4 && tiles[2].textContent.includes("Apple Pay"),"quatre cartes historiques");
+      tiles[1].click();
+      check(document.getElementById("modalTitle").textContent === "Dépenses variables","titre de liste variable");
+      closeModal();
+      page.querySelector(".balance-monthly-category").click();
+      check(document.querySelector("#balance-expense-list .balance-operation-row"),"catégorie ouvre les opérations");
+      document.querySelector("#balance-expense-list .balance-operation-row").click();
+      [...document.querySelectorAll("#balance-expense-detail button")].find(button => button.textContent === "Retour à la liste").click();
+      check(document.querySelector("#balance-expense-list .balance-operation-row") && balanceExpenseState.month === month,"retour et mois conservé");
+      closeModal();
       const full = financeStore.snapshot();
       const original = JSON.parse(full.depensesDetail);
       const missing = original[0], untouched = {...original[1],id:"operation-apres-sauvegarde",nom:"Nouvelle opération fictive"};
@@ -1135,7 +1173,7 @@ try {
       await financeStore.write({finance_echeances:JSON.stringify([schedule])});
       refreshApp();
       showBalanceRecurringExpense(schedule);
-      check(document.getElementById("balance-recurring-detail").textContent.includes("Arrêter les prélèvements"),"registre accessible");
+      check(document.getElementById("balance-recurring-detail").textContent.includes("Arrêter les prochains paiements"),"registre accessible");
       stopBalanceRecurringExpense(schedule);
       const form = document.getElementById("finance-planner-form");
       form.elements.confirmed.checked = true;

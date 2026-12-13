@@ -136,7 +136,6 @@ function editFinanceAccount(account, jointDefault = false) {
     }
     patch.finance_comptes = JSON.stringify(account ? accounts.map(item => item.id === account.id ? updated : item) : [...accounts, updated]);
     await financeStore.write(patch);
-    if (saved) saved(updated);
   });
   const form = document.getElementById("finance-planner-form");
   const syncOwnership = () => { form.querySelector("[data-joint-fields]").hidden = form.elements.propriete.value !== "joint"; };
@@ -229,6 +228,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
         ? {...item, rapprochement: budgetOccurrenceKey(updated, updated.date)} : item));
     }
     await financeStore.write(patch);
+    if (saved) saved(updated);
   });
   const form = document.getElementById("finance-planner-form");
   const sync = () => { form.querySelector("[data-custom-months]").hidden = form.elements.frequence.value !== "personnalisee"; };

@@ -386,6 +386,7 @@ function inspectBalanceChart(index) {
 }
 
 function initBalanceUI() {
+  initBalanceVisualViewport();
   for (const control of document.querySelectorAll("[data-continuity-icon]")) {
     control.insertAdjacentHTML("afterbegin", balanceIcon(control.dataset.continuityIcon));
   }

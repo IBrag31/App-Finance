@@ -157,3 +157,26 @@ function ouvrirModal(){
 function fermerModal(){
   document.getElementById("depenseModal")?.classList.remove("show");
 }
+
+function initBalanceVisualViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  let frame;
+  const update = () => {
+    frame = null;
+    const root = document.documentElement;
+    const unzoomed = Math.abs(viewport.scale - 1) < .02;
+    const offset = unzoomed ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+    const editing = document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]");
+    root.style.setProperty("--balance-viewport-inset", Math.round(offset) + "px");
+    root.style.setProperty("--balance-modal-viewport", unzoomed ? Math.round(viewport.height) + "px" : "100dvh");
+    root.style.setProperty("--balance-modal-top", unzoomed ? Math.max(0, Math.round(viewport.offsetTop)) + "px" : "0px");
+    root.toggleAttribute("data-balance-keyboard", Boolean(editing && offset > 110));
+  };
+  const request = () => { if (frame == null) frame = requestAnimationFrame(update); };
+  for (const event of ["resize", "scroll"]) viewport.addEventListener(event, request, {passive: true});
+  window.addEventListener("resize", request, {passive: true});
+  document.addEventListener("focusin", request);
+  document.addEventListener("focusout", request);
+  request();
+}

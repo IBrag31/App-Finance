@@ -558,3 +558,22 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
   #finance-balances:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
   #finance-balances .balance-bank-card { padding: .7rem; }
 }
+
+@media (max-width: 759px) {
+  .balance-nav {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--balance-viewport-inset, 0px));
+  }
+  .section-scroll {
+    padding-bottom: max(112px, calc(92px + env(safe-area-inset-bottom)));
+    scroll-padding-bottom: calc(85px + env(safe-area-inset-bottom));
+  }
+  html[data-balance-keyboard] .balance-nav, body:has(#appModal:not(.hidden)) .balance-nav {
+    visibility: hidden;
+  }
+  #appModal:not(.hidden) {
+    inset-block: var(--balance-modal-top, 0px) auto;
+    height: var(--balance-modal-viewport, 100dvh);
+    padding-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
+  }
+  .modal-box { max-height: 100%; }
+}

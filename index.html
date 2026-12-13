@@ -269,7 +269,8 @@ content="Balance Beta">
         <button type="button" class="balance-button" id="balance-expense-filter-button" onclick="editBalanceExpenseFilters()">Filtres</button></div>
       <div class="balance-period" role="group" aria-label="Mois des dépenses">
         <button type="button" class="balance-button" aria-label="Mois précédent" onclick="shiftBalanceExpenseMonth(-1)">‹</button>
-        <strong id="balance-expense-month"></strong>
+        <input id="balance-expense-month" class="modal-input" type="month" aria-label="Mois des dépenses"
+          onchange="if(validDateFinance(this.value+'-01')){balanceExpenseState.month=this.value; balanceExpenseState.filters.from=balanceExpenseState.filters.to=''; renderContinuityExpenses()}">
         <button type="button" class="balance-button" aria-label="Mois suivant" onclick="shiftBalanceExpenseMonth(1)">›</button>
       </div>
       <label class="balance-calendar-tools">Périmètre <select id="balance-expense-scope" onchange="selectBalanceExpenseScope(this.value)">

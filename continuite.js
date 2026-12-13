@@ -168,7 +168,8 @@ function renderBalanceSavingsGoal(actual) {
 }
 
 function financeExpensePeriod(row) {
-  return financeDate(row)?.slice(0, 7) || (/^\d{4}-\d{2}$/.test(row.mois || "") ? row.mois : "");
+  return [row.moisBudget, row.mois, financeDate(row)?.slice(0, 7)]
+    .find(month => validDateFinance(String(month || "") + "-01")) || "";
 }
 
 function balanceAtelierMargins(items) {

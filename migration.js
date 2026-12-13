@@ -75,6 +75,8 @@ async function prepareFinanceMigration(snapshot, raw) {
       seen.set(signature, occurrence);
       const id = await migrationIdentifier(key, row, occurrence);
       const originalId = row.id;
+      // L’empreinte reste compatible avec les précédentes restaurations.
+      if (key === "depensesDetail" && validDateFinance(String(source.mois || "") + "-01")) row.mois = source.mois;
       const candidates = originalId == null ? [] : byLegacyId.get(String(originalId)) || [];
       const identical = candidate => migrationMatchKey(key, candidate, true) === migrationMatchKey(key, row, true);
       const sameOriginal = candidates.find(candidate => !matched.has(candidate) && (identical(candidate) ||

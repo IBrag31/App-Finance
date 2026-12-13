@@ -214,7 +214,8 @@ function renderContinuityExpenses() {
   const custom = Boolean(filters.from || filters.to);
   const from = filters.from || month + "-01", to = filters.to || monthControlsFinance(month).end;
   document.getElementById("balance-expense-scope").value = state.scope;
-  setText("balance-expense-month", balanceMonthLabel(month));
+  const monthPicker = document.getElementById("balance-expense-month");
+  monthPicker.value = month;
   const active = Object.values(filters).filter(Boolean).length;
   setText("balance-expense-filter-button", active ? "Filtres (" + active + ")" : "Filtres");
   const amount = row => state.scope === "budget" ? budgetExpenseAmount(row) : Number(row.montant);
@@ -229,7 +230,8 @@ function renderContinuityExpenses() {
       (!filters.category || category === filters.category) &&
       (!filters.payment || Boolean(row.type === "CB" || row.carte) === (filters.payment === "card"));
   }).sort((a,b) => (financeDate(b) || b.mois || "").localeCompare(financeDate(a) || a.mois || ""));
-  const booked = row => Boolean(financeDate(row)) || row.type !== "fixe" && state.scope === "budget";
+  const booked = row => Boolean(financeDate(row)) ||
+    state.scope === "budget" && (row.type !== "fixe" || Boolean(financeExpensePeriod(row)));
   const totalOf = items => items.filter(booked).reduce((sum, row) => sum + budgetCents(amount(row)), 0);
   const classes = ["fixe","variable","unknown"].map(type => totalOf(rows.filter(row => balanceExpenseClass(row) === type)));
   const selected = rows.filter(row => !filters.type || balanceExpenseClass(row) === filters.type);
@@ -244,9 +246,14 @@ function renderContinuityExpenses() {
   bar.innerHTML = bar.hidden ? "" : classes.map(value => `<span style="flex:${Math.max(0, value)}"></span>`).join("");
   const list = document.getElementById("balance-expense-list");
   list.replaceChildren();
-  if (!selected.length) plannerRowFinance(list, "Aucune transaction", "", []);
+  if (!selected.length) {
+    const narrowed = active > 0 || state.scope !== "budget";
+    plannerRowFinance(list, narrowed ? "Aucun résultat avec cette sélection" : "Aucune transaction pour ce mois",
+      narrowed ? "Des opérations peuvent être masquées par le périmètre ou les filtres." : "",
+      [["Voir tout", () => { state.scope = "budget"; state.filters = narrowed ? {} : {all:true}; renderContinuityExpenses(); }]]);
+  }
   for (const row of selected) balanceOperationRow(list, {title:row.nom, amount:amount(row), date:financeDate(row) || row.mois,
-    shared:row.commun, icon:financeCategoryIcon(row.categorie), state:financeExpenseExceptional(row) ? "Exceptionnelle" :
+    detail:!row.compteId ? "Compte non renseigné" : "", shared:row.commun, icon:financeCategoryIcon(row.categorie), state:financeExpenseExceptional(row) ? "Exceptionnelle" :
       !financeDate(row) ? "Historique sans date de débit" : "", open:() => showBalanceExpense(row)});
   const planned = document.getElementById("balance-expense-planned-list");
   renderBalanceCalendarRows(planned, balanceCalendarEvents(from, to, id => balanceExpenseAccountMatches(id, accounts) &&

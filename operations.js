@@ -1,6 +1,6 @@
 "use strict";
 
-function showBalanceExpense(row) {
+function showBalanceExpense(row, back) {
   const account = financeAccounts().find(item => sameFinanceId(item.id, row.compteId));
   const date = financeDate(row);
   const gross = budgetCents(row.montant), personal = budgetCents(budgetExpenseAmount(row));
@@ -14,7 +14,16 @@ function showBalanceExpense(row) {
     ["Montant intégral", balanceMoney(gross)],
     ...(row.commun ? [["Quote-part personnelle", balanceMoney(personal)], ["Autre quote-part", balanceMoney(gross - personal)]] : [])
   ]) plannerRowFinance(list, label, value, []);
-  plannerRowFinance(list, "Actions", "", [["Modifier", () => modifierDepense(window.depensesDetail.findIndex(item => item.id === row.id))]]);
+    const index = () => window.depensesDetail.findIndex(item => item.id === row.id);
+  const actions = [["Modifier", () => modifierDepense(index())], ["Supprimer", async () => {
+    if (!confirm("Supprimer cette dépense ?")) return;
+    if (await supprimerDepense(index())) {
+      if (back) back();
+      else closeModal();
+    }
+  }]];
+  if (back) actions.push(["Retour à la liste",back]);
+  plannerRowFinance(list,"Actions","",actions);
 }
 
 function announceBalanceExpense(row, planned = false) {
@@ -226,7 +235,13 @@ function openBalanceExpenseList(options = {}) {
   for (const row of rows) balanceOperationRow(list,{title:row.nom,date:financeDate(row) || financeExpensePeriod(row),
     amount:scope === "budget" ? budgetExpenseAmount(row) : Number(row.montant),shared:row.commun,
     icon:financeCategoryIcon(row.categorie),state:financeExpenseExceptional(row) ? "Exceptionnelle" : "",
-    open:() => showBalanceExpense(row,() => openBalanceExpenseList(query))});
+    open:() => {
+      const scroll = document.querySelector("#appModal .modal-box").scrollTop;
+      showBalanceExpense(row,() => {
+        openBalanceExpenseList(query);
+        document.querySelector("#appModal .modal-box").scrollTop = scroll;
+      });
+    }});
   if (!options.kind && !options.category && !options.all) {
     const planned = balanceCalendarEvents(month + "-01",monthControlsFinance(month).end,id =>
       !options.account || sameFinanceId(id,options.account)).filter(row => row.due);
@@ -276,6 +291,36 @@ function renderContinuityExpenses() {
 }
 
 const balanceCategoryPalette = ["#D4B77D", "#C5F5DB", "#85AC96", "#72BDA4", "#B6A88A", "#94D1BC", "#9EBD8A"];
+
+function renderBalanceMonthlyCategories(rows,month) {
+  const overall = balanceExpenseTotal(rows);
+  const groups = new Map();
+  for (const row of rows) {
+    const category = row.categorie || "Autre";
+    if (!groups.has(category)) groups.set(category,[]);
+    groups.get(category).push(row);
+  }
+  const categories = new Map([...groups].map(([category,expenses]) => [category,balanceExpenseTotal(expenses)]));
+  const node = document.getElementById("balance-category-analysis");
+  node.innerHTML = '<ul class="finance-list"></ul><button type="button" class="balance-button">Gérer les catégories</button>';
+  const list = node.querySelector("ul");
+  node.querySelector("button").onclick = openBalanceCategories;
+  const entries = [...categories].sort((a,b) => (balanceState.masked ? 0 : b[1] - a[1]) || a[0].localeCompare(b[0]));
+  if (!entries.length) plannerRowFinance(list,"Aucune dépense pour ce mois","",[]);
+  for (const [category,cents] of entries) {
+    const row = document.createElement("li"), button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-category-select balance-monthly-category";
+    const share = overall > 0 ? Math.max(0,cents / overall * 100) : 0;
+    button.innerHTML = `<span>${balanceIcon(financeCategoryIcon(category))}${escapeFinance(balancePlainLabel(category))}</span>
+      <strong>${balanceMoney(cents)}${balanceState.masked ? "" : " · " + Math.round(share) + " %"} <span aria-hidden="true">›</span></strong>
+      ${balanceState.masked ? "" : `<progress max="100" value="${Math.min(100,share)}" aria-label="Part des dépenses"></progress>`}`;
+    button.onclick = () => openBalanceExpenseList({category,month});
+    row.append(button);
+    list.append(row);
+  }
+  renderBalanceExpenseAnalysis(categories,overall,balanceMonthLabel(month),"balance-category-overview");
+}
 
 function balanceCategoryColor(category) {
   const saved = JSON.parse(financeStore.getItem("finance_category_icons") || "[]").find(row => row.nom === category)?.couleur;
@@ -337,7 +382,7 @@ function renderBalanceExpenseAnalysis(categories, total, period, target = "balan
     actions.className = "finance-list";
     node.querySelector(".balance-inline-actions").append(actions);
     plannerRowFinance(actions, "Catégorie sélectionnée", balancePlainLabel(state.category), [
-      ["Voir les transactions", () => { state.filters.category = state.category; showSection("depenses"); renderContinuityExpenses(); document.getElementById("balance-transactions").scrollIntoView(); }],
+      ["Voir les transactions", () => { openBalanceExpenseList({category:state.category}); }],
       ["Vue globale", () => setCategory(state.category)]]);
   }
 }
@@ -348,7 +393,7 @@ function openBalanceCategories() {
   plannerRowFinance(list, "Catégories", "", [["Ajouter", () => editBalanceCategory()]]);
   for (const category of new Set([...getCategoriesFinance(), ...window.depensesDetail.map(row => row.categorie).filter(Boolean)])) {
     plannerRowFinance(list, balancePlainLabel(category), "", [["Modifier", () => editBalanceCategory(category)],
-      ["Transactions", () => { balanceExpenseState.filters = {category, all:true}; renderContinuityExpenses(); closeModal(); }]]);
+      ["Transactions", () => { openBalanceExpenseList({category,all:true}); }]]);
   }
 }
 

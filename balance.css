@@ -535,3 +535,9 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 .balance-operation-row { min-height: 44px; }
 .balance-search .modal-input { width: 100%; }
 #balance-expense-notice { padding: .5rem; }
+.balance-income-summary .balance-objective-progress progress { width: 100%; }
+.balance-income-chart { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .45rem; margin-block: .75rem; }
+.balance-income-chart button { height: 7rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .2rem; background: transparent; color: var(--balance-ink); border: 0; padding: 0; }
+.balance-income-chart button span { width: min(60%, 2.5rem); max-height: 80%; border-radius: 6px 6px 0 0; background: var(--balance-mint); }
+.balance-income-chart button[aria-pressed="true"] { background: transparent; color: var(--balance-gold); }
+.balance-income-chart button[aria-pressed="true"] span { background: var(--balance-gold); }

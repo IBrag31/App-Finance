@@ -227,21 +227,31 @@ content="Balance Beta">
 <div class="section" id="section-revenus"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Revenus</h1><button type="button" class="balance-button balance-icon-button" data-continuity-icon="search" aria-label="Rechercher une opération" onclick="openBalanceSearch()"></button></header>
   <section class="finance-panel balance-income-summary">
-    <div class="balance-calendar-tools">
+    <h2><span data-continuity-icon="in"></span>Revenus du mois</h2>
+    <div class="balance-period" role="group" aria-label="Mois des revenus">
       <button class="balance-button" type="button" aria-label="Mois précédent" onclick="changerMois(-1)">‹</button>
-      <h2 id="moisActuelLabel">Mois budgétaire</h2>
+      <strong id="moisActuelLabel">Mois budgétaire</strong>
       <button class="balance-button" type="button" aria-label="Mois suivant" onclick="changerMois(1)">›</button>
     </div>
     <strong class="balance-hero-total" id="revenusMois"></strong>
     <p id="balance-income-target"></p>
-    <progress id="balance-income-progress" max="100" aria-label="Progression de l’objectif de revenus" hidden></progress>
-    <details><summary>Filtres et historique</summary>
+    <div class="balance-objective-progress"><progress id="balance-income-progress" max="100" aria-label="Progression de l’objectif de revenus" hidden></progress></div>
+    <p id="balance-income-remaining"></p>
+  </section>
+  <section class="finance-panel">
+    <div class="balance-panel-heading"><h2><span data-continuity-icon="history"></span>Revenus enregistrés</h2>
+      <button type="button" class="balance-button" onclick="openAddRevenu()">Ajouter</button></div>
+    <p id="balance-income-six-total"></p><p id="balance-income-six-average"></p>
+    <div id="balance-income-chart" class="balance-income-chart"></div>
+    <ul class="finance-list" id="balance-income-six-months"></ul>
+    <details><summary>Historique complet</summary>
       <input id="balance-income-month" type="month" aria-label="Mois budgétaire des revenus" onchange="selectBalanceMonth(this.value)">
       <label><input id="balance-income-history" type="checkbox" onchange="renderRevenusPage()"> Tout l’historique</label>
       <p>Total historique <strong id="revenusPage"></strong></p>
     </details>
+    <h3 id="balance-income-list-title">Opérations du mois</h3>
+    <ul class="finance-list" id="revenusList"></ul>
   </section>
-  <section class="finance-panel"><h2>Revenus enregistrés</h2><ul class="finance-list" id="revenusList"></ul></section>
 </div></div>
 
 <!-- ========================= -->

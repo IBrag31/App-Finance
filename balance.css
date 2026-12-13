@@ -593,3 +593,27 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 #integrity-review details > label {overflow-wrap:anywhere}
 #integrity-review > p {padding-block:.35rem;border-bottom:1px solid var(--card-border)}
 #balance-expense-month {text-align:center;min-height:44px}
+
+#section-depenses .balance-spending-heading {
+  display: grid;
+  grid-template-columns: var(--balance-touch) minmax(0, 1fr) repeat(2, var(--balance-touch));
+  align-items: center;
+  gap: .35rem;
+}
+#section-depenses .balance-spending-heading h1 { font-size: clamp(1.4rem, 6vw, 2.8rem); overflow-wrap: anywhere; }
+#section-depenses .balance-spending-heading .balance-button { padding: .2rem; }
+#section-depenses .balance-period .balance-month-title { width: 100%; padding-inline: .2rem; overflow-wrap: anywhere; }
+.balance-expense-dashboard { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem; margin-top: .65rem; }
+.finance-panel .balance-expense-dashboard .balance-button {
+  background: var(--balance-card); gap: .38rem; display: flex; flex-direction: column; align-items: flex-start;
+  padding: .65rem; text-align: start; min-height: 5.25rem; overflow-wrap: anywhere;
+}
+.balance-expense-dashboard strong { color: var(--balance-mint); font-size: 1.17rem; }
+.balance-expense-dashboard small { color: var(--text-secondary); font-size: .73rem; }
+.balance-monthly-category progress { accent-color: var(--balance-gold); border-radius: 999px; }
+.balance-monthly-category strong { white-space: normal; }
+.finance-panel.balance-expense-shortcut {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  gap: .55rem; text-align: start; min-height: 44px; font-size: 1rem; font-weight: 720;
+}
+#section-depenses .balance-expense-shortcut svg { color: var(--balance-gold); }

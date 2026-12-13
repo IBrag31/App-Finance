@@ -15,7 +15,7 @@ function showBalanceExpense(row, back) {
     ...(row.commun ? [["Ma part", balanceMoney(personal)], ["Part de l’autre personne", balanceMoney(gross - personal)]] : [])
   ]) plannerRowFinance(list, label, value, []);
     const index = () => window.depensesDetail.findIndex(item => item.id === row.id);
-  const actions = [["Modifier", () => modifierDepense(index())], ["Supprimer", async () => {
+  const actions = [["Modifier", () => modifierDepense(index(), updated => showBalanceExpense(updated,back))], ["Supprimer", async () => {
     if (!confirm("Supprimer cette dépense ?")) return;
     if (await supprimerDepense(index())) {
       if (back) back();

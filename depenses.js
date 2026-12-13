@@ -573,7 +573,7 @@ function openAddDepense(compteId = ""){
 // MODIFIER
 // =========================
 
-function modifierDepense(index){
+function modifierDepense(index, onSaved){
 
   const depense =
     window.depensesDetail[index];
@@ -710,7 +710,8 @@ function modifierDepense(index){
       }
       refreshApp();
 
-      closeModal();
+      if (onSaved) onSaved(window.depensesDetail.find(row => row.id === updated.id) || updated);
+      else closeModal();
 
       showToast?.("Dépense modifiée");
 

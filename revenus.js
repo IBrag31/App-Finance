@@ -126,12 +126,16 @@ function openAddRevenu() {
 
 function modifierRevenu(revenu) {
   const month = revenu?.mois || getMoisBudget();
-  financePlannerForm(revenu ? "Modifier le revenu" : "Ajouter un revenu", `
-    <label>Nom <input class="modal-input" name="nom" required value="${escapeFinance(revenu?.nom)}"></label>
-    <label>Montant (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(revenu?.montant)}"></label>
-    <label>Mois de perception <input class="modal-input" type="month" name="mois" required value="${escapeFinance(month)}"></label>
-    <label>Mois budgétaire <input class="modal-input" type="month" name="moisBudget" required value="${escapeFinance(revenu?.moisBudget || month)}"></label>
+  financePlannerForm(revenu ? "Modifier le revenu" : "Nouveau revenu", `
+    <label>Montant (€) <input class="modal-input balance-amount-input" name="montant" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${escapeFinance(revenu?.montant)}"></label>
+    <label>Intitulé <input class="modal-input" name="nom" required value="${escapeFinance(revenu?.nom)}"></label>
     ${transactionFieldsFinance(revenu, true)}
+    ${!revenu ? '<label>Statut <select class="modal-input" name="statut"><option value="recu">Déjà reçu</option><option value="prevu">Revenu prévu</option></select></label><label><input name="repeat" type="checkbox"> Répéter chaque mois</label>' : ""}
+    <details><summary>Options supplémentaires</summary>
+      <label>Mois de perception <input class="modal-input" type="month" name="mois" required value="${escapeFinance(month)}"></label>
+      <label>Mois budgétaire <input class="modal-input" type="month" name="moisBudget" required value="${escapeFinance(revenu?.moisBudget || month)}"></label>
+      ${!revenu ? '<label><input name="salaire" type="checkbox"> Salaire récurrent</label>' : ""}
+    </details>
     ${revenu ? '<button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button>' : ""}`,
   async data => {
     const bank = readTransactionFieldsFinance(revenu, true);
@@ -147,9 +151,42 @@ function modifierRevenu(revenu) {
       throw Error("Annulez d’abord le rapprochement de ce revenu.");
     }
     const updated = {...revenu, ...bank, id: revenu?.id ?? financeId(), nom, montant: budgetCents(montant) / 100, mois, moisBudget};
+    const planned = !revenu && data.get("statut") === "prevu";
+    const repeat = !revenu && data.has("repeat");
+    const patch = {};
+    if (planned || repeat) {
+      if (!validDateFinance(bank.date) || !bank.compteId) throw Error("Renseignez le compte et la date du revenu.");
+      const next = budgetNextMonth(bank.date.slice(0,7));
+      const first = planned ? bank.date : next + "-" + String(Math.min(Number(bank.date.slice(8)),monthControlsFinance(next).lastDay)).padStart(2,"0");
+      const schedule = {id:financeId(),nom,montant,compteId:bank.compteId,date:first,jour:Number(bank.date.slice(8)),
+        frequence:repeat ? "mensuelle" : "ponctuelle", nature:data.has("salaire") ? "salaire" : "revenu"};
+      validateBudgetSchedule(schedule);
+      patch.finance_echeances = JSON.stringify([...financeSchedules(),schedule]);
+    }
+    if (!planned && !revenu && bank.date > getDateAujourdhui()) throw Error("Choisissez Revenu prévu pour une date future.");
     const rows = revenu ? window.revenusDetail.map(row => row.id === revenu.id ? updated : row) : [...window.revenusDetail, updated];
-    await financeStore.write({revenusDetail:JSON.stringify(rows)});
+    if (!planned) patch.revenusDetail = JSON.stringify(rows);
+    await financeStore.write(patch);
+    if (!revenu) {
+      if (planned) {
+        balanceCalendar.month = bank.date.slice(0,7);
+        balanceCalendar.monthDay = bank.date;
+        showSection("calendrier");
+      } else {
+        window.moisSelectionne = moisBudget;
+        showSection("revenus");
+      }
+      showToast(planned ? "Revenu prévu ajouté au calendrier." : "Revenu enregistré.");
+    }
   });
+  if (!revenu) {
+    const form = document.getElementById("finance-planner-form"), date = document.getElementById("finance-transaction-date");
+    date.oninput = () => {
+      if (!validDateFinance(date.value)) return;
+      form.elements.mois.value = form.elements.moisBudget.value = date.value.slice(0,7);
+      form.elements.statut.value = date.value > getDateAujourdhui() ? "prevu" : "recu";
+    };
+  }
   const button = document.getElementById("balance-delete-transaction");
   if (button) button.onclick = async () => {
     if (!confirm("Supprimer ce revenu ?")) return;

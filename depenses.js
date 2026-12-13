@@ -560,107 +560,29 @@ function modifierDepense(index){
 
   if(!depense) return;
 
-  openModal("Modifier dépense", `
-
-    <input
-      id="editDepenseNom"
-      class="modal-input"
-      value="${escapeFinance(depense.nom)}"
-    >
-
-    <input
-      id="editDepenseMontant"
-      class="modal-input"
-      type="number"
-      value="${escapeFinance(depense.montant)}"
-    >
-
-    ${
-  depense.type === "CB"
-    ? `<label>Nature de la dépense carte <select id="editDepenseNature" class="modal-input">
-       <option value="">Non classée</option>${["fixe", "variable", "recurrente", "courante", "exceptionnelle"].map(key =>
-         `<option value="${key}" ${depense.nature === key ? "selected" : ""}>${budgetKinds[key]}</option>`).join("")}</select></label>`
-    : `
-
-      <select
-        id="editTypeDepense"
-        class="modal-input"
-      >
-
-        <option
-          value="fixe"
-          ${depense.type === "fixe" ? "selected" : ""}
-        >
-          Fixe
-        </option>
-
-        <option
-          value="variable"
-          ${depense.type === "variable" ? "selected" : ""}
-        >
-          Variable
-        </option>
-
-        <option value="recurrente" ${depense.type === "recurrente" ? "selected" : ""}>Récurrente</option>
-        <option value="courante" ${depense.type === "courante" ? "selected" : ""}>Courante</option>
-        <option value="exceptionnelle" ${depense.type === "exceptionnelle" ? "selected" : ""}>Exceptionnelle</option>
-
-      </select>
-
-    `
-}
-
-<label
-  style="
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin-bottom:14px;
-    color:white;
-  "
->
-
-  <input
-    type="checkbox"
-    id="editDepenseCommune"
-    ${depense.commun ? "checked" : ""}
-  >
-
-  Dépense commune
-
-</label>
-    
-    <select
-  id="editCategorie"
-  class="modal-input"
->
-
-  ${window.getCategoriesFinance().map(cat => `
-
-    <option
-      value="${escapeFinance(cat)}"
-      ${depense.categorie === cat ? "selected" : ""}
-    >
-      ${escapeFinance(balancePlainLabel(cat))}
-    </option>
-
-  `).join("")}
-
-</select>
-
-    <label><input id="editDepenseExceptionnelle" type="checkbox" ${financeExpenseExceptional(depense) ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
-    <label>Part personnelle si dépense commune (%) <input id="editDepenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="${budgetExpenseShare(depense.commun ? depense : {commun: true})}"></label>
-    ${transactionFieldsFinance(depense, false)}
-
-    <button
-      id="btnSaveDepense"
-      class="modal-button"
-    >
-      Enregistrer
-    </button>
-    <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button>
-
-  `);
+  const nature = financeExpenseNature(depense) || "";
+  const options = [["","À classer"],["fixe","Fixe"],["variable","Variable"],["recurrente","Récurrente"],["courante","Courante"],["exceptionnelle","Exceptionnelle"]];
+  if (!options.some(([id]) => id === nature)) options.push([nature,nature]);
+  const categories = [...new Set([depense.categorie, ...getCategoriesFinance()])].filter(Boolean);
+  openModal("Modifier la dépense", `<div class="balance-simple-expense">
+    <label>Montant (€)<input id="editDepenseMontant" class="modal-input balance-amount-input" type="number" step=".01" min=".01" value="${escapeFinance(depense.montant)}"></label>
+    <label>Intitulé<input id="editDepenseNom" class="modal-input" value="${escapeFinance(depense.nom)}"></label>
+    <label>Nature<select id="${depense.type === "CB" ? "editDepenseNature" : "editTypeDepense"}" class="modal-input">
+      ${options.map(([id,label]) => `<option value="${escapeFinance(id)}" ${id === nature ? "selected" : ""}>${escapeFinance(label)}</option>`).join("")}</select></label>
+    ${transactionFieldsFinance(depense,false)}
+    <label>Catégorie<select id="editCategorie" class="modal-input"><option value="">Sans catégorie</option>
+      ${categories.map(cat => `<option value="${escapeFinance(cat)}" ${cat === depense.categorie ? "selected" : ""}>${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
+    <label><input id="editDepenseCommune" type="checkbox" ${depense.commun ? "checked" : ""}> Dépense commune</label>
+    <label id="editDepensePart" ${depense.commun ? "" : "hidden"}>Part personnelle (%) <input id="editDepenseQuotePart" class="modal-input" type="number" step=".01" min="0" max="100" value="${budgetExpenseShare(depense.commun ? depense : {commun:true})}"></label>
+    <details><summary>Options supplémentaires</summary>
+      <label>Moyen de paiement <input class="modal-input" id="editDepenseCarte" value="${escapeFinance(depense.carte)}"></label>
+      <label><input id="editDepenseExceptionnelle" type="checkbox" ${financeExpenseExceptional(depense) ? "checked" : ""}> Dépense exceptionnelle</label>
+    </details>
+    <div class="balance-inline-actions"><button type="button" id="btnSaveDepense" class="action-btn-liquid">Enregistrer</button>
+    <button id="balance-delete-transaction" class="balance-button" type="button">Supprimer</button></div></div>`);
+  document.getElementById("editDepenseCommune").onchange = event => {
+    document.getElementById("editDepensePart").hidden = !event.target.checked;
+  };
 
   document.getElementById("balance-delete-transaction").onclick = async () => {
     if (confirm("Supprimer cette dépense ?") && await supprimerDepense(index)) closeModal();
@@ -697,12 +619,12 @@ function modifierDepense(index){
     ? "CB"
     : document
         .getElementById("editTypeDepense")
-        ?.value || "variable";
+        ?.value ?? depense.type;
           
           const nouvelleCategorie =
   document
     .getElementById("editCategorie")
-    ?.value || "📦 Autre";
+    ?.value || "";
     
     const commun =
   document
@@ -735,7 +657,8 @@ function modifierDepense(index){
 
   ...depense,
   ...bankFields,
-  mois: getMoisFromDate(bankFields.date) || depense.mois,
+  mois: depense.mois || getMoisFromDate(bankFields.date),
+  carte: document.getElementById("editDepenseCarte").value || depense.carte,
 
   nom: nouveauNom,
 
@@ -753,10 +676,21 @@ function modifierDepense(index){
 
 };
 
+      const before = financeDate(depense), after = financeDate(updated);
+      const balances = financeAccounts().filter(row => [depense.compteId, updated.compteId].some(id => sameFinanceId(row.id,id)));
+      const proposed = window.depensesDetail.map((row,i) => i === index ? updated : row);
+      const today = getDateAujourdhui();
+      const effect = balances.flatMap(account => {
+        const calculate = rows => financeProjection(account,today,financeSchedules(),window.revenusDetail,rows,today)?.real;
+        const old = calculate(window.depensesDetail), next = calculate(proposed);
+        return old != null && next != null && old !== next ? [account.nom + " · " + balanceMoney(old) + " → " + balanceMoney(next)] : [];
+      });
+      if (effect.length && (before !== after || depense.compteId !== updated.compteId || depense.montant !== updated.montant) &&
+        !confirm("Cette modification change le solde de Balance. " + effect.join(" / ") + ". Confirmer ?")) return;
       const button = event.currentTarget;
       button.disabled = true;
       try {
-        await financeStore.write({depensesDetail: JSON.stringify(window.depensesDetail.map((row,i) => i === index ? updated : row))});
+        await financeStore.write({depensesDetail: JSON.stringify(proposed)});
       } catch (error) {
         balanceOperationError(error.message);
         return;

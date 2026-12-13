@@ -81,7 +81,7 @@ function financePlannerForm(title, body, save) {
       refreshApp();
       closeModal();
     } catch (error) {
-      form.querySelector("p").textContent = error.message;
+      form.querySelector('p[role="status"]').textContent = error.message;
     } finally {
       button.disabled = false;
     }
@@ -173,7 +173,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
   const frequency = !suggestion?.sourceId && (defaultKind === "credit" || Boolean(suggestion)) ? "mensuelle" : "ponctuelle";
   const goalOptions = (window.objectifsEpargne || []).map(goal =>
     `<option value="${escapeFinance(goal.id)}" ${String(goal.id) === schedule?.objectifId ? "selected" : ""}>${escapeFinance(goal.nom)}</option>`).join("");
-  financePlannerForm(schedule ? "Modifier la règle" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
+  financePlannerForm(schedule ? "Modifier la dépense ou le revenu prévu" : defaultKind === "credit" ? "Ajouter un financement" : "Planifier un mouvement", `
     <label>Libellé <input class="modal-input" name="nom" maxlength="120" required value="${escapeFinance(selected?.nom)}"></label>
     <label>Compte <select class="modal-input" name="compteId" required>${accountOptionsFinance(selected?.compteId ?? balanceState.account, true)}</select></label>
     <label>Type <select class="modal-input" name="nature">${kindOptions}</select></label>
@@ -182,15 +182,16 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
     <label>Début <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
     <label>Jour du prélèvement <input class="modal-input" name="jour" type="number" min="1" max="31" value="${schedule?.jour || ""}" placeholder="Jour de la date de début"></label>
     <label>Catégorie <select class="modal-input" name="categorie"><option value="">Sans catégorie</option>${categoryOptions}</select></label>
+    <details><summary>Options supplémentaires</summary>
     <label>Icône <select class="modal-input" name="icone"><option value="">Icône de catégorie</option>${iconOptions}</select></label>
     <label>Dernière échéance <input class="modal-input" name="fin" type="date" value="${escapeFinance(schedule?.fin)}"></label>
     <label><input name="commun" type="checkbox" ${selected?.commun ? "checked" : ""}> Charge commune</label>
     <label>Quote-part personnelle (%) <input class="modal-input" name="quotePart" type="number" min="0" max="100" step="0.01" required value="${schedule?.quotePart ?? suggestion?.quotePart ?? (suggestion?.commun ? 50 : 100)}"></label>
     <button class="balance-button" type="button" data-foyer-share>Reprendre la quote-part du foyer</button>
-    <label>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
+    <label data-schedule-goal>Objectif d’épargne <select class="modal-input" name="objectifId"><option value="">Aucun</option>${goalOptions}</select></label>
     ${financeScheduleFrequencyFields(schedule, frequency)}
     <label><input name="historique" type="checkbox" ${schedule?.estimation === "historique" ? "checked" : ""}> Estimer le montant d’après l’historique</label>
-    <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant de référence confirmé</label>`,
+    <label><input name="confirmee" type="checkbox" ${schedule?.confirmee ? "checked" : ""}> Montant de référence confirmé</label></details>`,
   async data => {
     const updated = {
       ...schedule, id: schedule?.id || financeId(), nom: data.get("nom").trim(), compteId: data.get("compteId"),
@@ -233,6 +234,9 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
   const form = document.getElementById("finance-planner-form");
   const sync = () => { form.querySelector("[data-custom-months]").hidden = form.elements.frequence.value !== "personnalisee"; };
   form.querySelector("[data-foyer-share]").onclick = () => financeUseHouseholdShare(form.elements.compteId.value, form.elements.quotePart, form.elements.commun);
+  const syncGoal = () => { form.querySelector("[data-schedule-goal]").hidden = form.elements.nature.value !== "epargne"; };
+  form.elements.nature.addEventListener("change",syncGoal);
+  syncGoal();
   form.elements.frequence.addEventListener("change", sync);
   sync();
 }

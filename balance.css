@@ -580,3 +580,16 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 #modalContent :is(.balance-search, #finance-planner-form) label { display: block; margin-block: .65rem; }
 #modalContent .modal-input { min-height: 44px; }
 #modalContent [data-operation-error] { border-inline-start: 3px solid var(--balance-gold); padding-inline-start: .55rem; margin-top: .6rem; }
+
+#modalContent .balance-simple-expense label, #integrity-review label, #modalContent label:has(#integrity-file) {
+  display:block;
+  margin-block:.55rem;
+}
+#modalContent .balance-amount-input {font-size:clamp(1.35rem,5vw,2rem);font-weight:720}
+#modalContent .balance-simple-expense label.balance-month-choice {display:inline-flex;align-items:center;gap:.2rem;margin:.25rem .4rem}
+#modalContent .action-btn-liquid {background:var(--balance-gold);color:var(--balance-emerald);border-color:transparent;min-height:44px}
+#modalContent input:is([type=date],[type=month]), #balance-expense-month {min-width:0;max-width:100%;width:100%}
+#modalContent details:not([open]) {margin-block:.65rem}
+#integrity-review details > label {overflow-wrap:anywhere}
+#integrity-review > p {padding-block:.35rem;border-bottom:1px solid var(--card-border)}
+#balance-expense-month {text-align:center;min-height:44px}

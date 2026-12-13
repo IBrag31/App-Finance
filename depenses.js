@@ -393,7 +393,7 @@ document
   // validation
   if(!nom || isNaN(montant) || montant <= 0){
 
-    showToast?.("Valeur invalide");
+    balanceOperationError("Renseignez un intitulé et un montant positif.");
 
     return;
 
@@ -408,14 +408,31 @@ document
   if (!bankFields) return;
 
   const exceptionnelle = document.getElementById("depenseExceptionnelle").checked || type === "exceptionnelle";
-  const planifier = document.getElementById("depensePlanifier").checked || bankFields.date > getDateAujourdhui();
-  if (planifier) {
-    if (!bankFields.compteId) { showToast("Sélectionnez le compte à débiter."); return; }
-    editFinanceSchedule(null, {...bankFields, nom, montant, categorie, commun, quotePart, exceptionnelle}, type, updated => announceBalanceExpense(updated, true));
-    return;
+  const today = getDateAujourdhui();
+  const status = document.getElementById("depenseStatut");
+  const planifier = status.value === "prevu" || bankFields.date > today && !status.dataset.userChoice;
+  const repeat = document.getElementById("depenseRepeter").checked;
+  if (!planifier && bankFields.date > today) { balanceOperationError("Choisissez Paiement prévu pour une date future."); return; }
+  let schedule;
+  if (planifier || repeat) {
+    if (!bankFields.compteId || bankFields.compteId === "externe" && !commun) {
+      balanceOperationError("Sélectionnez le compte à débiter."); return;
+    }
+    const jour = Number(document.getElementById("depenseJour").value || bankFields.date.slice(8));
+    const first = repeat && !planifier ? budgetNextMonth(bankFields.date.slice(0,7)) : bankFields.date.slice(0,7);
+    const date = repeat && !planifier ? first + "-" + String(Math.min(jour, monthControlsFinance(first).lastDay)).padStart(2,"0") : bankFields.date;
+    const frequence = repeat ? document.getElementById("depenseFrequence").value : "ponctuelle";
+    schedule = {id:financeId(), nom, compteId:bankFields.compteId, montant:budgetCents(montant)/100, date, nature:type,
+      commun, quotePart, categorie, exceptionnelle, ...(repeat ? {jour} : {}), frequence,
+      fin:document.getElementById("depenseFin").value,
+      moisExclus:[...document.querySelectorAll("[name=depenseMoisExclus]:checked")].map(input => Number(input.value)),
+      estimation:document.getElementById("depenseEstimation").checked ? "historique" : "manuel",
+      confirmee:document.getElementById("depenseConfirmee").checked, icone:document.getElementById("depenseIcone").value};
+    try { validateBudgetSchedule(schedule); }
+    catch (error) { balanceOperationError(error.message); return; }
   }
   const link = document.getElementById("depenseEcheance").value;
-  if (link && window.depensesDetail.some(row => row.rapprochement === link)) {
+  if (!planifier && link && window.depensesDetail.some(row => row.rapprochement === link)) {
     showToast("Cette échéance est déjà rapprochée.");
     return;
   }
@@ -423,7 +440,9 @@ document
   const transaction = {id: financeId(), nom, montant: budgetCents(montant) / 100, ...bankFields,
     mois: bankFields.date.slice(0, 7), type, categorie, commun, quotePart, exceptionnelle: Boolean(exceptionnelle || rule?.exceptionnelle || rule?.nature === "exceptionnelle"), ...(link ? {rapprochement: link} : {})};
   try {
-    await financeStore.write({depensesDetail: JSON.stringify([...window.depensesDetail, transaction])});
+    const patch = planifier ? {} : {depensesDetail:JSON.stringify([...window.depensesDetail, transaction])};
+    if (schedule) patch.finance_echeances = JSON.stringify([...financeSchedules(), schedule]);
+    await financeStore.write(patch);
   } catch (error) {
     balanceOperationError(error.message);
     return;
@@ -433,7 +452,7 @@ document
 
   closeModal();
 
-  announceBalanceExpense(transaction);
+  announceBalanceExpense(planifier ? schedule : transaction, planifier);
 
 }
 
@@ -443,91 +462,40 @@ document
 
 function openAddDepense(compteId = ""){
 
-  openModal("Ajouter une dépense", `
-
-    <input
-      id="depenseNom"
-      class="modal-input"
-      placeholder="Nom de la dépense"
-    >
-
-    <input
-      id="depenseMontant"
-      class="modal-input"
-      type="number"
-      inputmode="decimal"
-      placeholder="Montant"
-    >
-
-    <select
-      id="typeDepense"
-      class="modal-input"
-    >
-
-      <option value="fixe">
-        Fixe
-      </option>
-
-      <option value="variable">
-        Variable
-      </option>
-
-      <option value="recurrente">Récurrente</option>
-      <option value="courante">Courante</option>
-      <option value="exceptionnelle">Exceptionnelle</option>
-    </select>
-
-    <label><input id="depenseExceptionnelle" type="checkbox"> Hors budget courant (exceptionnelle)</label>
-
-    <select
-      id="categorieDepense"
-      class="modal-input"
-    >
-
-      ${window.getCategoriesFinance().map(cat => `
-
-        <option value="${escapeFinance(cat)}">
-          ${escapeFinance(balancePlainLabel(cat))}
-        </option>
-
-      `).join("")}
-
-    </select>
-
-    <label
-      style="
-        display:flex;
-        align-items:center;
-        gap:10px;
-        margin-bottom:14px;
-        color:white;
-      "
-    >
-
-      <input
-        type="checkbox"
-        id="depenseCommune"
-      >
-
-      Dépense commune
-
-    </label>
-
-    <label>Part personnelle si dépense commune (%) <input id="depenseQuotePart" class="modal-input" type="number" step="0.01" min="0" max="100" value="50"></label>
+  openModal("Nouvelle dépense", `<div class="balance-simple-expense">
+    <label>Montant (€)<input id="depenseMontant" class="modal-input balance-amount-input" type="number" step=".01" min=".01" inputmode="decimal"></label>
+    <label>Intitulé<input id="depenseNom" class="modal-input"></label>
+    <label>Nature<select id="typeDepense" class="modal-input"><option value="variable">Variable</option><option value="fixe">Fixe</option></select></label>
     ${transactionFieldsFinance(typeof compteId === "string" && compteId ? {compteId} : null, false)}
-    <button type="button" class="balance-button" onclick="financeUseHouseholdShare(document.getElementById('finance-transaction-account').value,
-      document.getElementById('depenseQuotePart'), document.getElementById('depenseCommune'))">Reprendre la quote-part du foyer</button>
-    <label><input id="depensePlanifier" type="checkbox"> Créer une règle à partir de cette dépense prévue</label>
-    <label>Rapprocher un débit déjà constaté <select id="depenseEcheance" class="modal-input"><option value="">Aucune échéance associée</option></select></label>
-
-    <button
-      id="btnValidateDepense"
-      class="modal-button"
-    >
-      Ajouter
-    </button>
-
-  `);
+    <label>Catégorie<select id="categorieDepense" class="modal-input">${getCategoriesFinance().map(cat =>
+      `<option value="${escapeFinance(cat)}">${escapeFinance(balancePlainLabel(cat))}</option>`).join("")}</select></label>
+    <label>Statut<select id="depenseStatut" class="modal-input"><option value="paye">Déjà payée</option><option value="prevu">Paiement prévu</option></select></label>
+    <label><input id="depenseCommune" type="checkbox"> Dépense commune</label>
+    <div id="depensePartChamps" hidden>
+      <label>Part personnelle (%)<input id="depenseQuotePart" class="modal-input" type="number" step=".01" min="0" max="100" value="50"></label>
+      <p id="depensePartMontant"></p>
+    </div>
+    <label><input id="depenseRepeter" type="checkbox"> Répéter chaque mois</label>
+    <div id="depenseRepetition" hidden>
+      <p id="depensePremierPaiement"></p>
+      <label>Jour du prélèvement <input id="depenseJour" class="modal-input" type="number" min="1" max="31"></label>
+      <label>Fréquence<select id="depenseFrequence" class="modal-input"><option value="mensuelle">Mensuelle</option><option value="trimestrielle">Trimestrielle</option><option value="semestrielle">Semestrielle</option><option value="annuelle">Annuelle</option></select></label>
+    </div>
+    <details><summary>Options supplémentaires</summary>
+      <label><input id="depenseExceptionnelle" type="checkbox"> Dépense exceptionnelle</label>
+      <label>Associer un prélèvement existant <select id="depenseEcheance" class="modal-input"></select></label>
+      <div id="depenseOptionsPrevision" hidden>
+        <label>Date de fin <input id="depenseFin" class="modal-input" type="date"></label>
+        <label><input id="depenseEstimation" type="checkbox"> Estimer d’après l’historique</label>
+        <label><input id="depenseConfirmee" type="checkbox"> Montant confirmé</label>
+        <label>Icône <select id="depenseIcone" class="modal-input"><option value="">Icône de la catégorie</option>${Object.entries(continuityIcons).map(([id,[label]]) =>
+          `<option value="${id}">${label}</option>`).join("")}</select></label>
+        <fieldset><legend>Mois exclus chaque année</legend>${budgetMonths.map((label,i) =>
+          `<label class="balance-month-choice"><input type="checkbox" name="depenseMoisExclus" value="${i+1}"> ${label}</label>`).join("")}</fieldset>
+      </div>
+    </details>
+    <button id="btnValidateDepense" class="action-btn-liquid" type="button">Enregistrer</button>
+    </div>`);
 
   const selector = document.getElementById("depenseEcheance");
   const account = document.getElementById("finance-transaction-account");
@@ -549,24 +517,36 @@ function openAddDepense(compteId = ""){
   for (const field of [account, date, amount]) field.addEventListener("input", sync);
   sync();
 
-  // focus auto iPhone
-  setTimeout(() => {
-
-    document
-      .getElementById("depenseNom")
-      ?.focus();
-
-  }, 120);
-
-  // validation
-  document
-    .getElementById("btnValidateDepense")
-    ?.addEventListener("click", () => {
-
-      validerDepense();
-
-    });
-
+  const status = document.getElementById("depenseStatut"), common = document.getElementById("depenseCommune");
+  const part = document.getElementById("depenseQuotePart"), repeat = document.getElementById("depenseRepeter");
+  const display = () => {
+    document.getElementById("depensePartChamps").hidden = !common.checked;
+    document.getElementById("depenseRepetition").hidden = !repeat.checked;
+    document.getElementById("depenseOptionsPrevision").hidden = !repeat.checked && status.value !== "prevu";
+    setText("depensePartMontant", "Part personnelle · " + euro(Number(amount.value) * Number(part.value) / 100));
+    setText("depensePremierPaiement", status.value === "prevu" ? "Premier paiement à la date sélectionnée." :
+      "Première échéance le mois suivant le paiement enregistré.");
+  };
+  account.addEventListener("change", () => {
+    const group = financeHousehold(financeAccounts().find(row => sameFinanceId(row.id,account.value)));
+    const owner = group?.participants.find(person => person.id === group.proprietaireId);
+    if (owner) part.value = owner.part / 100;
+    display();
+  });
+  status.addEventListener("change", () => { status.dataset.userChoice = "yes"; });
+  date.addEventListener("input", () => {
+    delete status.dataset.userChoice;
+    status.value = date.value > getDateAujourdhui() ? "prevu" : "paye";
+    display();
+  });
+  for (const field of [status,common,part,repeat,amount]) field.addEventListener("input",display);
+  account.dispatchEvent(new Event("change"));
+  display();
+  const button = document.getElementById("btnValidateDepense");
+  button.onclick = async () => {
+    button.disabled = true;
+    try { await validerDepense(); } finally { button.disabled = false; }
+  };
 }
 
 // =========================

@@ -87,6 +87,33 @@ try {
         refreshApp();
       `);
     }
+    if (process.env.FINANCE_REFERENCE_3F6 === "1") {
+      await browserTest("3F.5.1 reproduite : sauvegarde Finance+ visible en historique, cartes à zéro", `
+        const snapshot = financeStore.snapshot();
+        const raw = {depenses:[
+          {nom:"Eau fictive",montant:40,type:"fixe"},
+          {nom:"Fixe fictive",montant:100,type:"fixe"},
+          {nom:"Autres fixes",montant:460,type:"fixe"},
+          {nom:"Variables fictives",montant:400,type:"variable"}
+        ]};
+        const prepared = await prepareFinanceMigration({},raw);
+        await financeStore.restore(snapshot,{...snapshot,...financeMigrationPayload(prepared,"complete").values,
+          finance_echeances:"[]", finance_virements:"[]"});
+        balanceExpenseState.month = getDateAujourdhui().slice(0,7);
+        refreshApp();
+        check(window.depensesDetail.length === 4,"les quatre lignes sont conservées");
+        check(["fixed","variable","total"].every(id => document.getElementById("balance-expense-" + id).textContent === euro(0)),
+          "les trois cartes ignorent les références sans mois");
+        showSection("depenses");
+      `);
+      if (process.env.FINANCE_SCREENSHOTS) {
+        await mkdir(process.env.FINANCE_SCREENSHOTS,{recursive:true});
+        await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        const capture = await cdp("Page.captureScreenshot",{format:"png"});
+        await writeFile(join(process.env.FINANCE_SCREENSHOTS,"3f6-avant-depenses-iphone.png"),Buffer.from(capture.data,"base64"));
+        await cdp("Emulation.clearDeviceMetricsOverride");
+      }
+    }
     await evaluate("financeStore.write({objectifRevenus: '3123'}).then(() => true)");
     const previousIds = await evaluate("financeAccounts().map(account => account.id)");
     for (const asset of await readdir(new URL("../", import.meta.url))) {
@@ -97,12 +124,64 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
     assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "3123");
     console.log("OK mise à jour réelle du service worker et conservation IndexedDB");
+    if (process.env.FINANCE_REFERENCE_3F6 === "1") {
+      await browserTest("mise à jour sans restauration : 600 € fixes, 400 € variables et aucun débit fictif", `
+        showSection("depenses");
+        const month = getDateAujourdhui().slice(0,7);
+        balanceExpenseState.month = month;
+        renderContinuityExpenses();
+        const cards = amounts => check(Object.entries(amounts).every(([id,total]) =>
+          document.getElementById("balance-expense-" + id).textContent === euro(total)),JSON.stringify(amounts));
+        cards({fixed:600,variable:400,total:1000});
+        check(window.depensesDetail.length === 4 && window.depensesDetail.every(row => !financeDate(row)),"identité et absence de date");
+        check(!budgetActualRows([],window.depensesDetail,financeDate).length,"aucun mouvement réel");
+        openBalanceExpenseList({kind:"variable"});
+        check(document.getElementById("balance-expense-list").textContent.includes("Variables fictives"),"variable accessible");
+        closeModal();
+        const account = financeAccounts().find(balanceCurrentAccount);
+        const water = window.depensesDetail.find(row => row.nom === "Eau fictive");
+        const date = getDateAujourdhui();
+        editFinanceSchedule(null,{...water,date,compteId:account.id,referenceBudgetId:String(water.id)},"fixe");
+        document.getElementById("finance-planner-form").requestSubmit();
+        await financeStore.settled();
+        await new Promise(resolve => setTimeout(resolve,80));
+        refreshApp();
+        const plan = financeSchedules().find(row => row.referenceBudgetId === String(water.id));
+        check(plan && balanceCalendarEvents(date,date).some(row => row.title === water.nom && row.cents === 4000),"programmé une seule fois dans le calendrier");
+        cards({fixed:600,variable:400,total:1000});
+        const paid = {...water,id:"3f6-fictif-paye",date,mois:month,compteId:account.id,referenceBudget:false,
+          rapprochement:budgetOccurrenceKey(plan,date)};
+        await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,paid])});
+        refreshApp();
+        cards({fixed:600,variable:400,total:1000});
+        check(financeBudgetSummary(balanceMonthlyBudget(month)).paid === 4000 &&
+          budgetActualRows([],window.depensesDetail,financeDate).length === 1,"paiement et banque comptés une seule fois");
+        modifierDepense(window.depensesDetail.findIndex(row => row.nom === "Fixe fictive"));
+        document.querySelector('input[name="balance-expense-kind"][value="variable"]').click();
+        document.getElementById("btnSaveDepense").click();
+        await financeStore.settled();
+        refreshApp();
+        cards({fixed:500,variable:500,total:1000});
+      `);
+      if (process.env.FINANCE_SCREENSHOTS) {
+        await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+        await evaluate("showSection('depenses'); document.activeElement.blur()");
+        const capture = await cdp("Page.captureScreenshot",{format:"png"});
+        await writeFile(join(process.env.FINANCE_SCREENSHOTS,"3f6-apres-depenses-iphone.png"),Buffer.from(capture.data,"base64"));
+        await cdp("Emulation.clearDeviceMetricsOverride");
+      }
+      await cdp("Page.reload");
+      await until("document.getElementById('finance-shell')?.inert === false");
+      await browserTest("reclassement de la référence après rechargement", `
+        check(document.getElementById("balance-expense-variable").textContent === euro(500),"500 € variables persistants");
+      `);
+    }
   }
 
   await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `
@@ -347,7 +426,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v15"), "cache bêta");
+      check(await caches.has("financeplus-beta-v16"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -376,7 +455,7 @@ try {
     await browserTest("navigation, comptes, graphique, calendrier, masquage et actions rapides", `
       const total = document.getElementById("balance-total");
       const summaryIds = [...document.querySelectorAll("#section-resume .section-scroll > section")].map(node => node.getAttribute("aria-labelledby"));
-      check(summaryIds.join() === ["balance-wealth-title", "balance-objectives-title", "balance-upcoming-title", "balance-chart-title", "balance-insights-title"].join(), "cinq cartes");
+      check(summaryIds.join() === ["balance-objectives-title", "balance-wealth-title", "balance-upcoming-title", "balance-chart-title", "balance-insights-title"].join(), "cinq cartes");
       const expected = financeAccounts().filter(balanceCurrentAccount).map(account =>
         financeProjection(account, getDateAujourdhui(), financeSchedules(), window.revenusDetail, window.depensesDetail).real).reduce((a,b) => a+b, 0);
       check(total.textContent === balanceMoney(expected), "solde courant uniquement");
@@ -1159,7 +1238,7 @@ try {
       renderContinuityExpenses();
       const page = document.getElementById("section-depenses");
       const tiles = [...page.querySelectorAll(".balance-expense-dashboard button")];
-      check(tiles.length === 4 && tiles[2].textContent.includes("Apple Pay"),"quatre cartes historiques");
+      check(tiles.length === 6 && tiles[2].textContent.includes("Apple Pay") && page.querySelector(".balance-budget-total"),"budget principal et six raccourcis");
       tiles[1].click();
       check(document.getElementById("modalTitle").textContent === "Dépenses variables","titre de liste variable");
       closeModal();
@@ -1283,7 +1362,7 @@ try {
       const fused = financeMigrationPayload(prepared,"fusion").values;
       await financeStore.restore(snapshot,fused);
       refreshApp();
-      check(card("variable") === euro(550) && card("total") === euro(1180),"la variable normalisée apparaît, forfaits sans date à part");
+      check(card("variable") === euro(620) && card("total") === euro(1290),"la variable normalisée apparaît, références sans date intégrées");
       check(!document.getElementById("balance-expense-undated").hidden,"accès ancien visible");
       openBalanceExpenseList({all:true,undated:true});
       check(document.getElementById("balance-expense-list").textContent.includes("Variable historique sans période") &&
@@ -1291,14 +1370,14 @@ try {
       closeModal();
       const byName = name => window.depensesDetail.find(row => row.nom === name);
       await save(byName("Paiement déplacé").id,"variable",{"finance-transaction-date":"2026-12-07"});
-      check(byName("Paiement déplacé").mois === "2026-12" && card("variable") === euro(650),"nouvelle date et nouveau mois");
+      check(byName("Paiement déplacé").mois === "2026-12" && card("variable") === euro(720),"nouvelle date et nouveau mois");
       await save(byName("Mois volontaire").id,"variable",{"finance-transaction-date":"2026-12-07"});
       check(financeExpensePeriod(byName("Mois volontaire")) === "2026-10","mois budgétaire volontaire préservé");
       await save(byName("CB de décembre").id,"variable");
       check(byName("CB de décembre").type === "CB" && byName("CB de décembre").nature === "variable" &&
-        byName("CB de décembre").carte === "Carte fictive" && card("variable") === euro(680),"CB classée sans perdre son moyen de paiement");
-      await save(byName("Variable historique sans période").id,"fixe",{editDepenseMonth:"2026-11"});
-      check(byName("Variable historique sans période").mois === "2026-11" && !financeDate(byName("Variable historique sans période")),"mois renseigné sans inventer de jour");
+        byName("CB de décembre").carte === "Carte fictive" && card("variable") === euro(750),"CB classée sans perdre son moyen de paiement");
+      await save(byName("Variable historique sans période").id,"fixe");
+      check(balanceExpenseClass(byName("Variable historique sans période")) === "fixe" && !financeDate(byName("Variable historique sans période")),"référence reclassée sans inventer de jour");
       const current = financeStore.snapshot();
       const repeat = await prepareFinanceMigration(current,legacy);
       check(financeMigrationPayload(repeat,"fusion").added === 0,"pas de doublon après seconde fusion");
@@ -1307,7 +1386,7 @@ try {
       check(balanceExpenseClass(legacyCard) === "variable" && financeLegacyCard(legacyCard),
         "le marqueur historique CB ne remplace pas un type connu");
       const diagnostic = financeExpenseDiagnostic("2026-12");
-      check(diagnostic.noMonth === 1 && diagnostic.reasons["Mois de classement inconnu"] === 1 && diagnostic.card === 1,"causes de la sélection");
+      check(diagnostic.noMonth === 2 && diagnostic.card === 1,"causes de la sélection");
       openFinanceExpenseDiagnostic("2026-12");
       check(document.getElementById("expense-diagnostic-summary").textContent.includes("Sans mois"),"diagnostic accessible");
       closeModal();
@@ -1419,8 +1498,11 @@ try {
         for (const theme of ["theme-light", "theme-dark"]) {
           await financeStore.write({finance_theme: theme.slice(6)});
           applyTheme(theme.slice(6));
-          await new Promise(resolve => setTimeout(resolve, 350));
-          check(getComputedStyle(document.body).backgroundColor === (theme === "theme-light" ? "rgb(221, 242, 230)" : "rgb(6, 47, 41)"), "fond du thème " + theme + " : " + getComputedStyle(document.body).backgroundColor + " token " + getComputedStyle(document.body).getPropertyValue("--bg-main"));
+          const background = theme === "theme-light" ? "rgb(221, 242, 230)" : "rgb(6, 47, 41)";
+          for (let attempt = 0; attempt < 30 && getComputedStyle(document.body).backgroundColor !== background; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          check(getComputedStyle(document.body).backgroundColor === background, "fond du thème " + theme + " : " + getComputedStyle(document.body).backgroundColor + " token " + getComputedStyle(document.body).getPropertyValue("--bg-main"));
           for (const page of ["resume", "comptes", "calendrier", "revenus", "depenses", "epargne", "atelier", "plus", "settings",
             "credits", "intelligence", "analyses", "sauvegardes", "importation", "apropos"]) {
             showSection(page);

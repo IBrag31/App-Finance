@@ -58,7 +58,7 @@ try {
   if (process.env.FINANCE_UPGRADE_DIR && process.env.FINANCE_UPGRADE_URL) {
     const targetUrl = new URL("?demo=1", process.env.FINANCE_UPGRADE_URL).href;
     await cdp("Page.navigate", {url: targetUrl});
-    await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+    await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
     assert.ok(["Finance+ Beta", "Balance Beta"].includes(await evaluate("document.title")));
     await until("Boolean(navigator.serviceWorker.controller)");
     await evaluate("financeStore.write({objectifRevenus: '3123'}).then(() => true)");
@@ -71,9 +71,9 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
-    await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
+    await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
     assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "3123");
     console.log("OK mise à jour réelle du service worker et conservation IndexedDB");
@@ -98,7 +98,7 @@ try {
     }
   `});
   await cdp("Page.navigate", {url});
-  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
   await browserTest("migration atomique, conservation, identifiants et libellés", `
     check(window.revenusDetail[0].moisBudget === "2026-02", "mois du salaire");
     check(window.depensesDetail.length === 2, "multiplicité");
@@ -114,7 +114,7 @@ try {
   `);
   const ids = await evaluate("window.testIds");
   await cdp("Page.reload");
-  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
   assert.deepEqual(await evaluate("window.depensesDetail.map(r => r.id)"), ids);
   assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "1600");
   console.log("OK rechargement IndexedDB et stabilité des identifiants");
@@ -276,7 +276,7 @@ try {
   await cdp("Network.enable");
   await cdp("Network.emulateNetworkConditions", {offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0});
   await cdp("Page.reload");
-  await until("document.getElementById('finance-shell') && !document.getElementById('finance-shell').inert");
+  await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
   assert.equal(await evaluate("financeAccounts().length"), 2);
   console.log("OK rechargement PWA hors ligne");
 
@@ -317,11 +317,11 @@ try {
   if (beta) {
     await evaluate('localStorage.setItem("objectifRevenus", "stable-intact")');
     await cdp("Page.navigate", {url: new URL("?demo=1", url).href});
-    await until("typeof financeDemoMode !== 'undefined' && financeDemoMode && !document.getElementById('finance-shell').inert");
+    await until("typeof financeDemoMode !== 'undefined' && financeDemoMode && document.getElementById('finance-shell')?.inert === false");
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v11"), "cache bêta");
+      check(await caches.has("financeplus-beta-v12"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");
@@ -513,7 +513,7 @@ try {
       check(canonicalFinance(again.snapshot) === canonicalFinance(financeMigrationPayload(again, "complete").values), "restauration identique");
     `);
     await cdp("Page.reload");
-    await until("document.title === 'Balance Beta' && !document.getElementById('finance-shell').inert");
+    await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.equal(await evaluate("window.depensesDetail.length"), 133);
     assert.equal(await evaluate("window.especes"), 53.42);
     console.log("OK import volumineux conservé après rechargement");
@@ -999,6 +999,87 @@ try {
     }
     await evaluate("financeStore.restore(financeStore.snapshot(), window.jointTestBefore).then(() => { closeModal(); refreshApp(); })");
 
+    const beforeTax = await evaluate("financeStore.snapshot()");
+    await browserTest("taxe foncière fictive réalisée et prévue, périmètres et recherche", `
+      const today = getDateAujourdhui(), tomorrow = budgetDateOffset(today, 1);
+      const month = today.slice(0,7), ref = budgetDateOffset(today, -3);
+      const p = {id:"pers-taxe",nom:"Banque personnelle fictive",usage:"courant",date:ref,solde:1000};
+      const h = {id:"joint-taxe",nom:"Foyer fictif",usage:"courant",date:ref,solde:5000,propriete:"joint",espaceId:"foyer-taxe"};
+      const g = {id:"foyer-taxe",proprietaireId:"a",participants:[{id:"a",nom:"Camille",part:5000},{id:"b",nom:"Alex",part:5000}]};
+      await financeStore.write({finance_comptes:JSON.stringify([p,h]),finance_foyers:JSON.stringify([g]),finance_participations:"[]",
+        finance_virements:"[]",finance_rapprochements:"[]",finance_echeances:"[]",depensesDetail:"[]",revenusDetail:"[]",
+        categoriesFinance:JSON.stringify(["Fiscalité fictive"]),objectifRevenus:"1000"});
+      refreshApp();
+      const entry = async (label,date) => {
+        openAddDepense(h.id);
+        document.getElementById("depenseNom").value = label;
+        document.getElementById("depenseMontant").value = "1200";
+        document.getElementById("typeDepense").value = "fixe";
+        document.getElementById("depenseCommune").checked = true;
+        document.getElementById("depenseQuotePart").value = "50";
+        document.getElementById("categorieDepense").value = "Fiscalité fictive";
+        document.getElementById("finance-transaction-date").value = date;
+        document.getElementById("btnValidateDepense").click();
+        await financeStore.settled();
+      };
+      await entry("Taxe foncière fictive",today);
+      check(window.depensesDetail.length === 1 && window.depensesDetail[0].compteId === h.id, "débit conservé");
+      check(document.getElementById("balance-expense-notice").textContent.includes("Dépense enregistrée"), "confirmation");
+      document.querySelector("#balance-expense-notice button").click();
+      check(document.getElementById("balance-expense-detail").textContent.includes(euro(600)), "deux quotes-parts");
+      closeModal();
+      selectBalanceExpenseScope("joint");
+      check(document.getElementById("balance-expense-total").textContent === euro(1200), "débit joint");
+      selectBalanceExpenseScope("budget");
+      check(document.getElementById("balance-expense-total").textContent === euro(600), "budget personnel");
+      check(document.querySelector("#balance-category-analysis .balance-category-ring").textContent === euro(600), "répartition cohérente");
+      selectBalanceExpenseScope("personal");
+      check(document.getElementById("balance-expense-total").textContent === euro(0), "aucun débit personnel");
+      check(financeProjection(p,today,[],[],window.depensesDetail).real === 100000, "solde personnel intact");
+      showFinanceAccountMovements(h);
+      check(document.getElementById("balance-account-movements").textContent.includes("Taxe foncière"), "mouvements du foyer");
+      closeModal();
+      await entry("Taxe future fictive",tomorrow);
+      const schedule = document.getElementById("finance-planner-form");
+      check(schedule, "formulaire distinct pour une échéance");
+      schedule.requestSubmit();
+      await financeStore.settled();
+      check(financeSchedules().length === 1 && window.depensesDetail.length === 1, "aucun faux débit planifié");
+      check(document.getElementById("balance-expense-notice").textContent.includes("Échéance planifiée"), "confirmation échéance");
+      const catalog = balanceOperationCatalog();
+      for (const token of ["taxe fonciere","fiscalite","1200","Foyer fictif"]) {
+        check(balanceSearchOperations(catalog,token,"depenses",false).length === 1, "critère " + token);
+      }
+      check(balanceSearchOperations(catalog,"1200","depenses",true).length === 0, "montant masqué absent des critères");
+      openBalanceSearch();
+      const search = document.getElementById("balance-search-query");
+      search.value = "taxe fonciere";
+      search.dispatchEvent(new Event("input"));
+      document.querySelector("#balance-search-results button").click();
+      check(document.getElementById("balance-expense-detail"), "fiche exacte");
+      closeModal();
+      selectBalanceExpenseScope("budget");
+      selectExpenseNature("fixe");
+      check(document.querySelector('[data-expense-type="fixe"]').getAttribute("aria-pressed") === "true", "sous-carte active");
+      selectExpenseNature("fixe");
+      check(!balanceExpenseState.filters.type, "retour à toutes");
+      await financeStore.write({revenusDetail:JSON.stringify([{id:"salaire-fictif",nom:"Salaire fictif",date:today,mois:month,moisBudget:month,montant:1500,compteId:p.id},
+        {id:"versement-foyer",nom:"Versement foyer fictif",date:today,mois:month,moisBudget:month,montant:500,compteId:h.id}])});
+      refreshApp();
+      selectBalanceMonth(month);
+      showSection("revenus");
+      check(document.querySelectorAll("#balance-income-chart button").length === 6 && document.getElementById("balance-income-target").textContent.includes("150 %"), "six mois et objectif");
+      check(!document.getElementById("revenusList").textContent.includes("Versement foyer"), "apport hors revenus personnels");
+    `);
+    await cdp("Page.reload");
+    await until("document.getElementById('finance-shell') && document.getElementById('finance-shell')?.inert === false");
+    await browserTest("taxe et règle distinctes après rechargement", `
+      check(window.depensesDetail.some(row => row.nom === "Taxe foncière fictive" && row.quotePart === 50), "débit persistant");
+      check(financeSchedules().some(row => row.nom === "Taxe future fictive") &&
+        !window.depensesDetail.some(row => row.nom === "Taxe future fictive"), "échéance distincte persistante");
+    `);
+    await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(beforeTax)}).then(() => { refreshApp(); showSection("resume"); })`);
+
     await browserTest("navigation sur les modules historiques et le menu Plus", `
       for (const section of ["resume","comptes","calendrier","epargne","plus","revenus","depenses","atelier",
         "credits","analyses","intelligence","importation","sauvegardes","settings","apropos"]) {
@@ -1012,8 +1093,24 @@ try {
     await evaluate("document.activeElement.blur()");
     await until("Number(getComputedStyle(document.getElementById('toast')).opacity) < 0.02");
     await cdp("Page.navigate", {url: new URL("index.html?demo=1", url).href});
-    await until("document.title === 'Balance Beta' && typeof financeDemoMode !== 'undefined' && financeDemoMode && !document.getElementById('finance-shell').inert");
+    await until("document.title === 'Balance Beta' && typeof financeDemoMode !== 'undefined' && financeDemoMode && document.getElementById('finance-shell')?.inert === false");
     console.log("OK démarrage hors ligne depuis l’URL du manifeste");
+
+    await cdp("Emulation.setDeviceMetricsOverride", {width:390,height:844,deviceScaleFactor:1,mobile:false});
+    await browserTest("navigation flottante et fenêtre de recherche au format iPhone", `
+      showSection("resume");
+      const nav = document.querySelector(".balance-nav");
+      const y = nav.getBoundingClientRect().bottom;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      check(Math.abs(nav.getBoundingClientRect().bottom - y) <= 1, "ancrage en bas");
+      window.scrollTo(0,0);
+      openBalanceSearch();
+      check(getComputedStyle(nav).visibility === "hidden", "navigation masquée sous la fenêtre");
+      check(document.activeElement.id === "balance-search-query", "focus sur la recherche");
+      closeModal();
+      check(getComputedStyle(nav).visibility === "visible", "barre rétablie");
+    `);
 
     const output = process.env.FINANCE_SCREENSHOTS;
     if (output) await mkdir(output, {recursive: true});
@@ -1115,7 +1212,7 @@ try {
     }
 
     await cdp("Page.navigate", {url});
-    await until("typeof financeDemoMode !== 'undefined' && !financeDemoMode && !document.getElementById('finance-shell').inert");
+    await until("typeof financeDemoMode !== 'undefined' && !financeDemoMode && document.getElementById('finance-shell')?.inert === false");
     assert.equal(await evaluate("financeStore.getItem('objectifRevenus')"), "1900");
     assert.equal(await evaluate("localStorage.getItem('objectifRevenus')"), "stable-intact");
     console.log("OK retour à la bêta personnelle : données préservées");

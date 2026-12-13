@@ -256,7 +256,9 @@ function renderContinuityExpenses() {
     const category = row.categorie || "Autre";
     categories.set(category, (categories.get(category) || 0) + budgetCents(amount(row)));
   }
-  renderBalanceExpenseAnalysis(categories, total, filters.all ? "Tout l’historique" : custom ? "Période personnalisée" : balanceMonthLabel(month));
+  const period = filters.all ? "Tout l’historique" : custom ? "Période personnalisée" : balanceMonthLabel(month);
+  renderBalanceExpenseAnalysis(categories, total, period);
+  renderBalanceExpenseAnalysis(categories, total, period, "balance-category-overview");
 }
 
 const balanceCategoryPalette = ["#D4B77D", "#C5F5DB", "#85AC96", "#72BDA4", "#B6A88A", "#94D1BC", "#9EBD8A"];
@@ -268,9 +270,9 @@ function balanceCategoryColor(category) {
   return balanceCategoryPalette[hash % balanceCategoryPalette.length];
 }
 
-function renderBalanceExpenseAnalysis(categories, total, period) {
-  const node = document.getElementById("balance-category-analysis");
-  const entries = [...categories].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+function renderBalanceExpenseAnalysis(categories, total, period, target = "balance-category-analysis") {
+  const node = document.getElementById(target);
+  const entries = [...categories].sort((a,b) => (balanceState.masked ? 0 : b[1] - a[1]) || a[0].localeCompare(b[0]));
   const state = balanceExpenseState;
   if (!categories.has(state.category)) state.category = "";
   const visible = !balanceState.masked && total > 0;
@@ -281,7 +283,7 @@ function renderBalanceExpenseAnalysis(categories, total, period) {
   node.querySelector("[data-category-manage]").onclick = openBalanceCategories;
   const setCategory = category => {
     state.category = state.category === category ? "" : category;
-    renderBalanceExpenseAnalysis(categories, total, period);
+    renderBalanceExpenseAnalysis(categories, total, period, target);
     [...node.querySelectorAll("[data-category-index]")].find(button => Number(button.dataset.categoryIndex) === entries.findIndex(entry => entry[0] === category))?.focus();
   };
   if (visible) {
@@ -321,7 +323,7 @@ function renderBalanceExpenseAnalysis(categories, total, period) {
     actions.className = "finance-list";
     node.querySelector(".balance-inline-actions").append(actions);
     plannerRowFinance(actions, "Catégorie sélectionnée", balancePlainLabel(state.category), [
-      ["Voir les transactions", () => { state.filters.category = state.category; renderContinuityExpenses(); document.getElementById("balance-transactions").scrollIntoView(); }],
+      ["Voir les transactions", () => { state.filters.category = state.category; showSection("depenses"); renderContinuityExpenses(); document.getElementById("balance-transactions").scrollIntoView(); }],
       ["Vue globale", () => setCategory(state.category)]]);
   }
 }

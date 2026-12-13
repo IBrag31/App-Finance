@@ -213,6 +213,14 @@ function financeJointAlerts(accounts, today, to) {
   return alerts;
 }
 
+function balanceJointForecastFigures(forecast) {
+  if (!forecast) return {payments:null,participations:null};
+  return {
+    payments: forecast.flows.filter(flow => !flow.settled && !flow.internal && flow.cents < 0).reduce((sum,flow) => sum - flow.cents,0),
+    participations: forecast.flows.filter(flow => !flow.settled && flow.participation && flow.cents > 0).reduce((sum,flow) => sum + flow.cents,0)
+  };
+}
+
 function showFinanceJoint(account, period) {
   const today = getDateAujourdhui(), month = period || today.slice(0, 7), {end} = monthControlsFinance(month);
   const {end: currentEnd} = monthControlsFinance(today.slice(0, 7));
@@ -221,17 +229,19 @@ function showFinanceJoint(account, period) {
   const charges = pending.reduce((total, row) => total + row.cents, 0);
   const forecast = financeProjection(account, currentEnd, financeSchedules(), window.revenusDetail, window.depensesDetail, today);
   const minimum = forecast?.minimum;
+  const figures = balanceJointForecastFigures(forecast);
   const last = financeStatements().filter(row => sameFinanceId(row.compteId, account.id)).sort((a,b) => b.date.localeCompare(a.date))[0];
   const group = financeHousehold(account);
   const money = value => value == null ? "Indisponible" : balanceMoney(value);
   openModal(account.nom, `<div class="balance-joint-dashboard">
-    <section class="finance-panel"><h2>${balanceIcon("people")}Compte joint</h2>
+    <section class="finance-panel"><h2>${balanceIcon("people")}Compte commun</h2>
       <p>${escapeFinance(account.banque || "")}</p>
       <dl class="balance-savings-breakdown">
-        <div><dt>Solde réel</dt><dd>${money(forecast?.real)}</dd></div><div><dt>Charges restantes</dt><dd>${money(charges)}</dd></div>
-        <div><dt>Fin du mois</dt><dd>${money(forecast?.forecast)}</dd></div><div><dt>Solde minimum</dt><dd>${money(minimum)}</dd></div>
+        <div><dt>Solde actuel</dt><dd>${money(forecast?.real)}</dd></div><div><dt>Paiements restants</dt><dd>${money(figures.payments)}</dd></div>
+        <div><dt>Participations à recevoir</dt><dd>${money(figures.participations)}</dd></div>
+        <div><dt>Solde prévu au ${balanceFormatDate(currentEnd)}</dt><dd>${money(forecast?.forecast)}</dd></div>
       </dl>
-      <p>Dernier contrôle · ${last ? balanceFormatDate(last.date) : "Aucun"}</p>
+      <p>Solde le plus bas prévu · ${money(minimum)}</p><p>Dernier contrôle · ${last ? balanceFormatDate(last.date) : "Aucun"}</p>
       ${forecast?.overdraft ? `<p class="balance-warning">Risque de découvert le ${balanceFormatDate(forecast.overdraft)}</p>`
         : minimum != null && account.seuil > 0 && minimum < budgetCents(account.seuil) ? '<p class="balance-warning">Seuil d’alerte atteint pendant la période.</p>' : ""}
       <ul class="finance-list" id="joint-main-actions"></ul></section>

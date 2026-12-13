@@ -589,6 +589,7 @@ function renderFinancePlanner() {
   if (!accounts.some(financeJoint)) plannerRowFinance(jointBalances, "Aucun compte joint", "", [["Configurer", () => editFinanceAccount(null, true)]]);
   if (!accounts.some(financePersonal)) plannerRowFinance(balances, "Ajoutez un compte", "Indiquez un solde de référence pour calculer la prévision.", []);
   const projections = new Map();
+  const accountMonthEnd = monthControlsFinance(today.slice(0,7)).end;
   for (const account of accounts) {
     const project = through => financeProjection(account, through, schedules, credits, expenses, today);
     const monthly = project(end);
@@ -602,20 +603,26 @@ function renderFinancePlanner() {
     const current = project(today);
     const card = document.createElement("li");
     card.className = "balance-bank-card" + (!balanceCurrentAccount(account) || financeJoint(account) ? " balance-bank-wide" : "");
-    const role = financeAccountRoles[account.usage || "courant"];
+    const display = end === accountMonthEnd ? monthly : project(accountMonthEnd);
+    const joint = financeJoint(account);
+    const jointFigures = joint ? balanceJointForecastFigures(display) : null;
+    const rate = account.lep && lepLatestRate(account.lep,today);
+    const shown = cents => cents == null ? "—" : money(cents);
     card.innerHTML = `<button type="button" class="balance-bank-open">
-      <span class="balance-bank-name">${balanceIcon(financeJoint(account) ? "people" : account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
-      ${financeJoint(account) || account.usage === "epargne" ? `<span>${escapeFinance(role || "Compte")}</span>` : ""}
-      ${account.lep ? `<span>Taux ${escapeFinance((lepLatestRate(account.lep, today)?.bps / 100 || 0).toLocaleString("fr-FR"))} %</span>` : ""}
-      <span>Solde réel <strong>${current?.real == null ? "—" : money(current.real)}</strong></span>
-      <span>Fin du mois <strong>${monthly ? money(monthly.forecast) : "—"}</strong></span>
+      <span class="balance-bank-name">${balanceIcon(joint ? "people" : account.usage === "epargne" ? "save" : "bank")}${escapeFinance(account.nom)}</span>
+      <span>${account.usage === "epargne" && !joint ? "Montant disponible" : "Solde actuel"} <strong>${shown(current?.real)}</strong></span>
+      ${jointFigures ? `<span>Paiements restants <strong>${shown(jointFigures.payments)}</strong></span>
+        <span>Participations à recevoir <strong>${shown(jointFigures.participations)}</strong></span>` : ""}
+      ${account.lep && !joint ? `<span>Taux annuel <strong>${rate ? (rate.bps/100).toLocaleString("fr-FR") + " %" : "Non renseigné"}</strong></span>` :
+        `<span>Solde prévu au ${balanceDateLabel(accountMonthEnd)} <strong>${shown(display?.forecast)}</strong></span>`}
       ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
     card.querySelector("button").onclick = () => {
       if (financeJoint(account)) { showFinanceJoint(account); return; }
       openModal(account.nom, '<ul class="finance-list" id="balance-account-detail"></ul>');
       const list = document.getElementById("balance-account-detail");
       for (const [label, value] of [
-        ["Solde de référence · " + balanceFormatDate(account.date), euro(account.solde)], ["Budget libre", monthly ? money(monthly.free) : "—"],
+        ["Dernier solde renseigné · " + balanceFormatDate(account.date), euro(account.solde)],
+        ["Comment le solde actuel est calculé", "Balance ajoute les mouvements enregistrés depuis cette date."], ["Budget libre", monthly ? money(monthly.free) : "—"],
         ["Prévision de fin d’année", annual ? money(annual.forecast) : "—"],
         ["Minimum prévisionnel", monthly ? money(monthly.minimum) : "—"],
         ["Budget libre du cycle salarial", cycleResult ? money(cycleResult.free) : "—"]
@@ -627,6 +634,7 @@ function renderFinancePlanner() {
     actions.className = "balance-bank-actions";
     for (const [label, icon, action] of [
       ["Mouvements", "history", () => showFinanceAccountMovements(account)],
+      ...(account.lep && !joint ? [["Épargne", "save", () => showSection("epargne")]] : []),
       ["Détails du compte", "tools", () => card.querySelector(".balance-bank-open").click()]
     ]) {
       const button = document.createElement("button");

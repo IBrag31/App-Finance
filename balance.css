@@ -683,3 +683,15 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
   border-color: var(--balance-content-border);
   color-scheme: dark;
 }
+
+.credit-tools {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}
+.credit-tools select {flex:1;min-width:9rem}
+.credit-tools span {cursor:grab;font-size:1.6rem;padding:.4rem}
+.credit-group {width:100%;padding:1rem;border:1px solid #D4B77D;border-radius:1rem;overflow-wrap:anywhere}
+.credit-group summary {cursor:pointer;line-height:1.55}
+.credit-group summary :is(b,small,span,progress),.credit-group button {display:block;margin:.35rem 0}
+.credit-group progress {width:100%;accent-color:#D4B77D}
+.credit-group svg:not(.balance-category-icon) {width:100%}
+.credit-group svg:not(.balance-category-icon) path {fill:none;stroke:#D4B77D;stroke-width:2}
+.credit-tools button,.credit-group button,#finance-insights button {min-height:44px}
+

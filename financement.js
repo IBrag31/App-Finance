@@ -64,9 +64,20 @@ function financeCreditRelease(items, today, scope = "personal") {
     if (details.closed || !details.final || details.final < today) continue;
     const date = budgetDateOffset(details.final,1);
     if (scope === "joint" && !schedule.commun) continue;
-    const cents = financeCreditMonthly(schedule,details.final);
-    const value = scope === "personal" ? budgetPersonal(cents,budgetExpenseShare(schedule)) : cents;
-    if (value > 0) dates.set(date,(dates.get(date) || 0) + value);
+    if (details.remaining===0) continue;
+    const c=schedule.financement;
+    const changes=[schedule.date,c?.repay,c?.deferEnd&&budgetDateOffset(c.deferEnd,1),
+      ...Object.keys(schedule.revisions||{}),...(c?.periods||[]).flatMap(p=>[p.start,budgetDateOffset(p.end,1)])];
+    const value=day=>{
+      const cents=financeCreditMonthly(schedule,day)??0;
+      return scope==="personal"?budgetPersonal(cents,budgetExpenseShare(schedule)):cents;
+    };
+    let previous=value(today);
+    for(const day of [...new Set(changes.filter(d=>d>today&&d<date))].sort().concat(date)){
+      const next=day===date?0:value(day);
+      if(previous!==next) dates.set(day,(dates.get(day)||0)+previous-next);
+      previous=next;
+    }
   }
   let cumulative = 0;
   return [...dates].sort(([a],[b]) => a.localeCompare(b)).map(([date,cents]) => ({date,cents,cumulative:cumulative += cents}));
@@ -315,15 +326,15 @@ function showFinanceCredit(schedule) {
   render();
 }
 
-function renderFinanceRelease(node,steps,today,end) {
+function renderFinanceRelease(node,steps,today,end,monthly=false) {
   node.replaceChildren();
   if (!steps.length) { node.textContent = "Aucune fin sur cette période."; return; }
   if (balanceState.masked) { node.textContent = "Montants masqués."; return; }
-  const last = steps.at(-1), max = last.cumulative;
+  const last = steps.at(-1), max = Math.max(1,...steps.map(s=>s.cumulative)), min=Math.min(0,...steps.map(s=>s.cumulative));
   const duration = Math.max(1,Date.parse(end) - Date.parse(today));
   const x = date => 8 + 284 * Math.max(0,Date.parse(date)-Date.parse(today))/duration;
-  const y = cents => 105 - 90 * cents / max;
-  const path = "M 8 105 " + steps.map(step => "H " + x(step.date) + " V " + y(step.cumulative)).join(" ") + " H 292";
+  const y = cents => 105 - 90 * (cents-min) / (max-min);
+  const path = "M 8 "+y(monthly?steps[0].cumulative:0)+" " + steps.map(step => "H " + x(step.date) + " V " + y(step.cumulative)).join(" ") + " H 292";
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 300 116");
   svg.setAttribute("aria-hidden","true");
@@ -335,8 +346,9 @@ function renderFinanceRelease(node,steps,today,end) {
   list.className = "finance-list balance-release-steps";
   for (const step of steps) plannerRowFinance(list,balanceFormatDate(step.date),balanceMoney(step.cumulative) + " / mois",[]);
   node.append(list);
+  if(monthly)return;
   const annual = document.createElement("p");
-  annual.textContent = "Équivalent annuel après ces fins · " + balanceMoney(max * 12);
+  annual.textContent = "Variation annuelle du budget libre · " + balanceMoney(last.cumulative * 12);
   node.append(annual);
 }
 
@@ -359,12 +371,21 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     const next = steps[0];
     setText("finance-credits-totals",active.length + " en cours · " + balanceMoney(monthly) + " / mois");
     setText("finance-credits-open","Échéances restantes connues · " + balanceMoney(open));
-    setText("finance-credits-next",next ? "Prochaine fin · " + balanceFormatDate(budgetDateOffset(next.date,-1)) + " · " + balanceMoney(next.cents) + " / mois libérés" : "");
+    setText("finance-credits-next",next ? "Variation du budget libre · " + balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) + " / mois" : "");
     const horizons = {"12":12,"24":24,"60":60};
     const months = horizons[horizon.value];
     const end = months ? financeCreditEnd(today,months+1) : steps.at(-1)?.date || today;
     renderFinanceRelease(document.getElementById("finance-credit-release"),steps.filter(step => step.date <= end),today,end);
-    for (const {schedule, details} of filtered) {
+    const {entries,controls,moving}=creditLayout(filtered,today,render);
+    for (const entry of entries) {
+      const {schedule,details}=entry;
+      if(entry.group){
+        const node=document.createElement("li");
+        (entry.active?list:completed).append(node);
+        creditGroupCard(node,entry,today,moving,render);
+        controls(node,entry);
+        continue;
+      }
       const finished = details.closed || details.total > 0 && details.paid === details.total;
       const card = document.createElement("li"), button = document.createElement("button");
       button.type = "button";
@@ -378,7 +399,7 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
         " · " + details.remaining + " restantes" + (details.final ? " · Dernière le " + balanceFormatDate(details.final) : "") +
         (details.overdue ? " · À vérifier" : "");
       button.onclick = () => showFinanceCreditDetails(schedule);
-      card.append(button);
+      card.append(button);controls(card,entry);
       (finished ? completed : list).append(card);
     }
     if (!list.children.length) plannerRowFinance(list,"Aucun financement ouvert","",[]);
@@ -390,7 +411,7 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
   const monthly = personal.reduce((sum,{schedule}) => sum + budgetPersonal(financeCreditMonthly(schedule,today),budgetExpenseShare(schedule)),0);
   const next = financeCreditRelease(personal,today)[0];
   setText("finance-credit-shortcut",personal.length + " en cours · " + balanceMoney(monthly) + " / mois" +
-    (next ? " · Prochain gain " + balanceMoney(next.cents) + " / mois" : ""));
+    (next ? " · Variation du budget " + balanceMoney(next.cents) + " / mois" : ""));
   return items;
 }
 

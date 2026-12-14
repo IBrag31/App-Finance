@@ -1,6 +1,8 @@
 "use strict";
 
 const financeLists = {
+  finance_groupes:"groupesFinancements",
+  finance_classement:"classementFinancements",
   revenusDetail: "revenus",
   depensesDetail: "depenses",
   epargneHistorique: "epargne",
@@ -40,6 +42,19 @@ function validateFinance(data) {
       if (!Array.isArray(rows) || rows.some(row => key === "categoriesFinance"
         ? typeof row !== "string"
         : !row || typeof row !== "object" || Array.isArray(row))) throw Error("Liste invalide : " + key);
+      if (key==="finance_groupes") {
+        const ids = new Set();
+        for (const group of rows) {
+          if (!group.nom || typeof group.id!=="string" || !["commun","personnel"].includes(group.space) ||
+            !Array.isArray(group.members)) throw Error("Groupe invalide");
+          for (const id of group.members) {
+            if (typeof id!=="string" || ids.has(id)) throw Error("Association de financement invalide");
+            ids.add(id);
+          }
+        }
+      }
+      if (key==="finance_classement" && (rows.length>1 || rows.some(row=>!Array.isArray(row.order) ||
+        row.ignored!=null && !Array.isArray(row.ignored)))) throw Error("Classement invalide");
       for (const row of rows) {
         if (key === "categoriesFinance") continue;
         for (const field of ["nom", "mois", "date", "moisBudget", "categorie", "appareil", "type", "motif", "emoji", "carte", "compteId", "statut"]) {

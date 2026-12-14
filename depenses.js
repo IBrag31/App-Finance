@@ -326,7 +326,8 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
       }
       const patch = {depensesDetail:JSON.stringify(proposed)};
       if (nextRule) patch.finance_echeances = JSON.stringify(rule ? schedules.map(item => sameFinanceId(item.id,rule.id) ? nextRule : item) : [...schedules,nextRule]);
-      await financeStore.write(patch);
+      if (nextRule?.financement) Object.assign(patch,groupPatch(nextRule,new FormData(form)));
+      await financeStore.write(patch,Boolean(patch.finance_groupes && !financeStore.getItem("finance_groupes")));
       refreshApp();
       if (onSaved) onSaved(window.depensesDetail.find(item => sameFinanceId(item.id,updated.id)) || updated);
       else {

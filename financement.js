@@ -124,6 +124,7 @@ function financeCreditFields(schedule) {
     `<label>${label} <input class="modal-input" name="${name}" type="number" min="0" step="${step}" value="${escapeFinance(value)}"></label>`;
   return `<label>Type de financement <select class="modal-input" name="creditType">${Object.entries(financeCreditTypes).map(([id,label]) =>
     `<option value="${id}" ${id === (data?.type || "autre") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    ${creditGroupField(schedule)}
     ${number("creditTotal","Nombre total de mensualités",data?.nombre ?? inferred,"1")}
     ${number("creditPaid","Mensualités déjà payées à la reprise",data?.reprise?.nombre ?? 0,"1")}
     <label>Date de référence de la reprise <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(data?.reprise?.date || getDateAujourdhui())}"></label>
@@ -169,19 +170,20 @@ function editFinanceCredit(schedule) {
       fin:data.get("fin")},data);
     if (details.installments.some(row => row.paid && !budgetScheduleHasDate(updated,row.original))) throw Error("La modification retirerait une mensualité payée.");
     validateBudgetSchedule(updated);
-    await writeFinanceCredit(updated);
+    await writeFinanceCredit(updated,groupPatch(updated,data));
     return () => showFinanceCreditDetails(updated);
   });
 }
 
-function writeFinanceCredit(schedule) {
-  return financeStore.write({finance_echeances:JSON.stringify(financeSchedules().map(row => sameFinanceId(row.id,schedule.id) ? schedule : row))});
+function writeFinanceCredit(schedule,patch={}) {
+  return financeStore.write({...patch,finance_echeances:JSON.stringify(financeSchedules().map(row => sameFinanceId(row.id,schedule.id) ? schedule : row))},Boolean(patch.finance_groupes && !financeStore.getItem("finance_groupes")));
 }
 
 function openFinanceCreditCreation() {
   openModal("Ajouter un financement",'<ul id="finance-credit-source" class="finance-list"></ul>');
   const list = document.getElementById("finance-credit-source");
-  plannerRowFinance(list,"Nouvelle dépense","",[["Créer",() => openExpenseEditor(null,{financing:true})]]);
+  plannerRowFinance(list,"Créer un groupe","",[["Créer un groupe",()=>editCreditGroup()]]);
+  plannerRowFinance(list,"Ajouter un financement","",[["Créer",() => openExpenseEditor(null,{financing:true})]]);
   plannerRowFinance(list,"Paramétrage avancé","",[["Échéancier seul",() => editFinanceSchedule(null,null,"credit")]]);
   for (const row of financeExternal(window.depensesDetail).filter(item => financeBudgetReference(item) || financeDate(item) && !item.rapprochement)) {
     const rules = financeSchedules().filter(rule => sameFinanceId(rule.referenceBudgetId,row.id));

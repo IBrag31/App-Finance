@@ -193,7 +193,8 @@ content="Balance Beta">
   <header class="balance-heading"><h1 tabindex="-1">Financements</h1><button class="balance-button" type="button" onclick="showSection('calendrier')">Calendrier</button></header>
   <section class="finance-panel" aria-labelledby="finance-credits-title">
     <div class="finance-panel-heading"><h2 id="finance-credits-title"><span data-continuity-icon="credit"></span>Mes financements</h2>
-      <button class="balance-button" type="button" onclick="openFinanceCreditCreation()">Ajouter</button></div>
+      <button class="balance-button" type="button" onclick="openFinanceCreditCreation()">+ Ajouter</button></div>
+    <div class="credit-tools"><select aria-label="Classement" id="credit-sort" class="modal-input"></select><button class="balance-button" id="credit-move">Réorganiser</button></div>
     <label>Montants <select id="finance-credits-scope" class="modal-input">
       <option value="personal">Ma part</option><option value="joint">Financements communs · montant complet</option><option value="all">Tous · montant complet</option>
     </select></label>
@@ -699,6 +700,7 @@ content="Balance Beta">
 <script src="flux.js" defer></script>
 <script src="foyer.js" defer></script>
 <script src="demo.js" defer></script>
+<script src="groupes.js" defer></script>
 <script src="financement.js" defer></script>
 <script src="stockage.js" defer></script>
 <script src="sauvegarde.js" defer></script>

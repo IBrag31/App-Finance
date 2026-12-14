@@ -119,7 +119,7 @@ function mergeFinance(current, incoming) {
         }
       }
       if (row?.id != null && ids.has(String(row.id))) {
-        if (["finance_comptes", "finance_echeances", "finance_virements", "finance_foyers", "finance_participations", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
+        if (["finance_groupes","finance_classement","finance_comptes", "finance_echeances", "finance_virements", "finance_foyers", "finance_participations", "finance_rapprochements", "finance_migrations", "finance_category_icons"].includes(key)) {
           conflicts++;
           continue;
         }

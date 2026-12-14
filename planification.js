@@ -181,6 +181,7 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
     <label><input name="exceptionnelle" type="checkbox" ${selected?.exceptionnelle || defaultKind === "exceptionnelle" || budgetKind(selected || {}) === "exceptionnelle" ? "checked" : ""}> Hors budget courant (exceptionnelle)</label>
     <label>Montant habituel (€) <input class="modal-input" name="montant" type="number" min="0.01" step="0.01" required value="${escapeFinance(selected?.montant)}"></label>
     <label>Début <input class="modal-input" name="date" type="date" required value="${escapeFinance(date)}"></label>
+    <div data-credit-group>${creditGroupField(schedule)}</div>
     <label>Jour du prélèvement <input class="modal-input" name="jour" type="number" min="1" max="31" value="${schedule?.jour || ""}" placeholder="Jour de la date de début"></label>
     <label>Catégorie <select class="modal-input" name="categorie"><option value="">Sans catégorie</option>${categoryOptions}</select></label>
     <details><summary>Options supplémentaires</summary>
@@ -244,13 +245,14 @@ function editFinanceSchedule(schedule, suggestion, defaultKind = "fixe", saved) 
       patch.depensesDetail = JSON.stringify(window.depensesDetail.map(item => item === row
         ? {...item, rapprochement: budgetOccurrenceKey(updated, updated.date)} : item));
     }
-    await financeStore.write(patch);
+    if(updated.nature==="credit")Object.assign(patch,groupPatch(updated,data));
+    await financeStore.write(patch,Boolean(patch.finance_groupes&&!financeStore.getItem("finance_groupes")));
     if (saved) saved(updated);
   });
   const form = document.getElementById("finance-planner-form");
   const sync = () => { form.querySelector("[data-custom-months]").hidden = form.elements.frequence.value !== "personnalisee"; };
   form.querySelector("[data-foyer-share]").onclick = () => financeUseHouseholdShare(form.elements.compteId.value, form.elements.quotePart, form.elements.commun);
-  const syncGoal = () => { form.querySelector("[data-schedule-goal]").hidden = form.elements.nature.value !== "epargne"; };
+  const syncGoal = () => { form.querySelector("[data-credit-group]").hidden=form.elements.nature.value!=="credit"; form.querySelector("[data-schedule-goal]").hidden = form.elements.nature.value !== "epargne"; };
   form.elements.nature.addEventListener("change",syncGoal);
   syncGoal();
   form.elements.frequence.addEventListener("change", sync);

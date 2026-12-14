@@ -44,11 +44,13 @@ function editCreditGroup(group) {
   const selected=()=>new FormData(form).getAll("member").map(i=>rules[i]);
   form.onchange=()=>{
     const today=getDateAujourdhui();
+    let partial=false;
     const total=selected().reduce((sum,s)=>{
       const d=budgetCreditDetails(s,window.depensesDetail,today,financeDate);
+      if(d.remaining && financeCreditMonthly(s,today)==null)partial=true;
       return sum+(d.remaining && d.final>=today?financeCreditMonthly(s,today):0);
     },0);
-    form.querySelector("output").textContent=selected().length+" sélectionné(s) · "+balanceMoney(total)+" / mois";
+    form.querySelector("output").textContent=selected().length+" sélectionné(s) · "+balanceMoney(total)+" / mois"+(partial?" (partiel)":"");
   };
   form.onchange();
   const buttons=form.querySelectorAll("button");
@@ -98,12 +100,13 @@ function creditStats(items,today) {
   const balance=remaining.partial?null:remaining.value;
   const comparable=items.every(i=>i.schedule.financement?.dateRestant)&&balance!=null&&!principal.partial&&principal.value>0&&balance<=principal.value&&
     refs.length && refs[0]>=budgetDateOffset(today,-90)&&refs.at(-1)<=today&&refs[0]>=budgetDateOffset(refs.at(-1),-31);
+  const incomplete=active.some(i=>i.details.incomplete);
   const rates=active.map(i=>i.details.final<today?0:financeCreditMonthly(i.schedule,today));
   const subtotal=rates.reduce((a,v)=>a+(v??0),0);
   return {principal,remaining,refs,balance,progress:comparable?100*(principal.value-balance)/principal.value:null,
     end:ends[0],last:ends.length===active.length?ends.at(-1):null,active:active.length,subtotal,
     cost:rates.includes(null)?null:subtotal,part:active.reduce((a,i,n)=>a+budgetPersonal(rates[n]||0,budgetExpenseShare(i.schedule)),0),
-    open:active.reduce((a,i)=>a+i.details.openCents,0)};
+    incomplete,open:incomplete?null:active.reduce((a,i)=>a+i.details.openCents,0)};
 }
 
 function compareCredits(mode,order) {
@@ -177,9 +180,10 @@ function creditGroupCard(node,entry,today,moving,render) {
   const steps=financeCreditRelease(items,today,"all");
   const chart=document.createElement("div");
   box.insertAdjacentHTML("beforeend",`<h3>Évolution des mensualités</h3>
-    <p>Mensualités restantes · ${money(open)}${partial}</p>
+    <p>Mensualités restantes · ${open==null?"Partiel · "+money(items.reduce((v,i)=>v+i.details.openCents,0)):money(open)}</p>
     <p>Prochain changement · ${date(steps[0]?.date)}</p>`);
   box.append(chart);
+  if(entry.incomplete){chart.textContent="Courbe indisponible · périodes à compléter.";return}
   renderFinanceRelease(chart,[{date:today,cumulative:subtotal},...steps.map(s=>({...s,cumulative:subtotal-s.cumulative}))],today,steps.at(-1)?.date||today,true);
 }
 

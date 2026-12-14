@@ -53,14 +53,27 @@ function budgetCreditDetails(schedule, expenses, today, dateOf) {
   });
   const pending = installments.filter(item => !item.excluded && !item.paid).sort((a,b) => a.date.localeCompare(b.date));
   const variable=contract?.periods?.length || contract?.repay || contract?.deferEnd;
+  const incomplete=Boolean(variable && creditIncomplete(schedule));
   const total = variable ? installments.length : contract?.nombre ?? installments.length;
   const paid = installments.filter(item => item.paid).length;
-  return {installments, total, paid, closed, remaining:closed ? 0 : Math.max(0,total-paid),
+  return {installments, total, paid, closed,incomplete, remaining:closed ? 0 : Math.max(0,total-paid),
     percent:closed ? 100 : total ? Math.min(100,paid/total*100) : 0,
     final:installments.filter(item => !item.excluded).map(item => item.date).sort().at(-1),
     overdue:pending.filter(item => item.overdue).length,next:closed ? undefined : pending[0],
     nextDue:closed ? undefined : pending.find(item => item.date >= today),
     openCents:closed ? 0 : pending.reduce((total,item) => total + item.cents,0)};
+}
+
+function creditIncomplete(rule) {
+  const c=rule.financement;
+  if (!c?.periods?.length && !c?.deferEnd && !c?.repay) return false;
+  const base={...rule,financement:null};
+  for(let month=budgetMonth(rule.date);month<=budgetMonth(rule.fin);month=budgetNextMonth(month)){
+    const date=budgetOccurrenceDate(base,month);
+    if(date && creditRate(rule,date)===null)return true;
+    if(month===budgetMonth(rule.fin))break;
+  }
+  return false;
 }
 
 function financeCreditMonthly(schedule,date) {
@@ -79,6 +92,8 @@ function financeCreditRelease(items, today, scope = "personal") {
     if (scope === "joint" && !schedule.commun) continue;
     if (details.remaining===0) continue;
     const c=schedule.financement;
+    // Un intervalle sans tarif ne permet pas de chiffrer un gain.
+    if(details.incomplete)continue;
     const changes=[schedule.date,c?.repay,c?.deferEnd&&budgetDateOffset(c.deferEnd,1),
       ...Object.keys(schedule.revisions||{}),...(c?.periods||[]).flatMap(p=>[p.start,budgetDateOffset(p.end,1)])];
     const value=day=>{
@@ -145,6 +160,10 @@ function budgetInsights({accounts, projections, financings, events, posted}) {
   return insights;
 }
 
+function creditLocalDate(now=new Date()) {
+  return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+
 function financeCreditFields(schedule) {
   const data = schedule?.financement;
   const current=schedule && budgetKind(schedule)==="credit"?budgetCreditDetails(schedule,window.depensesDetail,getDateAujourdhui(),financeDate):null;
@@ -157,7 +176,7 @@ function financeCreditFields(schedule) {
     ${number("creditTotal","Nombre total de mensualités",data?.nombre ?? inferred,"1")}
     <h3>Situation actuelle</h3>
     ${number("creditPaid","Mensualités déjà payées",data?.reprise?.nombre ?? 0,"1")}
-    <label>Situation au <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(schedule ? data?.reprise?.date : getDateAujourdhui())}"></label>
+    <label>Situation au <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(schedule && budgetKind(schedule)==="credit" ? data?.reprise?.date : creditLocalDate())}"></label>
     <small>Date à laquelle ce nombre de mensualités payées était exact.</small>
     <output class="credit-preview">${current?current.remaining+" restantes · "+financeCreditPercent(current.percent):""}</output>
     <h3>Programmation</h3><div class="credit-dates"></div><output class="credit-next">${current?.nextDue?"Prochain prélèvement · "+balanceFormatDate(current.nextDue.date):""}</output>${creditPeriodForm(data)}</div>
@@ -181,7 +200,7 @@ function configureFinanceCredit(schedule,data) {
   const fin = financeCreditEnd(schedule.date,nombre,schedule.jour || Number(schedule.date.slice(8)));
   if (schedule.fin && schedule.fin !== fin) throw Error("La date de fin ne correspond pas au nombre de mensualités. Dernière mensualité calculée le " + balanceFormatDate(fin) + ".");
   const reprise = {nombre:amount("creditPaid") ?? 0,date:data.get("creditRef")};
-  if (reprise.nombre && reprise.date > getDateAujourdhui()) throw Error("Choisissez une date de reprise au plus tard aujourd’hui.");
+  if (reprise.nombre && reprise.date > creditLocalDate()) throw Error("Choisissez une date de reprise au plus tard aujourd’hui.");
   const result={...schedule,fin,financement:{...previous,periods:readCreditPeriods(data),contractStart:data.get("contractStart"),
     repay:data.get("repay"),deferEnd:data.get("deferEnd"),deferred:amount("deferred"),nombre,reprise,type:data.get("creditType"),
     organisme:data.get("creditLender").trim(),capital:amount("creditPrincipal"),restant:amount("creditBalance"),
@@ -342,7 +361,7 @@ function showFinanceCredit(schedule) {
 
 function renderFinanceRelease(node,steps,today,end,monthly=false) {
   node.replaceChildren();
-  if (!steps.length) { node.textContent = "Aucune fin sur cette période."; return; }
+  if (!steps.length) { node.textContent = "Aucune variation chiffrée sur cette période."; return; }
   if (balanceState.masked) { node.textContent = "Montants masqués."; return; }
   const last = steps.at(-1), max = Math.max(1,...steps.map(s=>s.cumulative)), min=Math.min(0,...steps.map(s=>s.cumulative));
   const duration = Math.max(1,Date.parse(end) - Date.parse(today));
@@ -384,7 +403,7 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     const steps = financeCreditRelease(filtered,today,scope.value === "joint" ? "all" : scope.value);
     const next = steps[0];
     setText("finance-credits-totals",active.length + " en cours · " + balanceMoney(monthly) + " / mois"+(active.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":""));
-    setText("finance-credits-open","Échéances restantes connues · " + balanceMoney(open));
+    setText("finance-credits-open","Échéances restantes connues · " + balanceMoney(open)+(remaining.some(i=>i.details.incomplete)?" (partiel · contrat incomplet exclu de la courbe)":""));
     setText("finance-credits-next",next ? "Variation du budget libre · " + balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) + " / mois" : "");
     const horizons = {"12":12,"24":24,"60":60};
     const months = horizons[horizon.value];
@@ -419,12 +438,18 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     if (!list.children.length) plannerRowFinance(list,"Aucun financement ouvert","",[]);
     if (!completed.children.length) plannerRowFinance(completed,"Aucun financement terminé","",[]);
   };
-  scope.onchange = horizon.onchange = render;
+  const pref=creditPrefs();
+  if (["all","joint","personal"].includes(pref.scope)) scope.value=pref.scope;
+  if (["all","12","24","60"].includes(pref.horizon)) horizon.value=pref.horizon;
+  scope.onchange = horizon.onchange = () => {
+    render();
+    saveCreditPrefs({scope:scope.value,horizon:horizon.value});
+  };
   render();
   const personal = items.filter(({details}) => !details.closed && details.remaining > 0 && details.final >= today);
   const monthly = personal.reduce((sum,{schedule}) => sum + budgetPersonal(financeCreditMonthly(schedule,today),budgetExpenseShare(schedule)),0);
   const next = financeCreditRelease(personal,today)[0];
-  setText("finance-credit-shortcut",personal.length + " en cours · " + balanceMoney(monthly) + " / mois" +
+  setText("finance-credit-shortcut",personal.length + " en cours · " + balanceMoney(monthly) + " / mois"+(personal.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":"") +
     (next ? " · Variation du budget " + balanceMoney(next.cents) + " / mois" : ""));
   return items;
 }

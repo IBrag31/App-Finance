@@ -9,7 +9,7 @@ function intelligenceCards(insights,{today,accounts,projections,financings,expen
   const cards=[...insights];
   const ignored=creditPrefs().ignored||[];
   for(const {schedule,details} of financings) {
-    if (!details.closed && details.remaining && !details.overdue && details.final>=today && details.final<=budgetDateOffset(today,90))
+    if (!details.incomplete && !details.closed && details.remaining && !details.overdue && details.final>=today && details.final<=budgetDateOffset(today,90))
       cards.push({kind:"ending",name:schedule.nom,schedule,details,date:details.final,cents:financeCreditMonthly(schedule,details.final)});
   }
   for(const row of recurringFinance(expenses.filter(e=>financeDate(e)<=today&&!e.rapprochement))) {
@@ -43,7 +43,7 @@ function renderFinanceIntelligence(insights,context) {
   list.replaceChildren();
   const cards=intelligenceCards(insights,context);
   const count=level=>cards.filter(c=>c.level===level).length;
-  const incomplete=!context.projections.size||[...context.projections.values()].some(p=>!p.forecast||p.forecast.incomplete)||
+  const incomplete=context.financings.some(i=>i.details.incomplete)||!context.projections.size||[...context.projections.values()].some(p=>!p.forecast||p.forecast.incomplete)||
     context.accounts.some(a=>a.date>context.today||a.solde==null)||cards.some(c=>c.kind==="foyer");
   document.getElementById("finance-insights-title").innerHTML=balanceIcon("bolt")+" "+count("À vérifier")+" à vérifier · "+
     count("Risque financier")+(count("Risque financier")===1?" risque financier":" risques financiers");
@@ -80,12 +80,27 @@ function simulateInsight(account,date) {
   const today=getDateAujourdhui();
   openModal("Simulation locale",'<label>Montant reçu (€)<input type="number" step=".01" min=".01" class="modal-input"></label><output></output><p>Aucun mouvement enregistré. Les participations restent inchangées.</p>');
   const input=document.querySelector("#modalContent input");
+  const source=document.createElement("select");
+  source.className="modal-input";
+  source.setAttribute("aria-label","Compte source");
+  source.add(new Option(financeJoint(account)?"Participation extérieure":"Aperçu du compte destinataire",""));
+  const accounts=financeAccounts().filter(a=>!sameFinanceId(a.id,account.id)&&a.solde!=null&&a.date<=today);
+  for(const a of accounts)source.add(new Option("Depuis "+a.nom,a.id));
+  input.parentElement.before(source);
+  const output=document.querySelector("#modalContent output");
+  source.onchange=()=>input.oninput();
   input.oninput=()=>{
     const cents=budgetCents(input.valueAsNumber);
-    if(!Number.isSafeInteger(cents)||cents<=0){input.nextElementSibling.textContent="";return}
+    if(!Number.isSafeInteger(cents)||cents<=0){output.textContent="";return}
     const result=financeProjection(account,date,financeSchedules(),window.revenusDetail,window.depensesDetail,today,null,
       [{account:account.id,date:today,cents,settled:false}]);
-    input.nextElementSibling.textContent="Solde au "+balanceFormatDate(date)+" après réception aujourd’hui · "+balanceMoney(result.forecast);
+    output.textContent=account.nom+" au "+balanceFormatDate(date)+" après réception aujourd’hui · "+balanceMoney(result.forecast);
+    const from=accounts.find(a=>sameFinanceId(a.id,source.value));
+    if(from){
+      const other=financeProjection(from,date,financeSchedules(),window.revenusDetail,window.depensesDetail,today,null,
+        [{account:from.id,date:today,cents:-cents,settled:false}]);
+      output.textContent+=" · "+from.nom+" après virement · "+balanceMoney(other.forecast)+" · minimum "+balanceMoney(other.minimum);
+    }
   };
 }
 
@@ -106,9 +121,10 @@ function openInsight(card) {
       row("Découvert autorisé · "+money(limit),cents < -limit?"Limite dépassée":"Dans la limite autorisée");
       if(f.overdraft && f.overdraft>date)row("Limite dépassée plus tard",fmt(f.overdraft));
       if(a.seuil>0)row("Seuil de sécurité · "+money(budgetCents(a.seuil)),money(budgetCents(a.seuil)-cents)+" manquants");
-      list.insertAdjacentHTML("beforebegin",riskGraph(a,f,{date,cents}));
+      if(!balanceState.masked)list.insertAdjacentHTML("beforebegin",riskGraph(a,f,{date,cents}));
     } else row("Budget libre au "+fmt(date),money(cents)+" · projection selon votre part des dépenses.");
     const flows=f.flows.filter(flow=>flow.date<=date);
+    if(financeJoint(a))row("Participations reçues depuis le solde",money(flows.filter(x=>x.participation&&x.settled&&x.cents>0).reduce((v,x)=>v+x.cents,0)));
     for(const [label,match] of [["Revenus attendus",x=>!x.internal&&x.cents>0],["Prélèvements attendus",x=>!x.internal&&x.cents<0],
       ["Virements prévus hors participations",x=>x.internal&&!x.participation],["Participations attendues",x=>x.participation&&x.cents>0],
       ["Participations à verser",x=>x.participation&&x.cents<0]])
@@ -116,11 +132,16 @@ function openInsight(card) {
     const ops=document.createElement("details");
     ops.innerHTML='<summary>Voir les opérations concernées</summary><p>Soldes de fin de journée. Ordre bancaire inconnu dans la journée.</p><ul class="finance-list"></ul>';
     list.after(ops);
+    const byDate=new Map();
+    for(const flow of flows){
+      if(!byDate.has(flow.date))byDate.set(flow.date,[]);
+      byDate.get(flow.date).push(flow);
+    }
     for(const day of f.timeline.filter(p=>p.date<=date)){
-      for(const flow of flows.filter(x=>x.date===day.date)){
+      for(const flow of byDate.get(day.date)||[]){
         const transfer=flow.entry&&financeTransfers().find(t=>t.id===flow.entry.id);
         const action=flow.row?()=>flow.income?showBalanceIncome(flow.row):showBalanceExpense(flow.row):
-          flow.event?()=>openExpenseCalendar(flow.event.date):transfer?()=>editFinanceTransfer(transfer):null;
+          flow.event?()=>{openExpenseCalendar(flow.event.date);selectBalanceAccount(String(a.id))}:transfer?()=>editFinanceTransfer(transfer):null;
         plannerRowFinance(ops.lastElementChild,flow.name||"Mouvement",money(flow.cents)+(flow.settled?" · enregistré":" · prévu"),action?[["Voir",action]]:[]);
       }
       plannerRowFinance(ops.lastElementChild,fmt(day.date),money(day.cents),[]);

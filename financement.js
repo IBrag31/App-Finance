@@ -39,7 +39,8 @@ function budgetCreditDetails(schedule, expenses, today, dateOf) {
     return {...event, number:index+1, transaction, paid, overdue:!closed && !event.excluded && !paid && event.date < today};
   });
   const pending = installments.filter(item => !item.excluded && !item.paid).sort((a,b) => a.date.localeCompare(b.date));
-  const total = contract?.nombre ?? installments.length;
+  const variable=contract?.periods?.length || contract?.repay || contract?.deferEnd;
+  const total = variable ? installments.length : contract?.nombre ?? installments.length;
   const paid = installments.filter(item => item.paid).length;
   return {installments, total, paid, closed, remaining:closed ? 0 : Math.max(0,total-paid),
     percent:closed ? 100 : total ? Math.min(100,paid/total*100) : 0,
@@ -50,6 +51,9 @@ function budgetCreditDetails(schedule, expenses, today, dateOf) {
 }
 
 function financeCreditMonthly(schedule,date) {
+  if (date<schedule.date) return 0;
+  const rate=creditRate(schedule,date);
+  if (rate!==undefined) return rate;
   const revision = Object.keys(schedule.revisions || {}).sort().findLast(day => day <= date);
   return budgetCents(revision ? schedule.revisions[revision].montant : schedule.montant);
 }
@@ -77,6 +81,7 @@ function validateFinanceCredit(schedule) {
     schedule.moisExclus?.length || schedule.mensualisation) {
     throw Error("Vérifiez la durée et la date de fin du financement. Reportez un paiement depuis l’échéancier.");
   }
+  validateCreditPeriods(schedule);
   const baseline = data.reprise;
   if (!baseline || !Number.isInteger(baseline.nombre) || baseline.nombre < 0 || baseline.nombre > data.nombre ||
     (baseline.nombre && (!validDateFinance(baseline.date) ||
@@ -122,12 +127,16 @@ function financeCreditFields(schedule) {
     ? budgetCreditDetails(schedule,[],getDateAujourdhui(),financeDate).total : "";
   const number = (name,label,value,step = ".01") =>
     `<label>${label} <input class="modal-input" name="${name}" type="number" min="0" step="${step}" value="${escapeFinance(value)}"></label>`;
-  return `<label>Type de financement <select class="modal-input" name="creditType">${Object.entries(financeCreditTypes).map(([id,label]) =>
+  return `<div oninput="creditProgressPreview(this.closest('form'))"><h3>Financement</h3><label>Type de financement <select class="modal-input" name="creditType">${Object.entries(financeCreditTypes).map(([id,label]) =>
     `<option value="${id}" ${id === (data?.type || "autre") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     ${creditGroupField(schedule)}
     ${number("creditTotal","Nombre total de mensualités",data?.nombre ?? inferred,"1")}
-    ${number("creditPaid","Mensualités déjà payées à la reprise",data?.reprise?.nombre ?? 0,"1")}
-    <label>Date de référence de la reprise <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(data?.reprise?.date || getDateAujourdhui())}"></label>
+    <h3>Situation actuelle</h3>
+    ${number("creditPaid","Mensualités déjà payées",data?.reprise?.nombre ?? 0,"1")}
+    <label>Situation au <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(schedule ? data?.reprise?.date : getDateAujourdhui())}"></label>
+    <small>Date à laquelle ce nombre de mensualités payées était exact.</small>
+    <output class="credit-preview">${inferred?inferred-(data?.reprise?.nombre||0)+" restantes":""}</output>
+    <h3>Programmation</h3>${creditPeriodForm(data)}</div>
     <details><summary>Détails du contrat</summary>
       <label>Organisme prêteur <input class="modal-input" maxlength="120" name="creditLender" value="${escapeFinance(data?.organisme)}"></label>
       ${number("creditPrincipal","Capital initial (€)",data?.capital)}
@@ -149,10 +158,21 @@ function configureFinanceCredit(schedule,data) {
   if (schedule.fin && schedule.fin !== fin) throw Error("La date de fin ne correspond pas au nombre de mensualités. Dernière mensualité calculée le " + balanceFormatDate(fin) + ".");
   const reprise = {nombre:amount("creditPaid") ?? 0,date:data.get("creditRef")};
   if (reprise.nombre && reprise.date > getDateAujourdhui()) throw Error("Choisissez une date de reprise au plus tard aujourd’hui.");
-  return {...schedule,fin,financement:{...previous,nombre,reprise,type:data.get("creditType"),
+  const result={...schedule,fin,financement:{...previous,periods:readCreditPeriods(data),contractStart:data.get("contractStart"),
+    repay:data.get("repay"),deferEnd:data.get("deferEnd"),deferred:amount("deferred"),nombre,reprise,type:data.get("creditType"),
     organisme:data.get("creditLender").trim(),capital:amount("creditPrincipal"),restant:amount("creditBalance"),
     dateRestant:data.get("creditBalanceDate"),taux:amount("creditInterest"),taeg:amount("creditAPR"),
     assurance:amount("creditInsurance"),derniere:amount("creditLast"),notes:data.get("creditNotes").trim()}};
+  const old=financeSchedules().find(s=>sameFinanceId(s.id,schedule.id));
+  if (old && budgetKind(old)==="credit") {
+    const details=budgetCreditDetails(old,window.depensesDetail,getDateAujourdhui(),financeDate);
+    for (const event of details.installments.filter(e=>e.paid)) {
+      if (!budgetScheduleHasDate(result,event.original)) throw Error("Une mensualité payée serait supprimée.");
+      if (creditRate(old,event.original)!==creditRate(result,event.original))
+        result.exceptions={...result.exceptions,[event.original]:{...old.exceptions?.[event.original],date:event.date,montant:event.cents/100,confirmee:true}};
+    }
+  }
+  return result;
 }
 
 function editFinanceCredit(schedule) {
@@ -391,3 +411,65 @@ function renderFinanceIntelligence(insights) {
     list.lastElementChild.dataset.insight = insight.kind;
   }
 }
+
+function creditPeriodFields(p={}) {
+  const input=(key,title,type="date")=>`<label>${title}<input class="modal-input" type="${type}" name="period_${key}" value="${escapeFinance(p[key])}" ${type==="number"?'min="0" step="'+(key==="count"?"1":".01")+'"':""}></label>`;
+  return `<fieldset><legend>Palier</legend>${input("start","Début")}${input("end","Fin incluse")}
+    ${input("count","Nombre de mois (ou fin)","number")}${input("amount","Mensualité hors assurance","number")}
+    ${input("insurance","Assurance en plus","number")}${input("note","Commentaire","text")}
+    <button class="balance-button" type="button" onclick="this.parentElement.remove()">Retirer</button></fieldset>`;
+}
+
+function creditPeriodForm(c) {
+  return `<details><summary>Différé ou paliers</summary>
+    <label>Début du contrat<input class="modal-input" type="date" name="contractStart" value="${escapeFinance(c?.contractStart)}"></label>
+    <label>Fin du différé incluse<input class="modal-input" type="date" name="deferEnd" value="${escapeFinance(c?.deferEnd)}"></label>
+    <label>Premier remboursement<input class="modal-input" type="date" name="repay" value="${escapeFinance(c?.repay)}"></label>
+    <label>Mensualité pendant le différé, assurance incluse<input class="modal-input" type="number" step=".01" min="0" name="deferred" value="${escapeFinance(c?.deferred)}"></label>
+    <small>La mensualité principale s’applique après le différé. Pour un contrat à paliers, indiquez chaque période après le différé. Les intervalles vides ne génèrent aucun débit. Le nombre total couvre les mois du premier au dernier prélèvement, différé inclus.</small>
+    ${(c?.periods||[]).map(creditPeriodFields).join("")}
+    <button type="button" class="balance-button" onclick="this.insertAdjacentHTML('beforebegin',creditPeriodFields())">Ajouter un palier</button></details>`;
+}
+
+function readCreditPeriods(data) {
+  const value=(key,i)=>data.getAll("period_"+key)[i];
+  return data.getAll("period_start").map((start,i)=>{
+    const count=Number(value("count",i)), amount=value("amount",i);
+    if (!validDateFinance(start) || amount==="" || (!count && !value("end",i))) throw Error("Complétez le palier.");
+    const end=value("end",i)||monthControlsFinance(financeCreditEnd(start,count).slice(0,7)).end;
+    if (count && budgetMonth(financeCreditEnd(start,count))!==budgetMonth(end)) throw Error("Durée du palier incohérente.");
+    return {start,end,count:count||null,amount:Number(amount),insurance:Number(value("insurance",i)),note:value("note",i)};
+  }).sort((a,b)=>a.start.localeCompare(b.start));
+}
+
+function validateCreditPeriods(rule) {
+  const c=rule.financement;
+  const amount=v=>Number.isFinite(v)&&v>=0;
+  if ([c.contractStart,c.deferEnd,c.repay].some(d=>d&&!validDateFinance(d)) || c.contractStart>rule.date ||
+    c.deferEnd>=rule.fin || c.repay>rule.fin || c.repay && c.deferEnd && c.repay<=c.deferEnd ||
+    c.deferred!=null && (!amount(c.deferred)||!c.deferEnd&&!c.repay)) throw Error("Vérifiez les dates et le montant du différé.");
+  let previous=c.deferEnd;
+  for (const p of c.periods||[]) {
+    if (!validDateFinance(p.start)||!validDateFinance(p.end)||p.start>p.end||p.start<=previous||
+      p.start<c.repay || budgetMonth(p.start)<budgetMonth(rule.date)||budgetMonth(p.end)>budgetMonth(rule.fin)||
+      !amount(p.amount)||!amount(p.insurance)) throw Error("Paliers hors contrat, invalides ou superposés.");
+    previous=p.end;
+  }
+}
+
+// undefined : tarif ordinaire. null : aucun prélèvement renseigné.
+function creditRate(rule,date) {
+  const c=rule.financement;
+  if (!c) return;
+  if (date<=c.deferEnd || date<c.repay) return c.deferred==null?null:budgetCents(c.deferred);
+  if (!c.periods?.length) return;
+  const p=c.periods.find(p=>p.start<=date && date<=p.end);
+  return p?budgetCents(p.amount)+budgetCents(p.insurance):null;
+}
+
+function creditProgressPreview(form) {
+  const total=Number(form.elements.creditTotal.value), paid=Number(form.elements.creditPaid.value);
+  const out=form.querySelector(".credit-preview");
+  out.textContent=total>0&&paid<=total? (total-paid)+" restantes · "+financeCreditPercent(100*paid/total):"";
+}
+

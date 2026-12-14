@@ -45,7 +45,8 @@ function budgetOccurrenceDate(schedule, month) {
   const day = schedule.jour || Number(schedule.date.slice(8));
   const date = month + "-" + String(Math.min(lastDay.getUTCDate(), day)).padStart(2, "0");
   if (date < schedule.date || (schedule.fin && date > schedule.fin)) return null;
-  return date;
+  const rate=creditRate(schedule,date);
+  return rate===null || rate===0 ? null : date;
 }
 
 function budgetScheduleHasDate(schedule, date) {
@@ -135,9 +136,9 @@ function budgetOccurrences(schedules, from, to, history, label) {
       const cents = adjustment ? (adjustmentAmount == null ? null : budgetCents(adjustmentAmount))
         : override?.montant != null ? budgetCents(override.montant)
         : schedule.financement?.derniere != null && original === schedule.fin ? budgetCents(schedule.financement.derniere)
-        : revision ? budgetCents(revision.montant)
+        : creditRate(schedule,original) ?? (revision ? budgetCents(revision.montant)
         : !confirmed && schedule.estimation === "historique"
-          ? budgetEstimate({...schedule, compteId}, date, history, label) : budgetCents(schedule.montant);
+          ? budgetEstimate({...schedule, compteId}, date, history, label) : budgetCents(schedule.montant));
       events.push({schedule, compteId, original, date, nature, cents, key: budgetOccurrenceKey(schedule, original),
         regularisation: Boolean(adjustment), personal: cents == null ? null : budgetPersonal(cents, schedule.quotePart), excluded: Boolean(override?.exclue),
         status: confirmed ? "confirmé" : "estimé"});

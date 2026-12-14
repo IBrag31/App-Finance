@@ -213,9 +213,9 @@ content="Balance Beta">
   <header class="balance-heading"><h1 tabindex="-1">Balance Intelligence</h1></header>
   <div class="finance-planner">      <section class="finance-panel" aria-labelledby="finance-insights-title">
         <h2 id="finance-insights-title">Alertes et récurrences</h2>
-        <ul class="finance-list" id="finance-insights"></ul>
+        <p id="insight-state"></p><ul class="finance-list" id="finance-insights"></ul>
       <div aria-labelledby="finance-recurring-title">
-        <h3 id="finance-recurring-title">Dépenses récurrentes</h3>
+        <h3 id="finance-recurring-title" hidden>Dépenses récurrentes</h3>
         <ul class="finance-list" id="finance-recurring"></ul>
       </div>
       </section></div>
@@ -700,6 +700,7 @@ content="Balance Beta">
 <script src="flux.js" defer></script>
 <script src="foyer.js" defer></script>
 <script src="demo.js" defer></script>
+<script src="intelligence.js" defer></script>
 <script src="groupes.js" defer></script>
 <script src="financement.js" defer></script>
 <script src="stockage.js" defer></script>

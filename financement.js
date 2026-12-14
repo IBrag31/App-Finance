@@ -116,18 +116,18 @@ function budgetInsights({accounts, projections, financings, events, posted}) {
   for (const account of accounts) {
     const projection = projections.get(String(account.id));
     if (!projection) continue;
-    if (projection.risk) insights.push({kind: "overdraft", name: account.nom, date: projection.risk});
-    if (projection.monthly?.free < 0) insights.push({kind: "budget", name: account.nom, cents: projection.monthly.free});
+    if (projection.risk) insights.push({kind: "overdraft", account,forecast:projection.forecast,cents:projection.negative?.cents,name: account.nom, date: projection.risk});
+    if (projection.monthly?.free < 0) insights.push({kind: "budget", account,forecast:projection.monthly,date:projection.end,name: account.nom, cents: projection.monthly.free});
   }
   for (const {schedule, details} of financings) {
-    if (details.overdue) insights.push({kind: "installments", name: schedule.nom, count: details.overdue});
+    if (details.overdue) insights.push({kind: "installments", schedule,details,date:details.next?.date,cents:details.next?.cents,name: schedule.nom, count: details.overdue});
   }
   for (const event of events) {
     if (event.nature !== "variable") continue;
     const transaction = posted.get(event.key);
     if (!transaction) continue;
     const difference = budgetCents(transaction.montant) - event.cents;
-    if (difference > 0) insights.push({kind: "variance", name: event.schedule.nom, cents: difference});
+    if (difference > 0) insights.push({kind: "variance", event,transaction,date:event.date,name: event.schedule.nom, cents: difference});
   }
   return insights;
 }
@@ -415,23 +415,6 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
   return items;
 }
 
-function renderFinanceIntelligence(insights) {
-  const list = document.getElementById("finance-insights");
-  list.replaceChildren();
-  const money = cents => euro(cents / 100);
-  if (!insights.length) plannerRowFinance(list, "Aucune alerte calculée", "", []);
-  for (const insight of insights) {
-    const details = {
-      foyer: () => insight.message,
-      overdraft: () => "Risque de découvert le " + balanceFormatDate(insight.date),
-      budget: () => "Budget libre du mois négatif de " + money(-insight.cents),
-      installments: () => insight.count + " échéance(s) passée(s) à vérifier dans Crédits & Financements",
-      variance: () => "Débit supérieur à la prévision de " + money(insight.cents)
-    };
-    plannerRowFinance(list, insight.name, details[insight.kind](), []);
-    list.lastElementChild.dataset.insight = insight.kind;
-  }
-}
 
 function creditPeriodFields(p={}) {
   const input=(key,title,type="date")=>`<label>${title}<input class="modal-input" type="${type}" name="period_${key}" value="${escapeFinance(p[key])}" ${type==="number"?'min="0" step="'+(key==="count"?"1":".01")+'"':""}></label>`;

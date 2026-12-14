@@ -695,3 +695,14 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 .credit-group svg:not(.balance-category-icon) path {fill:none;stroke:#D4B77D;stroke-width:2}
 .credit-tools button,.credit-group button,#finance-insights button {min-height:44px}
 
+
+#finance-insights li {padding:0}
+#finance-insights button {width:100%;display:flex;align-items:center;gap:.8rem;text-align:left;border-left:3px solid #D4B77D;padding:.85rem;white-space:normal}
+#finance-insights [data-level="Risque financier"] button {border-left-color:#df827a}
+#finance-insights :is([data-level="Information"],[data-level="Suggestion"]) button {border-left-color:#C5F5DB}
+#finance-insights button span {flex:1}
+#finance-insights :is(strong,small) {display:block}
+#balance-insight-summary button {margin:.3rem;min-height:44px}
+#insight-detail li {flex-wrap:wrap}
+#modalContent > svg[role="img"] {display:block;width:100%;max-height:12rem}
+

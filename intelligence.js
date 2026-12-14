@@ -1,0 +1,177 @@
+"use strict";
+
+function firstNegative(forecast,today) {
+  const opening=forecast.timeline.findLast(day=>day.date<=today)?.cents??forecast.opening;
+  return opening<0?{date:today,cents:opening}:forecast.timeline.find(day=>day.date>today && day.cents<0);
+}
+
+function intelligenceCards(insights,{today,accounts,projections,financings,expenses,schedules}) {
+  const cards=[...insights];
+  const ignored=creditPrefs().ignored||[];
+  for(const {schedule,details} of financings) {
+    if (!details.closed && details.remaining && !details.overdue && details.final>=today && details.final<=budgetDateOffset(today,90))
+      cards.push({kind:"ending",name:schedule.nom,schedule,details,date:details.final,cents:financeCreditMonthly(schedule,details.final)});
+  }
+  for(const row of recurringFinance(expenses.filter(e=>financeDate(e)<=today&&!e.rapprochement))) {
+    const key=JSON.stringify([row.compteId,financeLabel(row.nom),budgetCents(row.montant)]);
+    if(ignored.includes(key)||schedules.some(s=>!balanceRecurringEnded(s)&& !budgetIncome(budgetKind(s)) &&
+      budgetFrequency(s)!=="ponctuelle" && (String(s.compteId||"")===String(row.compteId||"")||
+      Object.values(s.affectations||{}).includes(row.compteId)) && financeLabel(s.nom)===financeLabel(row.nom))) continue;
+    cards.push({kind:"repeat",key,name:row.nom,row,date:row.posted,cents:budgetCents(row.montant)});
+  }
+  const month=today.slice(0,7), limit=budgetCents(Number(financeStore.getItem("objectifDepenses")||0));
+  if(limit>0){
+    const rows=balanceExpenseRows({month}).filter(r=>!financeExpenseExceptional(r));
+    const total=balanceExpenseTotal(rows);
+    if(total>limit) cards.push({kind:"limit",name:"Dépenses courantes",date:today,cents:total-limit,limit,total,rows});
+  }
+  for(const card of cards){
+    const {schedule,event,row,kind}=card;
+    const id=event?.compteId??schedule?.compteId??row?.compteId;
+    card.account??=accounts.find(a=>sameFinanceId(a.id,id));
+    card.id=JSON.stringify([kind,card.source,card.key||event?.key||schedule?.id||card.account?.id,card.date]);
+    card.title={overdraft:"Risque de découvert",budget:"Budget libre négatif",limit:"Plafond mensuel dépassé",
+      installments:card.count+" échéance(s) passée(s) à vérifier",variance:"Débit supérieur à la prévision",
+      foyer:card.message,repeat:"Dépense mensuelle probable",ending:"Dernière mensualité prévue"}[kind];
+    card.level=({overdraft:"Risque financier",repeat:"Suggestion",ending:"Information"})[kind]||"À vérifier";
+  }
+  return cards;
+}
+
+function renderFinanceIntelligence(insights,context) {
+  const list=document.getElementById("finance-insights");
+  list.replaceChildren();
+  const cards=intelligenceCards(insights,context);
+  const count=level=>cards.filter(c=>c.level===level).length;
+  const incomplete=!context.projections.size||[...context.projections.values()].some(p=>!p.forecast||p.forecast.incomplete)||
+    context.accounts.some(a=>a.date>context.today||a.solde==null)||cards.some(c=>c.kind==="foyer");
+  document.getElementById("finance-insights-title").innerHTML=balanceIcon("bolt")+" "+count("À vérifier")+" à vérifier · "+
+    count("Risque financier")+" risques financiers";
+  document.getElementById("insight-state").textContent=incomplete?"Prévisions incomplètes · vérifiez les soldes et les échéances.":"Prévisions calculées sur les opérations connues.";
+  for(const card of cards) {
+    const li=document.createElement("li");li.dataset.insight=card.kind;li.dataset.level=card.level;
+    const button=creditAction(li,"",()=>openInsight(card));
+    button.innerHTML=balanceIcon(card.schedule?"credit":card.account?"bank":"bolt")+
+      `<span><small>${card.level}</small><strong>${escapeFinance(card.name)}</strong>${escapeFinance(card.title)}
+      <small>${[card.date&&balanceFormatDate(card.date),card.cents!=null&&balanceMoney(card.cents)].filter(Boolean).join(" · ")}</small></span>›`;
+    list.append(li);
+  }
+  const history=new Set(context.expenses.map(r=>financeDate(r)?.slice(0,7)).filter(Boolean));
+  if(!count("Suggestion")) plannerRowFinance(document.getElementById("finance-recurring"),
+    history.size<3?"Historique insuffisant":"Aucune nouvelle suggestion","La détection demande trois mois consécutifs de débits identiques sur le même compte.",[]);
+  if(!cards.length)plannerRowFinance(list,"Aucune alerte calculée","",[]);
+}
+
+function riskGraph(account,forecast,day) {
+  const points=[{date:account.date,cents:forecast.opening},...forecast.timeline.filter(d=>d.date<=day.date),day];
+  const threshold=budgetCents(account.seuil||0);
+  const low=Math.min(...points.map(p=>p.cents)), high=Math.max(threshold,...points.map(p=>p.cents));
+  const x=d=>6+288*(Date.parse(d)-Date.parse(account.date))/Math.max(1,Date.parse(day.date)-Date.parse(account.date));
+  const y=v=>109-100*(v-low)/Math.max(1,high-low);
+  return `<svg viewBox="0 0 300 120" role="img" aria-label="Solde prévu au ${balanceFormatDate(day.date)}">
+    <rect x="4" y="${y(0)}" width="292" height="${115-y(0)}" fill="#df827a" opacity=".23"/>
+    <path d="M4 ${y(0)}H296" stroke="currentColor"/>
+    ${threshold?`<path d="M4 ${y(threshold)}H296" stroke="currentColor" stroke-dasharray="4 4"/>`:""}
+    <path fill="none" stroke="#D4B77D" stroke-width="2" d="M6 ${y(points[0].cents)} ${points.map(p=>"H"+x(p.date)+"V"+y(p.cents)).join(" ")}"/>
+    <circle cx="${x(day.date)}" cy="${y(day.cents)}" r="4" fill="#df827a"/></svg>`;
+}
+
+function simulateInsight(account,date) {
+  const today=getDateAujourdhui();
+  openModal("Simulation locale",'<label>Montant reçu (€)<input type="number" step=".01" min=".01" class="modal-input"></label><output></output><p>Aucun mouvement enregistré. Les participations restent inchangées.</p>');
+  const input=document.querySelector("#modalContent input");
+  input.oninput=()=>{
+    const cents=budgetCents(input.valueAsNumber);
+    if(!Number.isSafeInteger(cents)||cents<=0){input.nextElementSibling.textContent="";return}
+    const result=financeProjection(account,date,financeSchedules(),window.revenusDetail,window.depensesDetail,today,null,
+      [{account:account.id,date:today,cents,settled:false}]);
+    input.nextElementSibling.textContent="Solde au "+balanceFormatDate(date)+" après réception aujourd’hui · "+balanceMoney(result.forecast);
+  };
+}
+
+function openInsight(card) {
+  const {kind,account:a,schedule:s,details:d,forecast:f,date,cents,event,transaction}=card;
+  const money=balanceMoney,fmt=balanceFormatDate;
+  openModal(card.name,'<h3 id="insight-title"></h3><ul class="finance-list" id="insight-detail"></ul>');
+  document.querySelector("#insight-title").textContent=card.title;
+  const list=document.querySelector("#insight-detail");
+  const row=(title,value,actions=[])=>plannerRowFinance(list,title,value,actions);
+  const back=()=>{closeModal();showSection("intelligence")};
+  if(kind==="overdraft"||kind==="budget"){
+    row("Solde renseigné · "+fmt(a.date),money(f.opening));
+    if(f.incomplete) row("Prévision partielle","Des montants restent à préciser.");
+    if(kind==="overdraft"){
+      const limit=budgetCents(a.decouvert||0);
+      row("Premier solde négatif prévu · "+fmt(date),money(cents)+" · "+money(-cents)+" pour revenir à zéro");
+      row("Découvert autorisé · "+money(limit),cents < -limit?"Limite dépassée":"Dans la limite autorisée");
+      if(f.overdraft && f.overdraft>date)row("Limite dépassée plus tard",fmt(f.overdraft));
+      if(a.seuil>0)row("Seuil de sécurité · "+money(budgetCents(a.seuil)),money(budgetCents(a.seuil)-cents)+" manquants");
+      list.insertAdjacentHTML("beforebegin",riskGraph(a,f,{date,cents}));
+    } else row("Budget libre au "+fmt(date),money(cents)+" · projection selon votre part des dépenses.");
+    const flows=f.flows.filter(flow=>flow.date<=date);
+    for(const [label,match] of [["Revenus attendus",x=>!x.internal&&x.cents>0],["Prélèvements attendus",x=>!x.internal&&x.cents<0],
+      ["Virements prévus hors participations",x=>x.internal&&!x.participation],["Participations attendues",x=>x.participation&&x.cents>0],
+      ["Participations à verser",x=>x.participation&&x.cents<0]])
+      row(label,money(flows.filter(x=>!x.settled&&match(x)).reduce((v,x)=>v+x.cents,0)));
+    const ops=document.createElement("details");
+    ops.innerHTML='<summary>Voir les opérations concernées</summary><p>Soldes de fin de journée. Ordre bancaire inconnu dans la journée.</p><ul class="finance-list"></ul>';
+    list.after(ops);
+    for(const day of f.timeline.filter(p=>p.date<=date)){
+      for(const flow of flows.filter(x=>x.date===day.date)){
+        const transfer=flow.entry&&financeTransfers().find(t=>t.id===flow.entry.id);
+        const action=flow.row?()=>flow.income?showBalanceIncome(flow.row):showBalanceExpense(flow.row):
+          flow.event?()=>openExpenseCalendar(flow.event.date):transfer?()=>editFinanceTransfer(transfer):null;
+        plannerRowFinance(ops.lastElementChild,flow.name||"Mouvement",money(flow.cents)+(flow.settled?" · enregistré":" · prévu"),action?[["Voir",action]]:[]);
+      }
+      plannerRowFinance(ops.lastElementChild,fmt(day.date),money(day.cents),[]);
+    }
+    row("Prévisions",fmt(date),[["Voir les prévisions",()=>{closeModal();selectBalanceAccount(String(a.id));showSection("resume");document.querySelector("#balance-chart").scrollIntoView()}],
+      ["Calendrier",()=>{openExpenseCalendar(date);selectBalanceAccount(String(a.id))}],
+      [financeJoint(a)?"Simuler une participation supplémentaire":"Simuler un virement interne",()=>simulateInsight(a,date)]]);
+  }
+  if(kind==="installments"||kind==="ending"){
+    const ref=s.financement?.reprise;
+    row("Situation déclarée",ref?.date?ref.nombre+" payées au "+fmt(ref.date):"Non renseignée",
+      [["Voir le financement",()=>showFinanceCreditDetails(s)],["Échéancier",()=>showFinanceCredit(s)],["Vérifier la situation",()=>editFinanceCredit(s)]]);
+    if(kind==="ending") row("Fin prévue le "+fmt(date),d.remaining+" restantes · "+money(cents)+" / mois libérés · ma part "+money(budgetPersonal(cents,budgetExpenseShare(s)))+" · clôture non confirmée");
+    for(const item of d.installments.filter(i=>i.overdue)){
+      const bank=financeAccounts().find(b=>sameFinanceId(b.id,item.compteId));
+      row(fmt(item.date)+" · "+money(item.cents), (bank?.nom||"Compte inconnu")+" · paiement non confirmé, sans preuve d’impayé",
+        [["Associer une dépense",()=>showFinanceReconciliation(s,item.date,item.original,item.cents)],
+         ["Déjà payé · sans débit",()=>confirmFinanceCreditPayment(s,item)],["Corriger",()=>editFinanceOccurrence(item)]]);
+    }
+  }
+  if(kind==="variance")row(fmt(date),money(event.cents)+" prévus · "+money(budgetCents(transaction.montant))+" débités",
+    [["Voir la dépense",()=>showBalanceExpense(transaction)]]);
+  if(kind==="foyer"){
+    if(card.transfer)row("Participation attendue",fmt(date)+" · "+money(cents),[["Vérifier",()=>editFinanceContributionOccurrence(a,card)]]);
+    else if(s)row("Affectation manquante","La prévision par compte est incomplète.",[["Vérifier",()=>editFinanceSchedule(s)]]);
+    else row("Prévision incertaine",card.source==="old"?"Aucun contrôle récent depuis plus de 90 jours.":"Solde absent ou daté dans le futur.");
+  }
+  if(kind==="repeat"){
+    row(card.row.observations.length+" opérations similaires",money(cents)+" par mois estimés",[
+      ["Programmer cette dépense",()=>editFinanceSchedule(null,card.row)],["Ignorer",async()=>{
+        await saveCreditPrefs({ignored:[...(creditPrefs().ignored||[]),card.key]});closeModal();refreshApp();
+      }]]);
+    for(const item of card.row.observations)row(fmt(item.posted),money(budgetCents(item.montant)),[["Voir",()=>showBalanceExpense(item)]]);
+  }
+  if(kind==="limit"){
+    row("Objectif · "+money(card.limit),money(card.total)+" hors exceptionnelles · dépassement "+money(cents));
+    const categories=new Map();
+    for(const item of card.rows){
+      const key=item.categorie||"Autre";
+      categories.set(key,(categories.get(key)||0)+balanceExpenseTotal([item]));
+    }
+    for(const [name,value] of [...categories].sort((a,b)=>b[1]-a[1]))row(name,money(value));
+    for(const item of card.rows)row(item.nom,money(balanceExpenseTotal([item])),[["Voir",()=>showBalanceExpense(item)]]);
+  }
+  if(a){
+    const joint=financeJoint(a);
+    const focus=id=>{showFinanceJoint(a);document.getElementById(id)?.scrollIntoView()};
+    row(a.nom,a.solde==null?"Solde inconnu":money(budgetCents(a.solde))+" au "+fmt(a.date),[
+      [joint?"Compte commun":"Voir le compte",()=>joint?showFinanceJoint(a):[...document.querySelectorAll(".balance-bank-card")].find(el=>el.dataset.account===String(a.id))?.querySelector("button").click()],
+      ["Vérifier le solde",()=>a.solde==null?editFinanceAccount(a):showFinanceStatement(a)],
+      ...(joint?[["Participations",()=>focus("joint-contributions")],["Prélèvements",()=>focus("joint-charges")]]:[])]);
+  }
+  creditAction(document.querySelector("#modalContent"),"Retour à Balance Intelligence",back);
+}

@@ -143,6 +143,11 @@ function renderBalanceSummary() {
   document.getElementById("balance-insight-summary").textContent = alertCount
     ? new Intl.NumberFormat("fr-FR").format(alertCount) + (alertCount === 1 ? " alerte à examiner" : " alertes à examiner")
     : "Aucune alerte calculée.";
+  const summary=document.getElementById("balance-insight-summary");
+  for(const button of [...document.querySelectorAll("#finance-insights [data-insight] button")].slice(0,2)){
+    creditAction(summary,button.querySelector("strong").textContent+" ›",button.onclick);
+  }
+  if(!alertCount) summary.textContent+=" "+document.getElementById("insight-state").textContent;
 }
 
 const balanceCalendar = {week: "", weekDay: "", month: "", monthDay: "", allWeek: false};

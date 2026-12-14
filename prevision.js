@@ -178,7 +178,7 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
   for (const entry of actual) {
     if (entry.date <= account.date || entry.date > through) continue;
     const sign = entry.income ? 1 : -1;
-    flows.push({date: entry.date, cents: sign * entry.cents, personal: sign * entry.personal,
+    flows.push({row:entry.row,name:entry.name,income:entry.income,date: entry.date, cents: sign * entry.cents, personal: sign * entry.personal,
       settled: entry.date <= current, kind: occurrenceKinds.get(entry.link) || entry.row.type});
     if (entry.date <= current) real += sign * entry.cents;
   }
@@ -199,13 +199,13 @@ function budgetForecast({account, schedules, credits, expenses, goals = [], asOf
       }
     }
     const date = event.date < current ? current : event.date;
-    flows.push({date, cents: sign * cents, personal: sign * budgetPersonal(cents, event.schedule.quotePart), kind: event.nature});
+    flows.push({event,name:event.schedule.nom,date, cents: sign * cents, personal: sign * budgetPersonal(cents, event.schedule.quotePart), kind: event.nature});
   }
   for (const entry of ledger) {
     if (!belongs(entry.account) || entry.date > through || ((entry.settled || entry.participation) && entry.date <= account.date)) continue;
     const settled = entry.settled && entry.date <= current;
     const date = settled ? entry.date : [entry.date, account.date, current].sort().at(-1);
-    flows.push({date, cents: entry.cents, personal: entry.cents, internal: true, participation: entry.participation, destination: entry.destination, settled});
+    flows.push({entry,name:entry.name,date, cents: entry.cents, personal: entry.cents, internal: true, participation: entry.participation, destination: entry.destination, settled});
     if (settled) real += entry.cents;
   }
   if (scenario && scenario.date > account.date && scenario.date <= through) {

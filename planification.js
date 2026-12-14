@@ -63,7 +63,7 @@ function recurringFinance(expenses) {
     const latest = ordered[0];
     const [year, month] = latest.posted.split("-").map(Number);
     const expected = offset => new Date(Date.UTC(year, month - 1 - offset, 1)).toISOString().slice(0, 7);
-    if (ordered[1].posted.startsWith(expected(1)) && ordered[2].posted.startsWith(expected(2))) recurring.push(latest);
+    if (ordered[1].posted.startsWith(expected(1)) && ordered[2].posted.startsWith(expected(2))) recurring.push({...latest,observations:ordered});
   }
   return recurring;
 }
@@ -621,12 +621,15 @@ function renderFinancePlanner() {
     const cycle = budgetSalaryCycle(schedules, account.id, anchor, credits, financeDate);
     const cycleResult = cycle && project(cycle.end);
     const money = cents => euro(cents / 100);
-    const risk = monthly?.overdraft || cycleResult?.overdraft || annual?.overdraft;
-    const nearRisk = project(budgetDateOffset(today, balanceState.horizon))?.overdraft;
-    if (balanceCurrentAccount(account) || financeJoint(account)) projections.set(String(account.id), {monthly, risk: nearRisk || risk});
+    const forecast=project([accountMonthEnd,end,month.slice(0,4)+"-12-31",cycle?.end||"",budgetDateOffset(today,balanceState.horizon)].sort().at(-1));
+    const negative=forecast && account.date<=today && firstNegative(forecast,today);
+    const risk=forecast?.overdraft, nearRisk=negative?.date;
+    if (balanceCurrentAccount(account) || financeJoint(account)) projections.set(String(account.id),
+      {monthly:project(accountMonthEnd),end:accountMonthEnd,forecast,negative,risk:nearRisk});
     const current = project(today);
     const card = document.createElement("li");
     card.className = "balance-bank-card";
+    card.dataset.account=account.id;
     const display = end === accountMonthEnd ? monthly : project(accountMonthEnd);
     const joint = financeJoint(account);
     const rate = account.lep && lepLatestRate(account.lep,today);
@@ -677,16 +680,10 @@ function renderFinancePlanner() {
   const financings = renderFinanceCredits(schedules, accounts, expenses, today);
   const completed = new Map([...posted].filter(([, row]) => financeDate(row) && financeDate(row) <= today));
   const insights = budgetInsights({accounts: accounts.filter(account => balanceCurrentAccount(account) || financeJoint(account)),
-    projections, financings, events, posted: completed}).filter(insight => insight.kind !== "budget" || !accounts.some(account => financeJoint(account) && account.nom === insight.name));
+    projections, financings, events, posted: completed}).filter(insight => insight.kind !== "budget" || !accounts.some(account => financeJoint(account) && account.id === insight.account.id));
   renderFinanceIntelligence([...insights, ...financeJointAlerts(accounts, today, monthControlsFinance(today.slice(0, 7)).end)
-    .map(alert => ({...alert, kind: "foyer"}))]);
+    .map(alert => ({...alert, kind: "foyer"}))],{today,accounts,projections,financings,expenses,schedules});
   renderBalanceMonthly();
-  const recurring = recurringFinance(expenses);
-  if (!recurring.length) plannerRowFinance(repeats, "Aucun motif sur trois mois consécutifs", "", []);
-  for (const row of recurring) {
-    plannerRowFinance(repeats, row.nom, euro(Number(row.montant)) + " par mois",
-      [["Planifier", () => editFinanceSchedule(null, row)]]);
-  }
 }
 
 function transactionFieldsFinance(row, credit) {

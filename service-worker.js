@@ -29,7 +29,7 @@ const urlsToCache = [
   "./lep.js",
   "./lep-ui.js",
   "./demo.js",
-  "./groupes.js", "./financement.js",
+  "./intelligence.js", "./groupes.js", "./financement.js",
   "./imports.js",
   "./ui.js",
 

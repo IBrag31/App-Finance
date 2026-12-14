@@ -190,25 +190,20 @@ function editFinanceContributionOccurrence(account, {event, transfer}) {
 function financeJointAlerts(accounts, today, to) {
   const alerts = [];
   for (const account of accounts.filter(financeJoint)) {
-    if (account.solde == null || account.date > today) alerts.push({name: account.nom, message: "Dernier solde renseigné à renseigner."});
+    if (account.solde == null || account.date > today) alerts.push({account,source:"missing",name: account.nom, message: "Dernier solde à renseigner."});
     else if (account.date < budgetDateOffset(today, -90) && !financeStatements().some(row =>
       sameFinanceId(row.compteId, account.id) && row.date >= budgetDateOffset(today, -90))) {
-      alerts.push({name: account.nom, message: "Dernier solde renseigné à actualiser."});
+      alerts.push({account,source:"old",date:account.date,name: account.nom, message: "Dernier solde renseigné à actualiser."});
     }
     const rules = financeContributions().filter(row => sameFinanceId(row.destination, account.id));
     const monthStart = today.slice(0, 7) + "-01";
     const entries = financeContributionEntries(rules, financeTransfers(), monthStart, to);
     for (const {event, transfer} of entries) if (!event.excluded && transfer.credit < today && !transfer.credite && transfer.credit > account.date) {
-      alerts.push({name: account.nom, message: "Participation non enregistrée · " + event.schedule.nom});
+      alerts.push({account,event,transfer,source:"participation",date:transfer.credit,cents:budgetCents(transfer.montant),name: account.nom, message: "Participation non enregistrée · " + event.schedule.nom});
     }
-    const charges = balanceCalendarEvents(today, to, id => sameFinanceId(id, account.id)).filter(row => row.due)
-      .reduce((sum, row) => sum + row.cents, 0);
-    const funding = entries.filter(row => !row.event.excluded && !row.transfer.credite)
-      .reduce((sum, row) => sum + budgetCents(row.transfer.montant), 0);
-    if (charges > funding) alerts.push({name: account.nom, message: "Paiements restants supérieurs aux participations encore attendues."});
   }
   for (const rule of financeSchedules().filter(row => row.commun && !row.compteId)) {
-    alerts.push({name: rule.nom, message: "Échéance commune sans compte de prélèvement identifié."});
+    alerts.push({schedule:rule,source:"unassigned",name: rule.nom, message: "Échéance commune sans compte de prélèvement identifié."});
   }
   return alerts;
 }

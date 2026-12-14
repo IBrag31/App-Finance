@@ -13,12 +13,25 @@ function financeCreditEnd(start,count,day = Number(start.slice(8))) {
   return budgetOccurrenceDate({date:start,jour:day,frequence:"mensuelle"},month);
 }
 
+function creditDeclaredEnd(rule,count) {
+  if (!count) return "";
+  const c=rule.financement;
+  if (!(c?.periods?.length || c?.deferEnd || c?.repay)) return financeCreditEnd(rule.date,count,rule.jour||Number(rule.date.slice(8)));
+  for(let month=budgetMonth(rule.date);month<=budgetMonth(rule.fin);month=budgetNextMonth(month)){
+    const day=budgetOccurrenceDate(rule,month);
+    if(day && --count===0)return day;
+    if(month===budgetMonth(rule.fin))break;
+  }
+  return "invalid";
+}
+
 function budgetCreditConfirmed(event,today) {
   const data = event.schedule.financement;
   if (!data || event.excluded) return false;
   const baseline = data.reprise;
   if (data.confirmations?.[event.original] && data.confirmations[event.original] <= today) return true;
   if (!baseline || baseline.date > today || event.date > baseline.date || !baseline.nombre) return false;
+  if(data.periods?.length || data.deferEnd || data.repay) return event.original<=creditDeclaredEnd(event.schedule,baseline.nombre);
   const [year,month] = event.original.split("-").map(Number);
   const [startYear,startMonth] = event.schedule.date.split("-").map(Number);
   return (year - startYear) * 12 + month - startMonth < baseline.nombre;
@@ -80,7 +93,7 @@ function financeCreditRelease(items, today, scope = "personal") {
     }
   }
   let cumulative = 0;
-  return [...dates].sort(([a],[b]) => a.localeCompare(b)).map(([date,cents]) => ({date,cents,cumulative:cumulative += cents}));
+  return [...dates].filter(([,v])=>v!==0).sort(([a],[b]) => a.localeCompare(b)).map(([date,cents]) => ({date,cents,cumulative:cumulative += cents}));
 }
 
 function validateFinanceCredit(schedule) {
@@ -96,7 +109,7 @@ function validateFinanceCredit(schedule) {
   const baseline = data.reprise;
   if (!baseline || !Number.isInteger(baseline.nombre) || baseline.nombre < 0 || baseline.nombre > data.nombre ||
     (baseline.nombre && (!validDateFinance(baseline.date) ||
-      financeCreditEnd(schedule.date,baseline.nombre,schedule.jour || Number(schedule.date.slice(8))) > baseline.date))) {
+      creditDeclaredEnd(schedule,baseline.nombre) > baseline.date))) {
     throw Error("La date de référence doit couvrir les mensualités déjà payées.");
   }
   for (const amount of ["capital","restant","taux","taeg","assurance","derniere"]) {
@@ -134,11 +147,11 @@ function budgetInsights({accounts, projections, financings, events, posted}) {
 
 function financeCreditFields(schedule) {
   const data = schedule?.financement;
-  const inferred = schedule && budgetKind(schedule) === "credit"
-    ? budgetCreditDetails(schedule,[],getDateAujourdhui(),financeDate).total : "";
+  const current=schedule && budgetKind(schedule)==="credit"?budgetCreditDetails(schedule,window.depensesDetail,getDateAujourdhui(),financeDate):null;
+  const inferred=current?.total??"";
   const number = (name,label,value,step = ".01") =>
     `<label>${label} <input class="modal-input" name="${name}" type="number" min="0" step="${step}" value="${escapeFinance(value)}"></label>`;
-  return `<div oninput="creditProgressPreview(this.closest('form'))"><h3>Financement</h3><label>Type de financement <select class="modal-input" name="creditType">${Object.entries(financeCreditTypes).map(([id,label]) =>
+  return `<div><h3>Financement</h3><label>Type de financement <select class="modal-input" name="creditType">${Object.entries(financeCreditTypes).map(([id,label]) =>
     `<option value="${id}" ${id === (data?.type || "autre") ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     ${creditGroupField(schedule)}
     ${number("creditTotal","Nombre total de mensualités",data?.nombre ?? inferred,"1")}
@@ -146,8 +159,8 @@ function financeCreditFields(schedule) {
     ${number("creditPaid","Mensualités déjà payées",data?.reprise?.nombre ?? 0,"1")}
     <label>Situation au <input class="modal-input" name="creditRef" type="date" value="${escapeFinance(schedule ? data?.reprise?.date : getDateAujourdhui())}"></label>
     <small>Date à laquelle ce nombre de mensualités payées était exact.</small>
-    <output class="credit-preview">${inferred?inferred-(data?.reprise?.nombre||0)+" restantes":""}</output>
-    <h3>Programmation</h3>${creditPeriodForm(data)}</div>
+    <output class="credit-preview">${current?current.remaining+" restantes · "+financeCreditPercent(current.percent):""}</output>
+    <h3>Programmation</h3><div class="credit-dates"></div><output class="credit-next">${current?.nextDue?"Prochain prélèvement · "+balanceFormatDate(current.nextDue.date):""}</output>${creditPeriodForm(data)}</div>
     <details><summary>Détails du contrat</summary>
       <label>Organisme prêteur <input class="modal-input" maxlength="120" name="creditLender" value="${escapeFinance(data?.organisme)}"></label>
       ${number("creditPrincipal","Capital initial (€)",data?.capital)}
@@ -204,6 +217,7 @@ function editFinanceCredit(schedule) {
     await writeFinanceCredit(updated,groupPatch(updated,data));
     return () => showFinanceCreditDetails(updated);
   });
+  document.getElementById("finance-planner-form").oninput=e=>creditProgressPreview(e.currentTarget,schedule);
 }
 
 function writeFinanceCredit(schedule,patch={}) {
@@ -267,8 +281,8 @@ function showFinanceCreditDetails(schedule) {
   const list = document.getElementById("finance-credit-detail");
   const euroValue = value => value == null ? "Non renseigné" : balanceMoney(budgetCents(value));
   for (const [label,value] of [
-    ["Mensualité",balanceMoney(financeCreditMonthly(schedule,today))],["Compte débité",account?.nom || "Sans compte"],
-    ...(schedule.commun ? [["Ma part",balanceMoney(budgetPersonal(financeCreditMonthly(schedule,today),budgetExpenseShare(schedule)))]] : []),
+    ["Mensualité",financeCreditMonthly(schedule,today)==null?"Non renseignée":balanceMoney(financeCreditMonthly(schedule,today))],["Compte débité",account?.nom || "Sans compte"],
+    ...(schedule.commun && financeCreditMonthly(schedule,today)!=null ? [["Ma part",balanceMoney(budgetPersonal(financeCreditMonthly(schedule,today),budgetExpenseShare(schedule)))]] : []),
     ["Premier prélèvement",balanceFormatDate(schedule.date)],["Prochain prélèvement",details.nextDue ? balanceFormatDate(details.nextDue.date) : "—"],
     ["Dernière mensualité",balanceFormatDate(details.final)],["Progression",details.paid + " / " + details.total + " payées · " + financeCreditPercent(details.percent)],
     ["Mensualités restantes",String(details.remaining)],["Total restant à verser",balanceMoney(details.openCents)],
@@ -369,7 +383,7 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     const open = remaining.reduce((sum,{schedule,details}) => sum + share(schedule,details.openCents),0);
     const steps = financeCreditRelease(filtered,today,scope.value === "joint" ? "all" : scope.value);
     const next = steps[0];
-    setText("finance-credits-totals",active.length + " en cours · " + balanceMoney(monthly) + " / mois");
+    setText("finance-credits-totals",active.length + " en cours · " + balanceMoney(monthly) + " / mois"+(active.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":""));
     setText("finance-credits-open","Échéances restantes connues · " + balanceMoney(open));
     setText("finance-credits-next",next ? "Variation du budget libre · " + balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) + " / mois" : "");
     const horizons = {"12":12,"24":24,"60":60};
@@ -393,7 +407,7 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
       button.innerHTML = balanceIcon(({immobilier:"home",travaux:"tools",auto:"car",smartphone:"device",informatique:"device"})[schedule.financement?.type] || "credit") +
         '<strong></strong><span></span><progress max="100" aria-label="Mensualités payées"></progress><small></small>';
       button.querySelector("strong").textContent = schedule.nom;
-      button.querySelector("span").textContent = balanceMoney(share(schedule,financeCreditMonthly(schedule,today))) + " / mois";
+      button.querySelector("span").textContent = entry.cost==null?"Mensualité non renseignée":balanceMoney(share(schedule,financeCreditMonthly(schedule,today))) + " / mois";
       button.querySelector("progress").value = details.percent;
       button.querySelector("small").textContent = details.paid + " / " + details.total + " payées · " + financeCreditPercent(details.percent) +
         " · " + details.remaining + " restantes" + (details.final ? " · Dernière le " + balanceFormatDate(details.final) : "") +
@@ -471,9 +485,23 @@ function creditRate(rule,date) {
   return p?budgetCents(p.amount)+budgetCents(p.insurance):null;
 }
 
-function creditProgressPreview(form) {
-  const total=Number(form.elements.creditTotal.value), paid=Number(form.elements.creditPaid.value);
-  const out=form.querySelector(".credit-preview");
-  out.textContent=total>0&&paid<=total? (total-paid)+" restantes · "+financeCreditPercent(100*paid/total):"";
+function creditProgressPreview(form,rule) {
+  const values=new FormData(form), total=Number(values.get("creditTotal"));
+  const date=form.querySelector("#depensePremierPaiement")?.value||rule?.date;
+  const out=form.querySelector(".credit-preview"), next=form.querySelector(".credit-next");
+  if (!out || !next) return;
+  out.textContent=next.textContent="";
+  if(!date || !total)return;
+  try {
+    const jour=Number(form.querySelector("#depenseJour")?.value)||rule?.jour||Number(date.slice(8));
+    const fin=financeCreditEnd(date,total,jour);
+    const draft={...rule,date,jour,fin,frequence:"mensuelle",nature:"credit",montant:1,
+      financement:{...rule?.financement,nombre:total,reprise:{nombre:Number(values.get("creditPaid")),date:values.get("creditRef")},
+        periods:readCreditPeriods(values),deferEnd:values.get("deferEnd"),repay:values.get("repay"),
+        deferred:values.get("deferred")===""?null:Number(values.get("deferred"))}};
+    validateCreditPeriods(draft);
+    const details=budgetCreditDetails(draft,window.depensesDetail,getDateAujourdhui(),financeDate);
+    out.textContent=details.remaining+" restantes · "+financeCreditPercent(details.percent);
+    next.textContent="Prochain prélèvement · "+(details.nextDue?balanceFormatDate(details.nextDue.date):"—")+" · Dernier prévu le "+balanceFormatDate(fin);
+  } catch { next.textContent="Complétez la programmation pour voir les dates."; }
 }
-

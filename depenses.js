@@ -166,6 +166,7 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
   const first = el("depensePremierPaiement"), selector = el("depenseEcheance");
   if (repeat && (program || financing)) repeat.checked = true;
   if (credit && financing) credit.checked = true;
+  if (credit) form.addEventListener("input",()=>{if(credit.checked)creditProgressPreview(form,rule)});
   if (first && !first.value && (program || financing)) first.value = row && !reference ? budgetDateOffset(today,1) : today;
   if (month) month.oninput = () => { month.dataset.changed = "true"; };
   bindBalanceExpenseKind(ids);
@@ -176,6 +177,9 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
     if (status) el("depenseStatutChamp").hidden = repeat.checked || noDate.checked;
     el("depenseRepetition").hidden = !repeat.checked;
     el("expense-financing-fields").hidden = !credit.checked;
+    el(ids.amount).parentElement.firstChild.textContent=credit.checked?"Mensualité après différé (€) ":"Montant (€) ";
+    const holder=credit.checked?form.querySelector(".credit-dates"):el("depenseRepetition");
+    if (first.parentElement.parentElement!==holder) holder.prepend(first.parentElement,el("depenseFin").parentElement);
     el("depenseRegularisation").hidden = frequency.value !== "regularisation" || credit.checked;
     el("depenseMoisActifs").hidden = frequency.value !== "personnalisee";
     if (credit.checked) frequency.value = "mensuelle";

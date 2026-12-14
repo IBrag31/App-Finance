@@ -46,7 +46,7 @@ function renderFinanceIntelligence(insights,context) {
   const incomplete=!context.projections.size||[...context.projections.values()].some(p=>!p.forecast||p.forecast.incomplete)||
     context.accounts.some(a=>a.date>context.today||a.solde==null)||cards.some(c=>c.kind==="foyer");
   document.getElementById("finance-insights-title").innerHTML=balanceIcon("bolt")+" "+count("À vérifier")+" à vérifier · "+
-    count("Risque financier")+" risques financiers";
+    count("Risque financier")+(count("Risque financier")===1?" risque financier":" risques financiers");
   document.getElementById("insight-state").textContent=incomplete?"Prévisions incomplètes · vérifiez les soldes et les échéances.":"Prévisions calculées sur les opérations connues.";
   for(const card of cards) {
     const li=document.createElement("li");li.dataset.insight=card.kind;li.dataset.level=card.level;
@@ -56,7 +56,7 @@ function renderFinanceIntelligence(insights,context) {
       <small>${[card.date&&balanceFormatDate(card.date),card.cents!=null&&balanceMoney(card.cents)].filter(Boolean).join(" · ")}</small></span>›`;
     list.append(li);
   }
-  const history=new Set(context.expenses.map(r=>financeDate(r)?.slice(0,7)).filter(Boolean));
+  const history=new Set(context.expenses.filter(r=>!r.rapprochement&&financeDate(r)<=context.today).map(r=>financeDate(r)?.slice(0,7)).filter(Boolean));
   if(!count("Suggestion")) plannerRowFinance(document.getElementById("finance-recurring"),
     history.size<3?"Historique insuffisant":"Aucune nouvelle suggestion","La détection demande trois mois consécutifs de débits identiques sur le même compte.",[]);
   if(!cards.length)plannerRowFinance(list,"Aucune alerte calculée","",[]);
@@ -163,7 +163,11 @@ function openInsight(card) {
       categories.set(key,(categories.get(key)||0)+balanceExpenseTotal([item]));
     }
     for(const [name,value] of [...categories].sort((a,b)=>b[1]-a[1]))row(name,money(value));
-    for(const item of card.rows)row(item.nom,money(balanceExpenseTotal([item])),[["Voir",()=>showBalanceExpense(item)]]);
+    for(const item of card.rows){
+      const source=window.depensesDetail.find(r=>sameFinanceId(r.id,item.id));
+      const rule=financeSchedules().find(r=>sameFinanceId(r.id,item.id));
+      row(item.nom,money(balanceExpenseTotal([item])),[["Voir",()=>source?showBalanceExpense(source):rule?showBalanceRecurringExpense(rule):openExpenseCalendar(item.date)]]);
+    }
   }
   if(a){
     const joint=financeJoint(a);

@@ -107,6 +107,8 @@ function mergeFinance(current, incoming) {
         continue;
       }
       if ((typeof row === "string" || row.id == null || typeof row.id === "number") && take(counts, match)) continue;
+      if (key==="finance_classement" && rows.length || key==="finance_groupes" &&
+        rows.some(group=>group.members.some(id=>row.members.includes(id)))) { conflicts++; continue; }
       if (key === "revenusDetail" && row.lepAnnee) {
         const declared = rows.some(item => item.lepAnnee === row.lepAnnee && String(item.compteId) === String(row.compteId));
         if (declared) { conflicts++; continue; }

@@ -96,7 +96,7 @@ function creditStats(items,today) {
   const principal=sum("capital"), remaining=sum("restant");
   const refs=[...new Set(items.map(i=>i.schedule.financement?.dateRestant))].filter(Boolean).sort();
   const balance=remaining.partial?null:remaining.value;
-  const comparable=balance!=null&&!principal.partial&&principal.value>0&&balance<=principal.value&&
+  const comparable=items.every(i=>i.schedule.financement?.dateRestant)&&balance!=null&&!principal.partial&&principal.value>0&&balance<=principal.value&&
     refs.length && refs[0]>=budgetDateOffset(today,-90)&&refs.at(-1)<=today&&refs[0]>=budgetDateOffset(refs.at(-1),-31);
   const rates=active.map(i=>i.details.final<today?0:financeCreditMonthly(i.schedule,today));
   const subtotal=rates.reduce((a,v)=>a+(v??0),0);
@@ -109,7 +109,7 @@ function creditStats(items,today) {
 function compareCredits(mode,order) {
   const key=mode.replace(/^-/,"");
   return (a,b)=>{
-    if (mode==="manual") return rank(order,a.id)-rank(order,b.id);
+    if (mode==="manual") return rank(order,a.id)-rank(order,b.id)||0;
     const x=a[key],y=b[key];
     if (x==null||y==null) return Number(x==null)-Number(y==null);
     return (mode.startsWith("-")?-1:1)*(typeof x==="string"?x.localeCompare(y,"fr",{sensitivity:"base"}):x-y);
@@ -131,7 +131,7 @@ function creditMoveButtons(node,ids,id,save) {
   const i=ids.indexOf(id);
   const move=j=>{
     if (j<0||j>=ids.length||j===i) return;
-    const next=[...ids]; next.splice(i,1); next.splice(j,0,id); save(next);
+    const next=[...ids]; next.splice(i,1); next.splice(j,0,id); return save(next);
   };
   const bar=document.createElement("div");bar.className="credit-tools";
   const handle=document.createElement("span");handle.textContent="⠿";handle.draggable=true;
@@ -205,7 +205,10 @@ function creditLayout(filtered,today,render) {
     if(!moving)return;
     const ids=entries.filter(e=>!!e.active===!!entry.active).map(e=>e.id);
     creditMoveButtons(node,ids,entry.id,async order=>{
-      await saveCreditPrefs({order:[...order,...prefs.order.filter(id=>!order.includes(id))]});render();
+      const full=[...order,...prefs.order.filter(id=>!order.includes(id))];
+      await financeStore.write({finance_classement:JSON.stringify([{...creditPrefs(),order:full}]),
+        finance_groupes:JSON.stringify(creditGroups().map(g=>full.includes(g.id)?{...g,position:full.indexOf(g.id),modified:new Date().toISOString()}:g))});
+      render();
     });
   };
   return {entries,controls,moving};

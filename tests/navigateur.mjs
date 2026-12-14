@@ -124,7 +124,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v18") && !keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v18") && !keys.includes("financeplus-beta-v17") && !keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -456,6 +456,110 @@ try {
       const loan = financeSchedules().find(row => row.nom === "Portable fictif 361");
       check(planned?.arret && loan?.financement.reprise.nombre === 6 &&
         window.depensesDetail.some(row => String(row.id) === loan.referenceBudgetId),"liens persistants");
+    `);
+    await browserTest("3F.6.2 · groupe de quatre prêts, budget et échéances inchangés", `
+      const loan=financeSchedules().find(s=>s.nom==="Portable fictif 361");
+      const contracts=[1,2,3,4].map(i=>({...loan,id:"fic-"+i,referenceBudgetId:null,nom:"Prêt fictif "+i,
+        financement:{...loan.financement,capital:30000,restant:20000,dateRestant:getDateAujourdhui()}}));
+      await financeStore.write({finance_echeances:JSON.stringify(contracts),finance_groupes:"[]"});
+      refreshApp();
+      const before=financeStore.getItem("finance_echeances"),budget=calculTotalDepensesMois();
+      editCreditGroup();
+      const form=document.querySelector("#finance-planner-form");
+      form.elements.nom.value="Maison fictive";
+      form.querySelectorAll("input[type=checkbox]").forEach(box=>box.click());
+      await form.onsubmit({preventDefault(){}});
+      check(creditGroups()[0]?.members.length===4,"groupe");
+      check(before===financeStore.getItem("finance_echeances")&&budget===calculTotalDepensesMois(),"aucun impact");
+      const box=document.querySelector("#finance-credits details");
+      check(!box.open && box.textContent.includes("33,33%"),"capital pondéré");
+      box.open=true;
+      box.querySelector(":scope > div > button").click();
+      check(document.getElementById("finance-credit-detail"),"fiche du prêt");
+      closeModal();
+      const sort=document.getElementById("credit-sort");
+      for(const opt of sort.options){sort.value=opt.value;await sort.onchange()}
+      const move=document.getElementById("credit-move");
+      await move.onclick();
+      await document.querySelector(".credit-group .credit-tools button:last-child").onclick();
+      await financeStore.snapshot();
+      await move.onclick();
+      showSection("credits");
+    `);
+    await cdp("Page.reload");
+    await until("document.getElementById('finance-shell')?.inert === false");
+    await browserTest("3F.6.2 · tri persistant, sauvegarde chiffrée, restauration et alertes", `
+      check(creditGroups()[0]?.members[0]==="fic-2" && creditPrefs().mode==="manual","ordre relu");
+      const snapshot=financeStore.snapshot();
+      const restored=await decryptFinance(JSON.parse(await encryptFinance(snapshot,"secret fictif 362")),"secret fictif 362");
+      await financeStore.restore(snapshot,restored); refreshApp();
+      check(creditGroups()[0].members.length===4,"restauration");
+      for(const button of document.querySelectorAll("#finance-insights button,#balance-insight-summary button")){
+        button.click();check(document.getElementById("insight-detail"),"ouverture");closeModal();
+      }
+      check(canonicalFinance(snapshot)===canonicalFinance(financeStore.snapshot()),"consultation seule");
+      showSection("credits");
+    `);
+    if(process.env.CAPTURES_362){
+      await mkdir("docs/3f62",{recursive:true});
+      await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+      for(const section of ["credits","intelligence"]){
+        await evaluate("showSection('"+section+"')");
+        await new Promise(resolve=>setTimeout(resolve,450));
+        const capture=await cdp("Page.captureScreenshot",{format:"png"});
+        await writeFile("docs/3f62/"+section+".png",Buffer.from(capture.data,"base64"));
+      }
+      await cdp("Emulation.clearDeviceMetricsOverride");
+    }
+    await browserTest("3F.6.2 · retrait, dissociation et suppression sans perte", `
+      const before=financeStore.getItem("finance_echeances");
+      editCreditGroup(creditGroups()[0]);
+      const form=document.getElementById("finance-planner-form");
+      form.querySelector("input[type=checkbox]").click();
+      await form.onsubmit({preventDefault(){}});
+      check(creditGroups()[0].members.length===3,"retrait");
+      editCreditGroup(creditGroups()[0]);
+      const original=window.confirm;window.confirm=()=>true;
+      await document.querySelectorAll("#finance-planner-form button")[1].onclick();
+      window.confirm=original;
+      check(!creditGroups().length&&before===financeStore.getItem("finance_echeances"),"suppression sans perte");
+    `);
+    await browserTest("3F.6.2 · alertes explicables, simulation et confirmation sans débit", `
+      const today=getDateAujourdhui(),bank=financeAccounts()[0],date=budgetDateOffset(today,-1);
+      const s={id:"fin362",nom:"Prêt test",compteId:bank.id,date,fin:date,frequence:"mensuelle",nature:"credit",
+        montant:80,financement:{type:"auto",nombre:1,reprise:{nombre:0,date}}};
+      const next=budgetDateOffset(today,5);
+      const ending={...s,id:"fin363",nom:"Prêt à terme",date:next,fin:next};
+      const exp=[1,2,3].map(i=>({id:"recur"+i,nom:"Abonnement test",compteId:bank.id,montant:14,type:"variable",
+        date:new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7)-i,1)).toISOString().slice(0,10)}));
+      const variable={id:"var362",nom:"Variable test",compteId:bank.id,nature:"variable",montant:10,date:today};
+      exp.push({id:"posted",nom:"Variable test",compteId:bank.id,type:"variable",montant:100,date:today,rapprochement:budgetOccurrenceKey(variable,today)});
+      const rules=[s,ending,variable,{...variable,id:"joint362",nom:"Commune test",commun:true,compteId:""}];
+      await financeStore.write({finance_echeances:JSON.stringify(rules),finance_comptes:JSON.stringify([{...bank,date:budgetDateOffset(today,-7),solde:20}]),
+        depensesDetail:JSON.stringify(exp),objectifDepenses:"1"});
+      refreshApp();
+      const button=kind=>document.querySelector("#finance-insights [data-insight="+kind+"] button");
+      for(const kind of ["variance","limit","repeat","ending","foyer","overdraft","installments"]){
+        check(button(kind),"absente "+kind);button(kind).click();
+        check(document.getElementById("insight-detail").children.length,"fiche "+kind);
+        if(kind==="overdraft"){
+          const simulate=[...document.querySelectorAll("#insight-detail button")].find(b=>b.textContent.includes("Simuler"));
+          simulate.click();
+          const field=document.querySelector("#modalContent input");field.value=200;field.oninput();
+          check(document.querySelector("#modalContent output").textContent.includes(bank.nom),"simulation");
+        }
+        closeModal();
+      }
+      const before=financeStore.snapshot();
+      const original=window.confirm;window.confirm=()=>true;
+      button("installments").click();
+      await [...document.querySelectorAll("#insight-detail button")].find(b=>b.textContent.includes("sans débit")).onclick();
+      window.confirm=original;closeModal();
+      check(!button("installments")&&button("overdraft"),"seule l’alerte résolue disparaît");
+      check(before.depensesDetail===financeStore.getItem("depensesDetail")&&before.finance_comptes===financeStore.getItem("finance_comptes"),"aucun débit");
+      await financeStore.write({finance_echeances:JSON.stringify([...financeSchedules(),{...variable,id:"rec362",nom:exp[0].nom,frequence:"mensuelle",montant:14}])});
+      refreshApp();
+      check(!button("repeat"),"règle déjà programmée");
     `);
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(before)}).then(() => {refreshApp(); showSection("resume");})`);
   }
@@ -1561,7 +1665,7 @@ try {
         check(document.documentElement.scrollWidth <= innerWidth + 1, "sans débordement horizontal");
         check(hero.getBoundingClientRect().width > 250 && document.querySelector("#balance-chart svg"), "contenu principal visible");
         check(parseFloat(getComputedStyle(document.getElementById("section-resume")).animationDuration) < .001, "animations réduites");
-        for (const page of ["revenus", "depenses", "epargne", "atelier", "plus", "settings"]) {
+        for (const page of ["revenus", "depenses", "epargne", "atelier", "plus", "settings", "credits", "intelligence"]) {
           showSection(page);
           const active = document.querySelector(".section.active");
           check(active.scrollWidth <= active.clientWidth + 1, "sans débordement : " + page);

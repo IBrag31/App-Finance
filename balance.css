@@ -705,4 +705,3 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 #balance-insight-summary button {margin:.3rem;min-height:44px}
 #insight-detail li {flex-wrap:wrap}
 #modalContent > svg[role="img"] {display:block;width:100%;max-height:12rem}
-

@@ -111,9 +111,18 @@ function openInsight(card) {
   document.querySelector("#insight-title").textContent=card.title;
   const list=document.querySelector("#insight-detail");
   const row=(title,value,actions=[])=>plannerRowFinance(list,title,value,actions);
+  if(event?.schedule?.objectifId)row("Objectif d’épargne","Versement programmé",[["Épargne",()=>{closeModal();showSection("epargne")}]]);
+  if(f?.flows.some(flow=>flow.event?.schedule?.objectifId&&flow.date<=date))
+    row("Objectifs d’épargne","Versements inclus dans la prévision",[["Épargne",()=>{closeModal();showSection("epargne")}]]);
+
   const back=()=>{closeModal();showSection("intelligence")};
   if(kind==="overdraft"||kind==="budget"){
-    row("Solde renseigné · "+fmt(a.date),money(f.opening));
+    row("Solde de départ · "+fmt(a.date),money(f.opening));
+    const checked=financeStatements().filter(r=>sameFinanceId(r.compteId,a.id)&&r.date>=a.date)
+      .sort((x,y)=>x.date.localeCompare(y.date)).at(-1);
+    if(checked)row("Dernier solde constaté · "+fmt(checked.date),money(checked.constate)+
+      (checked.ajuste?" · ajustement inclus dans les opérations":" · sans ajustement"));
+    if(kind==="overdraft")row("Pourquoi ce risque ?","Les sorties connues dépassent le solde de départ et les entrées cumulées à cette date. La banque peut appliquer un autre ordre dans la journée.");
     if(f.incomplete) row("Prévision partielle","Des montants restent à préciser.");
     if(kind==="overdraft"){
       const limit=budgetCents(a.decouvert||0);
@@ -142,7 +151,7 @@ function openInsight(card) {
         const transfer=flow.entry&&financeTransfers().find(t=>t.id===flow.entry.id);
         const action=flow.row?()=>flow.income?showBalanceIncome(flow.row):showBalanceExpense(flow.row):
           flow.event?()=>{openExpenseCalendar(flow.event.date);selectBalanceAccount(String(a.id))}:transfer?()=>editFinanceTransfer(transfer):null;
-        plannerRowFinance(ops.lastElementChild,flow.name||"Mouvement",money(flow.cents)+(flow.settled?" · enregistré":" · prévu"),action?[["Voir",action]]:[]);
+        plannerRowFinance(ops.lastElementChild,flow.name||"Mouvement",money(flow.cents)+(flow.settled?" · enregistré":" · prévu")+(flow.event && flow.date!==flow.event.date?" · prévu initialement le "+fmt(flow.event.date):""),action?[["Voir",action]]:[]);
       }
       plannerRowFinance(ops.lastElementChild,fmt(day.date),money(day.cents),[]);
     }
@@ -152,6 +161,7 @@ function openInsight(card) {
   }
   if(kind==="installments"||kind==="ending"){
     const ref=s.financement?.reprise;
+    if(kind==="installments")row("Paiement à vérifier","Échéance passée sans rapprochement ni confirmation. Elle peut encore peser sur la prévision. Si elle figure déjà dans le solde, choisissez « Déjà payé » sans créer de débit.");
     row("Situation déclarée",ref?.date?ref.nombre+" payées au "+fmt(ref.date):"Non renseignée",
       [["Voir le financement",()=>showFinanceCreditDetails(s)],["Échéancier",()=>showFinanceCredit(s)],["Vérifier la situation",()=>editFinanceCredit(s)]]);
     if(kind==="ending") row("Fin prévue le "+fmt(date),d.remaining+" restantes · "+money(cents)+" / mois libérés · ma part "+money(budgetPersonal(cents,budgetExpenseShare(s)))+" · clôture non confirmée");

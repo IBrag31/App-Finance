@@ -90,7 +90,7 @@ const creditSorts = {end:"Prochaine fin", "-end":"Fin la plus éloignée",cost:"
 
 function creditStats(items,today) {
   const active=items.filter(i=>!i.details.closed && i.details.remaining);
-  const ends=active.map(i=>i.details.final).filter(Boolean).sort();
+  const ends=active.map(i=>i.details.final).filter(d=>d>=today).sort();
   const sum=key=>{
     const values=items.map(i=>i.schedule.financement?.[key]).filter(x=>x!=null);
     return {value:values.length?values.reduce((a,v)=>a+budgetCents(v),0):null,partial:values.length!==items.length};
@@ -104,7 +104,7 @@ function creditStats(items,today) {
   const rates=active.map(i=>i.details.final<today?0:financeCreditMonthly(i.schedule,today));
   const subtotal=rates.reduce((a,v)=>a+(v??0),0);
   return {principal,remaining,refs,balance,progress:comparable?100*(principal.value-balance)/principal.value:null,
-    end:ends[0],last:ends.length===active.length?ends.at(-1):null,active:active.length,subtotal,
+    end:ends[0],last:active.length?(ends.length===active.length?ends.at(-1):null):items.map(i=>i.schedule.financement?.cloture?.date||i.details.final).sort().at(-1),active:active.length,subtotal,
     cost:rates.includes(null)?null:subtotal,part:active.reduce((a,i,n)=>a+budgetPersonal(rates[n]||0,budgetExpenseShare(i.schedule)),0),
     incomplete,open:incomplete?null:active.reduce((a,i)=>a+i.details.openCents,0)};
 }
@@ -164,7 +164,7 @@ function creditGroupCard(node,entry,today,moving,render) {
     <b>Mensualité globale · ${money(subtotal)}${partial}</b><span>Ma part · ${money(part)}${partial}</span>
     <span>Capital initial · ${amount(principal)}</span><span>Capital restant dû · ${amount(remaining)}</span>
     <small>${refs.map(date).join(" · ")}</small>
-    ${progress==null?"Progression du capital indisponible":`<progress max="100" value="${progress}"></progress>Capital remboursé · ${progress.toFixed(2).replace(".",",")}%`}
+    ${progress==null?"Progression du capital indisponible":`<progress max="100" value="${progress}"></progress>Capital remboursé · ${money(principal.value-remaining.value)} · ${progress.toFixed(2).replace(".",",")}%`}
     <small>Prochaine fin · ${date(end)}<br>Fin complète · ${date(last)}</small>
     Voir les ${items.length} financements</summary>`;
   node.append(box);

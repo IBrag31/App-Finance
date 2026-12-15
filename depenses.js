@@ -345,22 +345,11 @@ function openExpenseEditor(row, {compteId = "", onSaved, program = false, financ
   };
 }
 
-async function supprimerDepense(index){
-  const expense = window.depensesDetail[index];
-  if (!expense) return false;
-  if (financeSchedules().some(rule => sameFinanceId(rule.referenceBudgetId,expense.id))) {
-    showToast("Cette dépense est liée à un échéancier. Son historique est conservé.");
-    return false;
-  }
-  try {
-    await financeStore.write({depensesDetail: JSON.stringify(window.depensesDetail.filter((_,i) => i !== index))});
-    refreshApp();
-    showToast("Dépense supprimée");
-    return true;
-  } catch (error) {
-    balanceOperationError(error.message);
-    return false;
-  }
+function supprimerDepense(expense,onDone,onCancel) {
+  const hasRule = financeSchedules().some(rule => sameFinanceId(rule.referenceBudgetId,expense.id));
+  confirmBalanceDeletion({key:"depensesDetail",id:expense.id,name:expense.nom,
+    label:hasRule ? "Supprimer la référence et sa programmation" : expense.rapprochement ? "Supprimer ce paiement enregistré" : "Supprimer la dépense",
+    success:"Dépense supprimée.",onDone,onCancel});
 }
 
 // =========================

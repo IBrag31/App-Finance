@@ -142,16 +142,24 @@ function renderContinuitySavings() {
     bar.append(segment);
   }
   renderBalanceSavingsGoal((bank + liquid) / 100);
+  renderBalanceCashHistory(cash);
+}
+
+function renderBalanceCashHistory(list, editable = false) {
   const history = financeCashHistory().slice().reverse();
-  if (!history.length) plannerRowFinance(cash, "Aucune nouvelle opération d’espèces", "Le solde historique est conservé.", []);
-  for (const row of history) plannerRowFinance(cash, row.motif || ({solde: "Ajustement", ajout: "Ajout", retrait: "Retrait"}[row.type]),
-    balanceFormatDate(row.date) + " · " + balanceMoney(row.delta) + " · Solde " + balanceMoney(row.solde), []);
+  if (!history.length) plannerRowFinance(list, "Aucune nouvelle opération d’espèces", "Le solde historique est conservé.", []);
+  for (const row of history) {
+    const name = row.motif || ({solde:"Ajustement",ajout:"Ajout",retrait:"Retrait"}[row.type]);
+    plannerRowFinance(list,name,balanceFormatDate(row.date) + " · " + balanceMoney(row.delta) + " · Solde " + balanceMoney(row.solde),
+      editable ? [["Supprimer",() => confirmBalanceDeletion({key:"finance_cash_history",id:row.id,name,
+        label:"Supprimer le mouvement d’espèces",success:"Mouvement d’espèces supprimé.",
+        onCancel:showBalanceCashHistory,onDone:showBalanceCashHistory})]] : []);
+  }
 }
 
 function showBalanceCashHistory() {
   openModal("Historique des espèces", '<ul class="finance-list" id="balance-cash-modal"></ul>');
-  document.getElementById("balance-cash-modal").append(
-    ...Array.from(document.getElementById("balance-cash-history").children, row => row.cloneNode(true)));
+  renderBalanceCashHistory(document.getElementById("balance-cash-modal"),true);
 }
 
 function renderBalanceSavingsGoal(actual) {

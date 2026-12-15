@@ -561,7 +561,7 @@ content="Balance Beta">
     
     <header class="balance-heading"><h1 tabindex="-1">Réglages</h1></header>
       <button class="balance-button balance-visibility" id="balance-mask" type="button" aria-pressed="false" onclick="toggleBalanceMask()">Masquer les montants</button>
-    <p>Version Balance Beta · 3F.6.2 / cache 18</p>
+    <p>Version Balance Beta · 3F.6.3 / cache 19</p>
     <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
 
@@ -644,6 +644,7 @@ content="Balance Beta">
 </div></div>
 <div class="section" id="section-sauvegardes"><div class="section-scroll">
   <header class="balance-heading"><h1 tabindex="-1">Sauvegardes</h1></header>
+  <button type="button" class="balance-button" onclick="openBalanceDeletionCheckpoint()">Annuler une suppression complexe</button>
   <button type="button" class="balance-button" onclick="openFinanceIntegrity()">Vérifier mes données</button>
   <button type="button" class="balance-button" onclick="openFinanceExpenseDiagnostic()">Diagnostic des dépenses</button>
     <div class="card">
@@ -713,6 +714,7 @@ content="Balance Beta">
 <script src="ui.js" defer></script>
 <script src="balance.js" defer></script>
 <script src="budget.js" defer></script>
+<script src="suppressions.js" defer></script>
 <script src="operations.js" defer></script>
 <script src="integrite.js" defer></script>
 <script src="recurrents.js" defer></script>

@@ -185,6 +185,18 @@ const financeStore = (() => {
         request.onerror = () => resolve(undefined);
       }));
     },
+    async deletionCheckpoint() {
+      await this.settled();
+      return change((current,store) => new Promise(resolve => {
+        const request = store.get("before-deletion");
+        request.onsuccess = () => {
+          const previous = request.result;
+          resolve(previous && current.revision === previous.revision + 1 &&
+            current.revision === revision ? previous.values : null);
+        };
+        request.onerror = () => resolve(null);
+      }));
+    },
     getItem(key) {
       return values[key] ?? null;
     },
@@ -197,20 +209,20 @@ const financeStore = (() => {
     setItem(key, value) {
       this.write({[key]: String(value)});
     },
-    restore(expected, next) {
+    restore(expected, next, {checkpoint = "before-restore"} = {}) {
       if (restoring) return Promise.reject(Error("Une restauration est déjà en cours."));
       const validated = validateFinance(next);
       restoring = true;
       const operation = pending.then(() => {
         if (failure) throw failure;
-        if (canonicalFinance(expected) !== canonicalFinance(values)) throw Error("Les données ont changé. Rouvrez la sauvegarde.");
+        if (canonicalFinance(expected) !== canonicalFinance(values)) throw Error("Les données ont changé. Rouvrez l’opération.");
         return change((current, store) => {
           if (current.revision !== revision || canonicalFinance(current.values) !== canonicalFinance(expected)) {
             throw Error("Les données ont changé dans une autre fenêtre. Rechargez Balance avant de réessayer.");
           }
           if (canonicalFinance(expected) === canonicalFinance(validated)) return {stored: current};
           const result = {};
-          store.put(current, "before-restore");
+          if (checkpoint) store.put(current, checkpoint);
           store.put({revision: revision + 1, values: validated}, "current");
           const verification = store.get("current");
           verification.onsuccess = () => {

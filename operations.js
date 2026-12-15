@@ -54,12 +54,7 @@ function showBalanceExpense(row, back) {
     ["Voir les prélèvements",() => showBalanceRecurringExpense(rule)]);
   if (active && financeBudgetReference(row) && budgetKind(active) !== "credit") secondary.push(["Retirer la programmation",() => stopBalanceRecurringExpense(active,() => showBalanceExpense(row,back))]);
   if (rule && sameFinanceId(rule.referenceBudgetId,row.id)) secondary.push(["Voir les paiements",() => showBalanceRecurringPayments(rule)]);
-  secondary.push(["Supprimer",async () => {
-    if (confirm("Supprimer cette dépense ?") && await supprimerDepense(index())) {
-      if (back) back();
-      else closeModal();
-    }
-  }]);
+  secondary.push(["Supprimer",() => supprimerDepense(row,back,() => showBalanceExpense(row,back))]);
   if (back) plannerRowFinance(list,"","",[["Retour à la liste",back]]);
   plannerRowFinance(document.querySelector("#balance-expense-more ul"),"","",secondary);
 }

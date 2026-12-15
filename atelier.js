@@ -387,17 +387,7 @@ row
 
     e.stopPropagation();
 
-    if(
-      confirm(
-        "Supprimer cet appareil ?"
-      )
-    ){
-
-      supprimerAppareil(
-        realIndex
-      );
-
-    }
+    supprimerAppareil(a);
 
   });
   
@@ -872,9 +862,7 @@ function voirDetailsAppareil(index){
     .getElementById("btnDeleteAppareil")
     ?.addEventListener("click", () => {
 
-      closeModal();
-
-      supprimerAppareil(index);
+      supprimerAppareil(a);
 
     });
 
@@ -1085,8 +1073,10 @@ function modifierAppareil(index){
 // DELETE
 // =========================
 
-function supprimerAppareil(index) {
-  return persistAtelier(window.atelier.filter((_, position) => position !== index), "Appareil supprimé");
+function supprimerAppareil(appareil) {
+  confirmBalanceDeletion({key:"atelier",id:appareil.id,name:appareil.appareil,
+    label:"Supprimer l’appareil",description:"L’achat, les pièces, les frais et la vente de cette fiche seront retirés de l’Atelier.",
+    success:"Appareil supprimé."});
 }
 
 document.addEventListener(

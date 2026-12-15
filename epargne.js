@@ -202,19 +202,7 @@ row
 
     e.stopPropagation();
 
-    if(
-      confirm(
-  e.type === "retrait"
-    ? "Supprimer ce retrait ?"
-    : "Supprimer ce versement ?"
-)
-    ){
-
-      supprimerEpargne(
-        realIndex
-      );
-
-    }
+    supprimerEpargne(e);
 
   });
   
@@ -609,16 +597,10 @@ function modifierEpargne(index) {
 // SUPPRIMER
 // =========================
 
-function supprimerEpargne(index){
-
-  window.epargneHistorique.splice(index,1);
-
-  saveAll();
-
-  refreshApp();
-
-  showToast?.("Épargne supprimée");
-
+function supprimerEpargne(operation) {
+  confirmBalanceDeletion({key:"epargneHistorique",id:operation.id,
+    name:(operation.type === "retrait" ? "Retrait" : "Versement") + " · " + euro(operation.montant),
+    label:"Supprimer l’opération d’épargne",success:"Opération d’épargne supprimée."});
 }
 
 function openAddObjectifEpargne(){
@@ -803,26 +785,8 @@ function renderObjectifsEpargne(){
   .querySelector(".objectif-delete")
   ?.addEventListener("click", () => {
 
-    if(
-      !confirm(
-        `Supprimer "${obj.nom}" ?`
-      )
-    ){
-      return;
-    }
-
-    window.objectifsEpargne =
-      window.objectifsEpargne.filter(
-        o => o.id !== obj.id
-      );
-
-    saveAll();
-
-    refreshApp();
-
-    showToast?.(
-      "Objectif supprimé"
-    );
+    confirmBalanceDeletion({key:"finance_objectifs_epargne",id:obj.id,name:obj.nom,
+      label:"Supprimer l’objectif",success:"Objectif supprimé."});
 
   });
   

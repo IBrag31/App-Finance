@@ -73,25 +73,27 @@ document.addEventListener("click", e => {
 
 let toastTimeout;
 
-function showToast(message){
-
+function showToast(message, action){
   const toast = document.getElementById("toast");
-  if(!toast) return;
-
+  if (!toast) return;
   clearTimeout(toastTimeout);
-
-  toast.style.opacity = "0";
-
-  setTimeout(()=>{
-    toast.innerText = message;
-    toast.style.opacity = "1";
-  },10);
-
-  toastTimeout = setTimeout(()=>{
+  toast.replaceChildren(document.createTextNode(message));
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "balance-button";
+    button.textContent = action.label;
+    button.onclick = () => action.run(button);
+    toast.append(" ",button);
+  }
+  toast.style.opacity = "1";
+  toast.style.pointerEvents = action ? "auto" : "none";
+  toastTimeout = setTimeout(() => {
     toast.style.opacity = "0";
-  },1500);
+    toast.style.pointerEvents = "none";
+    toast.querySelector("button")?.remove();
+  },action ? 7000 : 1500);
 }
-
 
 // =========================
 // NAVIGATION (SIMPLIFIÉE)

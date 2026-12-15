@@ -188,15 +188,6 @@ function modifierRevenu(revenu) {
     };
   }
   const button = document.getElementById("balance-delete-transaction");
-  if (button) button.onclick = async () => {
-    if (!confirm("Supprimer ce revenu ?")) return;
-    button.disabled = true;
-    try {
-      await financeStore.write({revenusDetail:JSON.stringify(window.revenusDetail.filter(row => row.id !== revenu.id))});
-      refreshApp();
-      closeModal();
-    } catch (error) {
-      balanceOperationError(error.message);
-    } finally { button.disabled = false; }
-  };
+  if (button) button.onclick = () => confirmBalanceDeletion({key:"revenusDetail",id:revenu.id,name:revenu.nom,
+    label:"Supprimer le revenu",success:"Revenu supprimé.",onCancel:() => modifierRevenu(revenu)});
 }

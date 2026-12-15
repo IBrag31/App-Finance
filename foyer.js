@@ -122,6 +122,9 @@ function editFinanceContribution(account, rule, once = false) {
     await financeStore.write({finance_participations: JSON.stringify(
       [...financeContributions().filter(item => item.id !== updated.id), updated])});
   });
+  if (rule) addBalanceDeletionAction(document.getElementById("finance-planner-form"),"Supprimer la participation",() =>
+    confirmBalanceDeletion({key:"finance_participations",id:rule.id,name:rule.nom,label:"Supprimer la participation",
+      success:"Participation supprimée.",onCancel:() => editFinanceContribution(account,rule)}));
 }
 
 const financeContributionTransferMatches = (row, transfer) => !row.participationKey &&

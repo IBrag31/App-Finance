@@ -323,6 +323,9 @@ function showFinanceCreditDetails(schedule) {
   if (details.next) more.push(["Modifier une échéance",() => editFinanceOccurrence(details.next)]);
   if (!details.closed && data) more.push(["Enregistrer un remboursement anticipé",() => closeFinanceCredit(schedule,true)],
     ["Terminer le financement",() => closeFinanceCredit(schedule,false)]);
+  more.push(["Supprimer le financement",() => confirmBalanceDeletion({key:"finance_echeances",id:schedule.id,name:schedule.nom,
+    label:"Supprimer le financement",description:"Le financement sera retiré de Balance et de son groupe. Les mouvements bancaires restent enregistrés. Cette action ne résilie pas le contrat.",
+    success:"Financement supprimé.",onCancel:() => showFinanceCreditDetails(schedule)})]);
   if (expense) more.push(["Voir la dépense associée",() => showBalanceExpense(expense)]);
   if (more.length) plannerRowFinance(list,"Autres actions","",more);
 }

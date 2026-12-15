@@ -57,11 +57,9 @@ function editCreditGroup(group) {
   if (!group) buttons[0].textContent="Créer le groupe";
   else {
     buttons[0].onclick=()=>{form.querySelectorAll("[name=member]").forEach(box=>box.checked=false);form.onchange()};
-    buttons[1].onclick=async()=>{
-      if (!confirm("Supprimer le groupe et conserver ses financements ?")) return;
-      await financeStore.write({finance_groupes:JSON.stringify(groups.filter(g=>g.id!==group.id))});
-      closeModal();refreshApp();
-    };
+    buttons[1].onclick=()=>confirmBalanceDeletion({key:"finance_groupes",id:group.id,name:group.nom,
+      label:"Supprimer uniquement le groupe",description:"Les financements, les paiements et les échéanciers restent enregistrés.",
+      success:"Groupe supprimé. Vos financements sont conservés.",onCancel:()=>editCreditGroup(group)});
   }
 }
 

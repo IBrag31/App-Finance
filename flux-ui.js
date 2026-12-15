@@ -60,6 +60,9 @@ function editFinanceTransfer(transfer, preset = {}) {
       !confirm("Un virement similaire existe. Enregistrer un deuxième virement distinct ?")) throw Error("Virement inchangé.");
     await financeWriteTransfers(previous ? current.map(row => row.id === candidate.id ? candidate : row) : [...current, candidate]);
   });
+  if (transfer) addBalanceDeletionAction(document.getElementById("finance-planner-form"),"Supprimer le virement",() =>
+    confirmBalanceDeletion({key:"finance_virements",id:transfer.id,name:transfer.nom,label:"Supprimer le virement",
+      success:"Virement supprimé.",onCancel:() => editFinanceTransfer(transfer)}));
 }
 
 function linkFinanceTransfer(transfer, debit) {

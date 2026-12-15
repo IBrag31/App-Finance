@@ -705,3 +705,7 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 #balance-insight-summary button {margin:.3rem;min-height:44px}
 #insight-detail li {flex-wrap:wrap}
 #modalContent > svg[role="img"] {display:block;width:100%;max-height:12rem}
+
+#balance-delete-form { display: grid; gap: .75rem; }
+#balance-delete-form .balance-delete-danger { color: #ffbfb9; border-color: #b96c67; }
+#balance-delete-form [role="alert"]:empty { display: none; }

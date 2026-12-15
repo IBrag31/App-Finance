@@ -142,6 +142,10 @@ function editFinanceAccount(account, jointDefault = false) {
   const syncOwnership = () => { form.querySelector("[data-joint-fields]").hidden = form.elements.propriete.value !== "joint"; };
   form.elements.propriete.onchange = syncOwnership;
   syncOwnership();
+  if (account) addBalanceDeletionAction(form,"Supprimer le compte",() => confirmBalanceDeletion({
+    key:"finance_comptes",id:account.id,name:account.nom,label:"Supprimer le compte",
+    success:"Compte supprimé.",onCancel:() => editFinanceAccount(account)
+  }));
 }
 
 const budgetMonths = Array.from({length: 12}, (_, i) =>
@@ -576,19 +580,10 @@ function financeOccurrenceActions(event, linked) {
       else if (budgetKind(schedule) === "credit" && schedule.financement) editFinanceCredit(schedule);
       else editFinanceSchedule(schedule);
     }]);
-    actions.push(["Retirer", async () => {
-      if ([...window.depensesDetail, ...window.revenusDetail].some(row => hasScheduleFinance(row, schedule))) {
-        showToast("Annulez les rapprochements avant de retirer cette règle.");
-        return;
-      }
-      if (!confirm("Retirer cette règle et toutes ses échéances ?")) return;
-      try {
-        await financeStore.write({finance_echeances: JSON.stringify(financeSchedules().filter(item => item.id !== schedule.id))});
-        refreshApp();
-      } catch (error) {
-        showToast(error.message);
-      }
-    }]);
+    actions.push(["Retirer la programmation", () => confirmBalanceDeletion({key:"finance_echeances",id:schedule.id,name:schedule.nom,
+      label:budgetKind(schedule) === "credit" ? "Supprimer le financement" : "Retirer la programmation",
+      description:"Les opérations enregistrées sont conservées. Les échéances associées sont retirées.",
+      success:"Programmation retirée."})]);
   const funding = financeTransfers().find(item => item.achatId === schedule.id);
   if (funding) actions.push(["Virement de financement", () => editFinanceTransfer(funding)]);
   return actions;

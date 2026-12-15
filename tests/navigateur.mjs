@@ -55,6 +55,36 @@ try {
   await cdp("Page.enable");
   const beta = process.env.FINANCE_BETA === "1";
   const prefix = beta ? "finance-plus-beta:" : "";
+  if (process.env.FINANCE_DELETION_BASELINE === "1") {
+    await cdp("Page.navigate",{url:new URL("?demo=1",process.env.FINANCE_UPGRADE_URL).href});
+    await until("document.getElementById('finance-shell')?.inert === false");
+    for (const conflict of [false,true]) await browserTest("3F.6.2 · suppression et conflit " + conflict,`
+      const row={id:"baseline-363",nom:"Test suppression",type:"variable",montant:1,date:getDateAujourdhui(),mois:getMoisBudget()};
+      await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,row])});
+      refreshApp();
+      if (${conflict}) await new Promise((ok,fail)=>{
+        const request=indexedDB.open(financeBetaDatabase);
+        request.onerror=fail;
+        request.onsuccess=()=>{
+          const db=request.result, tx=db.transaction("state","readwrite"), store=tx.objectStore("state");
+          const read=store.get("current");
+          read.onsuccess=()=>store.put({...read.result,revision:read.result.revision+1},"current");
+          tx.oncomplete=()=>{db.close();ok()};
+          tx.onabort=fail;
+        };
+      });
+      window.confirm=()=>true;
+      showBalanceExpense(row);
+      [...document.querySelectorAll("#balance-expense-more button")].find(button=>button.textContent==="Supprimer").click();
+      let error="";
+      try { await financeStore.settled(); } catch(failure) { error=failure.message; }
+      check(window.depensesDetail.some(item=>item.id===row.id) === ${conflict},"affichage après suppression");
+      if (${conflict}) {
+        check(error.includes("autre fenêtre") && !JSON.parse(financeStore.snapshot().depensesDetail).some(item=>item.id===row.id),
+          "la suppression non validée a déjà modifié le cache interne");
+      }
+    `);
+  }
   if (process.env.FINANCE_UPGRADE_DIR && process.env.FINANCE_UPGRADE_URL) {
     const targetUrl = new URL("?demo=1", process.env.FINANCE_UPGRADE_URL).href;
     await cdp("Page.navigate", {url: targetUrl});
@@ -124,7 +154,7 @@ try {
     await evaluate(`navigator.serviceWorker.addEventListener("controllerchange", () => { window.balanceWorkerChanged = true; });
       navigator.serviceWorker.getRegistration().then(registration => registration.update()).then(() => true)`);
     await until("window.balanceWorkerChanged === true");
-    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v18") && !keys.includes("financeplus-beta-v17") && !keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
+    await until('caches.keys().then(keys => keys.includes("financeplus-beta-v19") && !keys.includes("financeplus-beta-v18") && !keys.includes("financeplus-beta-v17") && !keys.includes("financeplus-beta-v16") && !keys.includes("financeplus-beta-v15") && !keys.includes("financeplus-beta-v14") && !keys.includes("financeplus-beta-v13") && !keys.includes("financeplus-beta-v12") && !keys.includes("financeplus-beta-v11") && !keys.includes("financeplus-beta-v10") && !keys.includes("financeplus-beta-v9") && !keys.includes("financeplus-beta-v8") && !keys.includes("financeplus-beta-v1") && !keys.includes("financeplus-beta-v3") && !keys.includes("financeplus-beta-v4") && !keys.includes("financeplus-beta-v5") && !keys.includes("financeplus-beta-v6") && !keys.includes("financeplus-beta-v7"))');
     await cdp("Page.reload");
     await until("document.title === 'Balance Beta' && document.getElementById('finance-shell')?.inert === false");
     assert.deepEqual(await evaluate("financeAccounts().map(account => account.id)"), previousIds);
@@ -519,9 +549,8 @@ try {
       await form.onsubmit({preventDefault(){}});
       check(creditGroups()[0].members.length===3,"retrait");
       editCreditGroup(creditGroups()[0]);
-      const original=window.confirm;window.confirm=()=>true;
-      await document.querySelectorAll("#finance-planner-form button")[1].onclick();
-      window.confirm=original;
+      document.querySelectorAll("#finance-planner-form button")[1].click();
+      await document.getElementById("balance-delete-form").onsubmit({preventDefault(){}});
       check(!creditGroups().length&&before===financeStore.getItem("finance_echeances"),"suppression sans perte");
     `);
     await browserTest("3F.6.2 · alertes explicables, simulation et confirmation sans débit", `
@@ -564,6 +593,106 @@ try {
     await evaluate(`financeStore.restore(financeStore.snapshot(), ${JSON.stringify(before)}).then(() => {refreshApp(); showSection("resume");})`);
   }
 
+  await browserTest("3F.6.3 · dépense de 1 €, annulation, double appui et listes filtrées", `
+    const date=getDateAujourdhui(), month=date.slice(0,7);
+    const row={id:363001,nom:"Test suppression",montant:1,type:"variable",date,mois:month};
+    const before=balanceExpenseTotal(balanceExpenseRows({month,kind:"variable"}));
+    await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,row])});
+    refreshApp();
+    check(balanceExpenseTotal(balanceExpenseRows({month,kind:"variable"}))===before+100,"un euro dans le budget");
+    const detail=()=>{
+      const list=document.getElementById("balance-expense-list");
+      [...list.querySelectorAll("button")].find(b=>b.textContent.includes(row.nom)).click();
+      [...document.querySelectorAll("#balance-expense-more button")].find(b=>b.textContent==="Supprimer").click();
+    };
+    openBalanceExpenseList({kind:"variable",month});
+    detail();
+    document.querySelector("#balance-delete-form button[type=button]").click();
+    check(window.depensesDetail.some(item=>item.id===row.id),"annulation sans écriture");
+    openBalanceExpenseList({kind:"variable",month});
+    detail();
+    const form=document.getElementById("balance-delete-form");
+    const a=form.onsubmit({preventDefault(){}}), b=form.onsubmit({preventDefault(){}});
+    await Promise.all([a,b]);
+    check(!window.depensesDetail.some(item=>item.id===row.id) && !document.getElementById("balance-expense-list").textContent.includes(row.nom),"liste actualisée");
+    check(balanceExpenseTotal(balanceExpenseRows({month,kind:"variable"}))===before,"budget actualisé");
+    const envelope=JSON.parse(await encryptFinance(financeStore.snapshot(),"secret fictif 363"));
+    const backup=await decryptFinance(envelope,"secret fictif 363");
+    check(!JSON.parse(backup.depensesDetail).some(item=>item.id===row.id),"sauvegarde postérieure");
+    closeModal();
+  `);
+  await cdp("Page.reload");
+  await until("document.getElementById('finance-shell')?.inert === false");
+  await browserTest("3F.6.3 · suppression persistante et erreur visible depuis les résultats", `
+    check(!window.depensesDetail.some(item=>item.id===363001),"suppression relue depuis IndexedDB");
+    const date=getDateAujourdhui();
+    const row={id:financeId(),nom:"Test recherche 363",montant:1,type:"variable",date,mois:date.slice(0,7)};
+    const before=financeStore.snapshot();
+    await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,row])});refreshApp();
+    const erase=()=>{
+      balanceSearchOperations(balanceOperationCatalog(),"test recherche 363","",false)[0].open();
+      [...document.querySelectorAll("#balance-expense-more button")].find(b=>b.textContent==="Supprimer").click();
+      return document.getElementById("balance-delete-form");
+    };
+    let form=erase();
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,key){
+      if (key==="current") this.transaction.abort();
+      return original.call(this,value,key);
+    };
+    const operation=form.onsubmit({preventDefault(){}});
+    closeModal();
+    check(!document.getElementById("appModal").classList.contains("hidden"),"fermeture bloquée pendant l’écriture");
+    await operation;
+    check(form.querySelector("[role=alert]").textContent.includes("Aucune donnée") && window.depensesDetail.some(item=>item.id===row.id),
+      "erreur visible, ligne intacte");
+    IDBObjectStore.prototype.put=original;
+    await form.onsubmit({preventDefault(){}});
+    check(!window.depensesDetail.some(item=>item.id===row.id),"nouvelle tentative réussie");
+    confirmBalanceDeletion({key:"depensesDetail",id:row.id,name:row.nom});
+    check(document.querySelector("#balance-delete-form [role=alert]").textContent.includes("introuvable") &&
+      document.querySelector("#balance-delete-form button[type=submit]").disabled,"identifiant absent expliqué");
+    closeModal();
+    await financeStore.restore(financeStore.snapshot(),before);refreshApp();
+  `);
+  if (process.env.FINANCE_SCREENSHOTS) {
+    await mkdir(process.env.FINANCE_SCREENSHOTS,{recursive:true});
+    await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+    await evaluate(`(async()=>{const row={id:"capture363",nom:"Test suppression",montant:1,type:"variable",
+      referenceBudget:true}; await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,row])});
+      refreshApp(); supprimerDepense(row);})()`);
+    const capture = await cdp("Page.captureScreenshot",{format:"png"});
+    await writeFile(join(process.env.FINANCE_SCREENSHOTS,"suppression-iphone.png"),Buffer.from(capture.data,"base64"));
+    await evaluate("document.getElementById('balance-delete-form').onsubmit({preventDefault(){}})");
+    await cdp("Emulation.clearDeviceMetricsOverride");
+  }
+  const beforeRevisionConflict = await evaluate("financeStore.snapshot()");
+  await browserTest("3F.6.3 · conflit réel de révision sans modification du cache mémoire", `
+    const row={id:"conflict363",nom:"Dépense conflit fictif",type:"variable",montant:1};
+    await financeStore.write({depensesDetail:JSON.stringify([...window.depensesDetail,row])});
+    refreshApp();
+    supprimerDepense(row);
+    await new Promise((ok,fail)=>{
+      const request=indexedDB.open(financeBetaDatabase);
+      request.onerror=fail;
+      request.onsuccess=()=>{
+        const db=request.result, tx=db.transaction("state","readwrite"), store=tx.objectStore("state");
+        const read=store.get("current");
+        read.onsuccess=()=>store.put({...read.result,revision:read.result.revision+1},"current");
+        tx.oncomplete=()=>{db.close();ok()};
+        tx.onabort=fail;
+      };
+    });
+    const form=document.getElementById("balance-delete-form");
+    await form.onsubmit({preventDefault(){}});
+    check(form.querySelector("[role=alert]").textContent.includes("autre fenêtre") &&
+      JSON.parse(financeStore.snapshot().depensesDetail).some(item=>item.id===row.id) &&
+      window.depensesDetail.some(item=>item.id===row.id),"donnée intacte et conflit explicite");
+  `);
+  await cdp("Page.reload");
+  await until("document.getElementById('finance-shell')?.inert === false");
+  await evaluate(`(async()=>{if (!window.depensesDetail.some(row=>row.id==="conflict363")) throw Error("effacement persistant");
+    await financeStore.restore(financeStore.snapshot(),${JSON.stringify(beforeRevisionConflict)});refreshApp();})()`);
   for (const width of [390, 1280]) {
     await cdp("Emulation.setDeviceMetricsOverride", {width, height: 900, deviceScaleFactor: 1, mobile: false});
     assert.equal(await evaluate("document.querySelector('#section-resume').scrollWidth <= document.querySelector('#section-resume').clientWidth + 1"), true);
@@ -621,7 +750,7 @@ try {
     await browserTest("démonstration Beta hors ligne, réinitialisation et cloisonnement", `
       check(document.title === "Balance Beta", "nom PWA");
       check(!document.getElementById("finance-demo-tools").hidden, "indicateur de démonstration");
-      check(await caches.has("financeplus-beta-v18"), "cache bêta");
+      check(await caches.has("financeplus-beta-v19"), "cache bêta");
       check(financeAccounts().some(account => account.nom === "Compte courant fictif"), "comptes de démonstration");
       check(document.getElementById("finance-credits").textContent.includes("Financement vélo fictif"), "crédit de démonstration");
       check(document.getElementById("finance-insights").textContent.includes("Risque de découvert"), "risque de démonstration");

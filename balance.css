@@ -954,3 +954,21 @@ body .balance-nav > button[data-section] svg { color: inherit; }
 .balance-objective-values p { margin-block: 0; }
 .finance-planner { grid-template-columns: minmax(0,1fr); }
 .balance-period { grid-template-columns: var(--balance-action-size) minmax(0,1fr) var(--balance-action-size); }
+.balance-all-accounts > ul > li:not(.balance-bank-card) {
+  list-style: none;
+  padding: var(--balance-panel-space);
+  border: 1px dashed #105d4977;
+  border-radius: 1.15rem;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: .55rem;
+}
+.balance-all-accounts > ul > li:not(.balance-bank-card) button {
+  min-height: 44px;
+  padding: .35rem .7rem;
+  border: 1px solid #d4b77d55;
+  border-radius: 999px;
+  background: var(--balance-action-bg);
+  color: var(--balance-action-fg);
+}

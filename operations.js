@@ -343,12 +343,16 @@ function renderContinuityExpenses() {
   setText("balance-expense-total",amount(rows));
   setText("balance-expense-common","Ma part des dépenses communes · " + amount(rows.filter(row => row.commun)));
   const summary = financeBudgetSummary(rows);
-  setText("balance-expense-budget-status", [
-    "Déjà payé et enregistré " + balanceMoney(summary.paid),
-    "Programmé, à payer " + balanceMoney(summary.remaining),
-    summary.undated > 0 && "Sans date de paiement " + balanceMoney(summary.undated),
-    summary.incomplete && "Montant à confirmer"
-  ].filter(Boolean).join(" · "));
+  const states = document.getElementById("balance-expense-budget-status");
+  states.replaceChildren();
+  for (const [label,value] of [["Déjà payé",summary.paid],["Programmé",summary.remaining],["Sans date de paiement",summary.undated]]) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt"), amount = document.createElement("dd");
+    term.textContent = label;
+    amount.textContent = balanceMoney(value);
+    row.append(term,amount); states.append(row);
+  }
+  if (summary.incomplete) states.append("Montant à confirmer");
   const historic = rows.filter(row => !financeDate(row) && !row.budgetReference);
   const historyNote = document.getElementById("balance-expense-history-note");
   historyNote.hidden = !historic.length;
@@ -387,7 +391,7 @@ function renderBalanceMonthlyCategories(rows,month) {
     row.append(button);
     list.append(row);
   }
-  renderBalanceExpenseAnalysis(categories,overall,balanceMonthLabel(month),"balance-category-overview");
+
 }
 
 function balanceCategoryColor(category) {
@@ -397,20 +401,20 @@ function balanceCategoryColor(category) {
   return balanceCategoryPalette[hash % balanceCategoryPalette.length];
 }
 
-function renderBalanceExpenseAnalysis(categories, total, period, target = "balance-category-analysis") {
+function renderBalanceExpenseAnalysis(categories, total, period, target = "balance-category-analysis", range = {}) {
   const node = document.getElementById(target);
   const entries = [...categories].sort((a,b) => (balanceState.masked ? 0 : b[1] - a[1]) || a[0].localeCompare(b[0]));
   const state = balanceExpenseState;
   if (!categories.has(state.category)) state.category = "";
   const visible = !balanceState.masked && total > 0;
   node.innerHTML = `<div class="balance-panel-heading"><p>${escapeFinance(period)}</p>
-    <button class="balance-button" data-category-manage type="button">Catégories</button></div>
+    <button class="balance-button" data-category-manage type="button">${balanceIcon("folder")}Catégories</button></div>
     ${visible ? '<div class="balance-category-ring"><svg viewBox="0 0 120 120" aria-hidden="true"></svg><div></div></div>' : ""}
     <ul class="finance-list"></ul><div class="balance-inline-actions"></div>`;
   node.querySelector("[data-category-manage]").onclick = openBalanceCategories;
   const setCategory = category => {
     state.category = state.category === category ? "" : category;
-    renderBalanceExpenseAnalysis(categories, total, period, target);
+    renderBalanceExpenseAnalysis(categories,total,period,target,range);
     [...node.querySelectorAll("[data-category-index]")].find(button => Number(button.dataset.categoryIndex) === entries.findIndex(entry => entry[0] === category))?.focus();
   };
   if (visible) {
@@ -440,7 +444,7 @@ function renderBalanceExpenseAnalysis(categories, total, period, target = "balan
     const percent = total > 0 ? Math.max(0, cents / total * 100) : 0;
     button.innerHTML = `<span>${balanceIcon(financeCategoryIcon(category))}${escapeFinance(balancePlainLabel(category))}</span>
       <strong>${balanceMoney(cents)}${visible ? " · " + Math.round(percent) + " %" : ""}</strong>
-      ${visible ? `<progress max="100" value="${Math.min(100, percent)}" aria-label="Part de la catégorie" style="accent-color:${balanceCategoryColor(category)}"></progress>` : ""}`;
+      ${visible ? `<progress max="100" value="${Math.min(100, percent)}" aria-label="Part de la catégorie" ></progress>` : ""}`;
     button.onclick = () => setCategory(category);
     row.append(button);
     list.append(row);
@@ -450,7 +454,7 @@ function renderBalanceExpenseAnalysis(categories, total, period, target = "balan
     actions.className = "finance-list";
     node.querySelector(".balance-inline-actions").append(actions);
     plannerRowFinance(actions, "Catégorie sélectionnée", balancePlainLabel(state.category), [
-      ["Voir les transactions", () => { openBalanceExpenseList({category:state.category}); }],
+      ["Voir les transactions", () => { openBalanceExpenseList({category:state.category,...range}); }],
       ["Vue globale", () => setCategory(state.category)]]);
   }
 }

@@ -1,5 +1,13 @@
 "use strict";
 
+const balanceActionIcons = {
+  add:["Ajouter",'<path d="M12 5v14M5 12h14"/>'],
+  previous:["Précédent",'<path d="m15 5-7 7 7 7"/>'],
+  next:["Suivant",'<path d="m9 5 7 7-7 7"/>'],
+  reorder:["Réorganiser",'<path d="M5 6h14M5 12h14M5 18h14"/>'],
+  calendar:["Calendrier",'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>'],
+  filter:["Filtrer",'<path d="M4 5h16M7 12h10M10 19h4"/>']
+};
 const continuityIcons = {
   search: ['Rechercher', '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>'],
   in: ['Entrée', '<path d="M12 3v13m-5-5 5 5 5-5M4 20h16"/>'],
@@ -35,7 +43,7 @@ const continuityIcons = {
 };
 
 function balanceIcon(name) {
-  return `<svg class="balance-category-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(continuityIcons[name] || continuityIcons.folder)[1]}</svg>`;
+  return `<svg class="balance-category-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(balanceActionIcons[name] || continuityIcons[name] || continuityIcons.folder)[1]}</svg>`;
 }
 
 function balancePlainLabel(label) {
@@ -210,6 +218,17 @@ function renderContinuityAtelier() {
   const margin = balanceAtelierMargins(getAppareilsDuMois());
   setText("atelierRealise", euro(margin.realise));
   setText("atelierPotentiel", euro(margin.potentiel));
+  const list = document.getElementById("atelierList");
+  if (!getAppareilsDuMois().length && !list.querySelector("button")) {
+    list.classList.add("balance-empty");
+    list.replaceChildren(document.createTextNode("Aucun appareil pour ce mois."));
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "balance-button";
+    action.textContent = "Ajouter un appareil";
+    action.onclick = openAddAppareil;
+    list.append(action);
+  } else list.classList.remove("balance-empty");
 }
 
 const balanceObjectiveFields = [
@@ -244,7 +263,12 @@ function renderBalanceObjectives() {
       </div>
       <div class="balance-objective-values"><strong class="balance-objective-amount">${euro(actual)}</strong>
       <p>${metric.percent == null ? "Objectif non défini" : caption + " · " + euro(target)}</p></div>`;
-    row.querySelector("button").onclick = () => showSection(route);
+    const action = row.querySelector("button");
+    action.setAttribute("aria-label", title + " · " + euro(actual));
+    action.onclick = () => showSection(route);
+    row.onclick = event => {
+      if (event.target !== action && !action.contains(event.target)) action.click();
+    };
     if (metric.percent != null && !balanceState.masked) {
       const remaining = metric.remaining;
       const note = route === "depenses" ? (surplus ? "Dépassement" : "Budget restant") + " · " + euro(Math.abs(remaining))
@@ -256,6 +280,11 @@ function renderBalanceObjectives() {
     if (route === "epargne") row.insertAdjacentHTML("beforeend", "<p>Épargne bancaire et espèces · Aujourd’hui</p>");
     list.append(row);
   }
+}
+
+function openBalanceObjectiveSettings(only) {
+  showSection("settings");
+  editBalanceObjectives(only);
 }
 
 function editBalanceObjectives(only) {

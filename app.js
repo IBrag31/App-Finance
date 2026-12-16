@@ -196,6 +196,7 @@
 
   renderContinuitySavings();
   renderContinuityExpenses();
+  if (document.getElementById("section-analyses").classList.contains("active")) renderBalanceAnalyses();
 
   renderAtelier?.();
   document.getElementById("balance-atelier-month").value = getMoisBudget();

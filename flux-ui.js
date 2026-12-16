@@ -106,6 +106,14 @@ function showFinanceAccountMovements(account) {
   }
 }
 
+function openBalanceStatementPicker() {
+  openModal("Contrôler un solde",'<ul class="finance-list" id="balance-statement-accounts"></ul>');
+  const list = document.getElementById("balance-statement-accounts");
+  const accounts = financeAccounts();
+  if (!accounts.length) plannerRowFinance(list,"Aucun compte disponible","",[["Ajouter un compte",() => editFinanceAccount()]]);
+  for (const account of accounts) plannerRowFinance(list,account.nom,"",[["Contrôler",() => showFinanceStatement(account)]]);
+}
+
 function showFinanceStatement(account) {
   openModal("Contrôler le solde · " + account.nom, `
     <form id="balance-statement-form">

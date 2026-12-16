@@ -33,33 +33,76 @@ function intelligenceCards(insights,{today,accounts,projections,financings,expen
     card.title={overdraft:"Risque de découvert",budget:"Budget libre négatif",limit:"Plafond mensuel dépassé",
       installments:card.count+" échéance(s) passée(s) à vérifier",variance:"Débit supérieur à la prévision",
       foyer:card.message,repeat:"Dépense mensuelle probable",ending:"Dernière mensualité prévue"}[kind];
-    card.level=({overdraft:"Risque financier",repeat:"Suggestion",ending:"Information"})[kind]||"À vérifier";
+    card.level=({overdraft:"Risque financier",budget:"Risque financier",limit:"Risque financier",repeat:"Suggestion",ending:"Information"})[kind]||"À vérifier";
   }
   return cards;
 }
 
-function renderFinanceIntelligence(insights,context) {
-  const list=document.getElementById("finance-insights");
-  list.replaceChildren();
-  const cards=intelligenceCards(insights,context);
-  const count=level=>cards.filter(c=>c.level===level).length;
-  const incomplete=context.financings.some(i=>i.details.incomplete)||!context.projections.size||[...context.projections.values()].some(p=>!p.forecast||p.forecast.incomplete)||
-    context.accounts.some(a=>a.date>context.today||a.solde==null)||cards.some(c=>c.kind==="foyer");
-  document.getElementById("finance-insights-title").innerHTML=balanceIcon("bolt")+" "+count("À vérifier")+" à vérifier · "+
-    count("Risque financier")+(count("Risque financier")===1?" risque financier":" risques financiers");
-  document.getElementById("insight-state").textContent=incomplete?"Prévisions incomplètes · vérifiez les soldes et les échéances.":"Prévisions calculées sur les opérations connues.";
-  for(const card of cards) {
-    const li=document.createElement("li");li.dataset.insight=card.kind;li.dataset.level=card.level;
-    const button=creditAction(li,"",()=>openInsight(card));
-    button.innerHTML=balanceIcon(card.schedule?"credit":card.account?"bank":"bolt")+
-      `<span><small>${card.level}</small><strong>${escapeFinance(card.name)}</strong>${escapeFinance(card.title)}
-      <small>${[card.date&&balanceFormatDate(card.date),card.cents!=null&&balanceMoney(card.cents)].filter(Boolean).join(" · ")}</small></span>›`;
-    list.append(li);
+const balanceInsightLevels = ["Risque financier","À vérifier","Suggestion"];
+let balanceInsightCounts = [0,0,0];
+let balanceInsightFilter = "";
+
+function renderInsightCounters(node) {
+  node.replaceChildren();
+  for (const [index,label] of ["Risques financiers","Paiements à vérifier","Suggestions"].entries()) {
+    const item = document.createElement("div");
+    const count = document.createElement("strong");
+    count.textContent = balanceInsightCounts[index];
+    item.append(count,label);
+    node.append(item);
   }
-  const history=new Set(context.expenses.filter(r=>!r.rapprochement&&financeDate(r)<=context.today).map(r=>financeDate(r)?.slice(0,7)).filter(Boolean));
-  if(!count("Suggestion")) plannerRowFinance(document.getElementById("finance-recurring"),
-    history.size<3?"Historique insuffisant":"Aucune nouvelle suggestion","La détection demande trois mois consécutifs de débits identiques sur le même compte.",[]);
-  if(!cards.length)plannerRowFinance(list,"Aucune alerte calculée","",[]);
+}
+
+function renderFinanceIntelligence(insights,context) {
+  const list = document.getElementById("finance-insights");
+  const ahead = document.getElementById("insight-ahead");
+  const suggestions = document.getElementById("insight-suggestions");
+  for (const node of [list,ahead,suggestions]) node.replaceChildren();
+  const cards = intelligenceCards(insights,context);
+  balanceInsightCounts = balanceInsightLevels.map(level => cards.filter(card => card.level === level).length);
+  renderInsightCounters(document.getElementById("insight-counts"));
+  const incomplete = context.financings.some(i => i.details.incomplete) || !context.projections.size ||
+    [...context.projections.values()].some(p => !p.forecast || p.forecast.incomplete) ||
+    context.accounts.some(a => a.date > context.today || a.solde == null) || cards.some(c => c.kind === "foyer");
+  document.getElementById("insight-state").textContent = incomplete ? "Prévisions partielles. Vérifiez les soldes et les échéances." :
+    balanceInsightCounts[0] ? "Des risques demandent votre attention." : balanceInsightCounts[1] ?
+      "Des paiements restent à vérifier." : "Aucun risque détecté dans les prévisions.";
+  for (const card of cards) {
+    const li = document.createElement("li");
+    li.dataset.insight = card.kind;
+    li.dataset.level = card.level;
+    const button = creditAction(li,"",() => openInsight(card));
+    button.innerHTML = balanceIcon(card.schedule ? "credit" : card.account ? "bank" : "bolt") +
+      `<span><small>${card.level}</small><strong>${escapeFinance(card.name)}</strong>${escapeFinance(card.title)}
+      <small>${[card.date && balanceFormatDate(card.date),card.cents != null && balanceMoney(card.cents)].filter(Boolean).join(" · ")}</small></span>›`;
+    (card.level === "Suggestion" ? suggestions : card.level === "Information" ? ahead : list).append(li);
+  }
+  const through = budgetDateOffset(context.today,90);
+  for (const step of financeCreditRelease(context.financings,context.today).filter(step => step.date <= through).slice(0,3)) {
+    plannerRowFinance(ahead,"Variation du budget libre",balanceFormatDate(step.date) + " · " + balanceMoney(step.cents) + " / mois",
+      [["Financements",() => showSection("credits")]]);
+  }
+  const next = balanceCalendarEvents(context.today,through).find(event => event.due);
+  if (next) plannerRowFinance(ahead,next.title,balanceFormatDate(next.date) + " · " +
+    (next.cents == null ? "Montant à confirmer" : balanceMoney(next.cents)),[["Voir l’échéance",() => openBalanceCalendarRow(next)]]);
+  if (!ahead.children.length) plannerRowFinance(ahead,"Aucune variation connue sur 90 jours","",[]);
+  if (!suggestions.children.length) {
+    const history = new Set(context.expenses.filter(row => !row.rapprochement && financeDate(row) <= context.today)
+      .map(row => financeDate(row)?.slice(0,7)).filter(Boolean));
+    plannerRowFinance(suggestions,history.size < 3 ? "Historique insuffisant" : "Aucune nouvelle suggestion",
+      history.size < 3 ? "Trois mois consécutifs de débits identiques sont nécessaires." : "",[]);
+  }
+  const filters = [...document.querySelectorAll("[data-insight-filter]")];
+  const applyFilter = () => {
+    for (const button of filters) button.setAttribute("aria-pressed",String(button.dataset.insightFilter === balanceInsightFilter));
+    for (const row of list.children) row.hidden = Boolean(balanceInsightFilter && row.dataset.level !== balanceInsightFilter);
+    document.getElementById("insight-empty").hidden = [...list.children].some(row => !row.hidden);
+  };
+  for (const button of filters) button.onclick = () => {
+    balanceInsightFilter = button.dataset.insightFilter;
+    applyFilter();
+  };
+  applyFilter();
 }
 
 function riskGraph(account,forecast,day) {

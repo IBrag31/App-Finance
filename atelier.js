@@ -248,123 +248,26 @@ function renderAtelier(){
       const row =
         document.createElement("div");
 
-      row.className =
-  "atelier-card swipe-card";
-
-      row.addEventListener("click", () => {
-
-  if(
-    row.classList.contains("swiped")
-  ){
-    return;
-  }
-
-  modifierAppareil(realIndex);
-
-});
-
-
+      row.className = "atelier-card swipe-card";
+      const status = {vendu:"Vendu",repare:"Réparé",encours:"En cours"}[a.statut] || "En cours";
       row.innerHTML = `
-
-<div class="atelier-actions">
-
-  <button
-    class="atelier-edit"
-  >
-    Modifier
-  </button>
-
-  <button
-    class="atelier-delete"
-  >
-    Supprimer
-  </button>
-
-</div>
-
-<div class="atelier-content">
-
-  <div class="atelier-top">
-
-    <div class="atelier-title">
-
-      ${getAppareilIcon(a.appareil)}
-      ${escapeFinance(a.appareil)}
-
-    </div>
-
-    <div
-      class="atelier-marge"
-      style="
-        color:${getMargeColor(marge)}
-      "
-    >
-
-      ${Number(a.vente) > 0 ? (marge >= 0 ? "+" : "") + euro(marge) : "—"}
-      <small>${a.statut === "vendu" ? "Réalisé" : "Potentiel"}</small>
-
-    </div>
-
-  </div>
-
-  <div
-    class="
-      atelier-badge
-
-      ${
-        a.statut === "vendu"
-          ? "badge-vendu"
-          : a.statut === "repare"
-          ? "badge-repare"
-          : "badge-encours"
-      }
-    "
-  >
-
-    ${
-      a.statut === "vendu"
-        ? "Vendu"
-        : a.statut === "repare"
-        ? "Réparé"
-        : "En réparation"
-    }
-
-  </div>
-
-  <button class="balance-button atelier-link" type="button">Associer une transaction</button>
-
-  <div class="atelier-infos">
-
-    <div>
-      Achat :
-      <strong>${euro(a.achat)}</strong>
-    </div>
-
-    <div>
-      Pièces :
-      <strong>${euro(a.pieces)}</strong>
-    </div>
-
-    <div>
-      Frais annexes
-      <strong>${euro(a.frais || 0)}</strong>
-    </div>
-
-    <div>
-      Vente :
-      <strong>${euro(a.vente)}</strong>
-    </div>
-
-    <div>
-      Coût total :
-      <strong>${euro(coutTotal)}</strong>
-    </div>
-
-  </div>
-
-</div>
-
-`;
+        <div class="atelier-actions">
+          <button type="button" class="atelier-edit">Modifier</button>
+          <button type="button" class="atelier-delete">Supprimer</button>
+        </div>
+        <div class="atelier-content">
+          <button type="button" class="atelier-item-detail">
+            <span class="atelier-title">${balanceIcon("device")}${escapeFinance(a.appareil)}</span>
+            <span class="atelier-item-status">${status}</span>
+            <span>Coût engagé <strong>${euro(coutTotal)}</strong></span>
+            <span>${a.statut === "vendu" ? "Vente" : "Vente estimée"} <strong>${Number(a.vente) > 0 ? euro(a.vente) : "—"}</strong></span>
+            <span>${a.statut === "vendu" ? "Bénéfice réalisé" : "Bénéfice potentiel"} <strong>${Number(a.vente) > 0 ? euro(marge) : "—"}</strong></span>
+          </button>
+          <button class="balance-button atelier-link" type="button">Associer une transaction</button>
+        </div>`;
+      row.querySelector(".atelier-item-detail").onclick = () => {
+        if (!row.classList.contains("swiped")) voirDetailsAppareil(realIndex);
+      };
 
 row.querySelector(".atelier-link").onclick = event => {
   event.stopPropagation();

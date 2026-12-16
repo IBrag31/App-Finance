@@ -128,8 +128,8 @@ function renderBalanceSummary() {
   const monthly = eligible.map(account => financeProjection(account, monthEnd, schedules, credits, expenses, today));
   const budget = financeBudgetSummary(balanceMonthlyBudget(currentMonth));
   const free = monthly.reduce((sum, item) => sum + item.forecast, 0) - budget.undated;
+  setText("balance-free-amount",monthly.length ? balanceMoney(free) : "—");
   const details = [
-    monthly.length && "Budget libre prévu en fin de mois · " + balanceMoney(free),
     budget.undated > 0 && "Les dépenses sans date réduisent le budget libre sans modifier la courbe bancaire.",
     (projections.some(item => item.incomplete) || budget.incomplete) && "Prévision partielle · des montants restent à confirmer."
   ].filter(Boolean);
@@ -139,15 +139,7 @@ function renderBalanceSummary() {
   }
   renderBalanceChart();
   renderBalanceUpcoming(today);
-  const alertCount = document.querySelectorAll("#finance-insights li[data-insight]").length;
-  document.getElementById("balance-insight-summary").textContent = alertCount
-    ? new Intl.NumberFormat("fr-FR").format(alertCount) + (alertCount === 1 ? " alerte à examiner" : " alertes à examiner")
-    : "Aucune alerte calculée.";
-  const summary=document.getElementById("balance-insight-summary");
-  for(const button of [...document.querySelectorAll("#finance-insights [data-insight] button")].slice(0,2)){
-    creditAction(summary,button.querySelector("strong").textContent+" ›",button.onclick);
-  }
-  if(!alertCount) summary.textContent+=" "+document.getElementById("insight-state").textContent;
+  renderInsightCounters(document.getElementById("balance-insight-summary"));
 }
 
 const balanceCalendar = {week: "", weekDay: "", month: "", monthDay: "", allWeek: false};
@@ -247,7 +239,7 @@ function renderBalanceCalendarRows(list, rows, dates = false) {
     button.innerHTML = `${balanceIcon(row.icon || financeCategoryIcon(row.category))}
       <span><strong>${escapeFinance(row.title || "Opération")}</strong>${dates ? `<small>${balanceDateLabel(row.date)}</small>` : ""}</span>
       <span class="balance-calendar-money">${balanceCalendarAmount(row)}
-        ${row.shared && row.personal != null ? `<small>${balanceIcon("people")}<span>Part personnelle ${balanceMoney(row.personal)}</span></small>` : ""}</span>`;
+        ${row.shared && row.personal != null ? `<small>${balanceIcon("people")}<span>Ma part ${balanceMoney(row.personal)}</span></small>` : ""}</span>`;
     button.onclick = () => openBalanceCalendarRow(row);
     item.append(button);
     list.append(item);
@@ -257,9 +249,9 @@ function renderBalanceCalendarRows(list, rows, dates = false) {
 function balanceCalendarGrid(node, {first, days, selected, title, dates, step, choose, reset, actions = [], weekly = false}) {
   const today = getDateAujourdhui();
   node.innerHTML = `<div class="balance-period" role="group" aria-label="Navigation par période">
-    <button class="balance-button" type="button" data-step="-1" aria-label="Période précédente">‹</button>
+    <button class="balance-button balance-icon-button" type="button" data-step="-1" aria-label="Période précédente">${balanceIcon("previous")}</button>
     <strong aria-live="polite">${title}</strong>
-    <button class="balance-button" type="button" data-step="1" aria-label="Période suivante">›</button>
+    <button class="balance-button balance-icon-button" type="button" data-step="1" aria-label="Période suivante">${balanceIcon("next")}</button>
     </div>
     <div class="balance-days">${balanceWeekdays.map(day => `<span>${day}</span>`).join("")}
     ${Array.from({length: days}, (_, index) => {
@@ -270,7 +262,7 @@ function balanceCalendarGrid(node, {first, days, selected, title, dates, step, c
         aria-pressed="${selected === date}" ${today === date ? 'aria-current="date"' : ""}>${Number(date.slice(8))}<i ${visible.due ? "" : "hidden"}></i></button>` : "<span></span>";
     }).join("")}</div>
     <div class="balance-action-grid">
-      <button class="balance-button" type="button" data-today>Aujourd’hui</button>
+      <button class="balance-button" type="button" data-today>${balanceIcon("history")}Aujourd’hui</button>
       ${weekly ? '<button class="balance-button" type="button" data-month-view>Calendrier</button>' : ""}
     </div><div class="balance-calendar-options"></div>`;
   for (const button of node.querySelectorAll("[data-step]")) button.onclick = () => {
@@ -291,14 +283,14 @@ function balanceCalendarGrid(node, {first, days, selected, title, dates, step, c
     const button = document.createElement("button");
     button.type = "button";
     button.className = "balance-button";
-    button.textContent = label;
+    button.innerHTML = balanceIcon("calendar") + escapeFinance(label);
     button.setAttribute("aria-pressed", String(pressed));
     button.dataset.periodAction = "";
     button.onclick = () => {
       action();
       node.querySelector("[data-period-action]")?.focus();
     };
-    node.querySelector(".balance-calendar-options").append(button);
+    node.querySelector(".balance-action-grid").append(button);
   }
   let touch = null;
   node.ontouchstart = event => {

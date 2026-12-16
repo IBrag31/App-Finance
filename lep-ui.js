@@ -59,7 +59,7 @@ function lepSavingsOverview(account, actual, today = getDateAujourdhui(), additi
   if (savings.uncertain) missing.push("Mouvements ou dates bancaires à vérifier");
   if (!currentKnown) missing.push("Solde de référence actuel");
   return {
-    year, actual, missing, rate: lepLatestRate(lep, today), credited: counted, latest, openingKnown, start: known.start,
+    year, actual, missing, rolling, rate: lepLatestRate(lep, today), credited: counted, latest, openingKnown, start: known.start,
     approximate: !manual || !openingKnown || annual.missing || future.missing || savings.uncertain,
     acquired: !missing.length && currentYear?.periods ? currentYear.estimated : null,
     annual: currentKnown && annual.years[year]?.periods ? annual.years[year].estimated : null,
@@ -210,19 +210,20 @@ function renderFinanceLEPCard(container, account, actual) {
       <div><dt>Intérêts crédités · ${metrics.year}</dt><dd>${display(metrics.credited)}</dd></div>
       <div><dt>Intérêts estimés au 31 décembre</dt><dd>${display(metrics.annual)}</dd></div>
       <div><dt>Intérêts estimés · 12 prochains mois</dt><dd>${display(metrics.future)}</dd></div>
-      <div><dt>Capital projeté · 12 mois</dt><dd>${display(metrics.capital)}</dd></div>
+      <div><dt>Capital projeté au ${balanceFormatDate(metrics.rolling)}</dt><dd>${display(metrics.capital)}</dd></div>
     </dl>
     ${metrics.missing.length ? `<p>${metrics.missing.join(" · ")}</p><button class="balance-button" data-complete type="button">Compléter l’historique</button>` : ""}
     <p>${metrics.latest ? "Dernier crédit constaté · " + display(metrics.latest.cents) + " · " + balanceFormatDate(metrics.latest.date) + ". " : ""}
-      ${metrics.approximate ? "Les projections dépendent des mouvements et des taux saisis. " : ""}Les taux futurs restent hypothétiques.</p>
+      Les taux futurs restent hypothétiques.</p>
+    <details class="balance-help"><summary>Comprendre la projection</summary><p>Le capital projeté inclut les versements, les retraits et les intérêts capitalisés au 31 décembre. L’estimation des douze prochains mois inclut aussi les intérêts gagnés après cette date, jusqu’au ${balanceFormatDate(metrics.rolling)}.</p></details>
     <button class="balance-button" data-simulate type="button">Simuler mes intérêts</button>
     <details class="balance-savings-details"><summary>Paramètres du livret</summary><div class="balance-inline-actions"></div></details>`;
   const addActions = (parent, actions) => {
     for (const [label, icon, action] of actions) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "balance-button";
-      button.innerHTML = balanceIcon(icon) + label;
+      button.className = "balance-button balance-labelled-action";
+      button.innerHTML = balanceIcon(icon) + escapeFinance(label);
       button.onclick = action;
       parent.append(button);
     }

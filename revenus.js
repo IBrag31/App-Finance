@@ -111,8 +111,9 @@ function renderBalanceIncomeMonths(selected) {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("aria-pressed", String(selected === month));
+    if (month === current) button.setAttribute("aria-current","date");
     button.setAttribute("aria-label", balanceMonthLabel(month) + " · " + balanceMoney(cents));
-    button.innerHTML = `<span style="height:${Math.max(0,cents / max * 100)}%"></span><small>${month.slice(5)}</small>`;
+    button.innerHTML = `<span style="height:${Math.max(0,cents / max * 100)}%"></span><small>${balanceMonthShort(month)}</small>`;
     button.onclick = () => select(month);
     chart.append(button);
   }

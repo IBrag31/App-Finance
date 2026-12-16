@@ -637,7 +637,7 @@ function renderFinancePlanner() {
       ${account.lep && !joint ? `<span>Taux annuel <strong>${rate ? (rate.bps/100).toLocaleString("fr-FR") + " %" : "Non renseigné"}</strong></span>` :
         `<span>Solde prévu au ${balanceDateLabel(accountMonthEnd)} <strong>${shown(display?.forecast)}</strong></span>`}
       ${display?.incomplete ? "<span>Prévision partielle</span>" : ""}
-      ${risk ? `<span class="balance-warning">Risque de découvert le ${balanceFormatDate(risk)}</span>` : ""}</button>`;
+      </button>`;
     card.querySelector("button").onclick = () => {
       if (financeJoint(account)) { showFinanceJoint(account); return; }
       openModal(account.nom, '<ul class="finance-list" id="balance-account-detail"></ul>');
@@ -652,6 +652,15 @@ function renderFinancePlanner() {
       plannerRowFinance(list, "Actions", "", [["Mouvements", () => showFinanceAccountMovements(account)],
         ["Contrôler le solde", () => showFinanceStatement(account)], ["Modifier", () => editFinanceAccount(account)]]);
     };
+    if (risk && negative) {
+      const alert = document.createElement("button");
+      alert.type = "button";
+      alert.className = "balance-button balance-risk-pill";
+      alert.textContent = "Risque · " + balanceFormatDate(risk);
+      alert.onclick = () => openInsight({kind:"overdraft",title:"Risque de découvert",level:"Risque financier",
+        name:account.nom,account,date:negative.date,cents:negative.cents,forecast});
+      card.append(alert);
+    }
     const actions = document.createElement("div");
     actions.className = "balance-bank-actions";
     for (const [label, icon, action] of [
@@ -661,7 +670,7 @@ function renderFinancePlanner() {
     ]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "balance-button";
+      button.className = "balance-button balance-icon-button";
       button.setAttribute("aria-label", label);
       button.title = label;
       button.innerHTML = balanceIcon(icon);

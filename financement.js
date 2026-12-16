@@ -405,7 +405,15 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     const open = remaining.reduce((sum,{schedule,details}) => sum + share(schedule,details.openCents),0);
     const steps = financeCreditRelease(filtered,today,scope.value === "joint" ? "all" : scope.value);
     const next = steps[0];
-    setText("finance-credits-totals",active.length + " en cours · " + balanceMoney(monthly) + " / mois"+(active.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":""));
+    const scopeLabel = {personal:"Ma part",joint:"Financements communs",all:"Montants totaux"}[scope.value];
+    setText("finance-credit-shortcut",scopeLabel + " · " + active.length + " en cours");
+    setText("finance-credit-shortcut-monthly",balanceMoney(monthly) + " / mois" +
+      (active.some(item => financeCreditMonthly(item.schedule,today) == null) ? " · partiel" : ""));
+    setText("finance-credit-shortcut-next",next ?
+      "Variation le " + balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) + " / mois" : "Aucune variation connue");
+
+    setText("finance-credits-totals",active.length + " financements en cours");
+    setText("finance-credits-monthly","Mensualités · " + balanceMoney(monthly) + " / mois"+(active.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":""));
     setText("finance-credits-open","Échéances restantes connues · " + balanceMoney(open)+(remaining.some(i=>i.details.incomplete)?" (partiel · contrat incomplet exclu de la courbe)":""));
     setText("finance-credits-next",next ? "Variation du budget libre · " + balanceFormatDate(next.date) + " · " + balanceMoney(next.cents) + " / mois" : "");
     const horizons = {"12":12,"24":24,"60":60};
@@ -449,11 +457,6 @@ function renderFinanceCredits(schedules,accounts,expenses,today) {
     saveCreditPrefs({scope:scope.value,horizon:horizon.value});
   };
   render();
-  const personal = items.filter(({details}) => !details.closed && details.remaining > 0 && details.final >= today);
-  const monthly = personal.reduce((sum,{schedule}) => sum + budgetPersonal(financeCreditMonthly(schedule,today),budgetExpenseShare(schedule)),0);
-  const next = financeCreditRelease(personal,today)[0];
-  setText("finance-credit-shortcut",personal.length + " en cours · " + balanceMoney(monthly) + " / mois"+(personal.some(i=>financeCreditMonthly(i.schedule,today)==null)?" (partiel)":"") +
-    (next ? " · Variation du budget " + balanceMoney(next.cents) + " / mois" : ""));
   return items;
 }
 

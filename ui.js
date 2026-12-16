@@ -116,6 +116,7 @@ function showSection(name) {
   if (name === "resume") renderDashboard();
   if (name === "revenus") renderRevenusPage();
   if (name === "depenses") renderDepensesPage();
+  if (name === "analyses") renderBalanceAnalyses();
   if (name === "epargne") {
     renderEpargneHistorique();
     renderEpargneMois();

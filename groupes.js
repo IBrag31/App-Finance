@@ -190,7 +190,9 @@ function creditLayout(filtered,today,render) {
   if (!sort.options.length) for (const [id,label] of Object.entries(creditSorts)) sort.add(new Option(label,id));
   sort.value=prefs.mode||"end";
   const moving=move.dataset.active==="true";
-  move.textContent=moving?"Terminé":"Réorganiser";
+  move.innerHTML=balanceIcon("reorder");
+  move.setAttribute("aria-label",moving?"Terminer la réorganisation":"Réorganiser");
+  move.setAttribute("aria-pressed",String(moving));
   sort.disabled=moving;
   move.onclick=async()=>{if(!moving)await saveCreditPrefs({mode:"manual"});move.dataset.active=String(!moving);render()};
   sort.onchange=async()=>{await saveCreditPrefs({mode:sort.value});render()};

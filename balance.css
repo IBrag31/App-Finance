@@ -952,3 +952,5 @@ body .balance-nav > button[data-section][aria-current="page"] { color: #063D30; 
 body .balance-nav > button[data-section] svg { color: inherit; }
 .balance-objective { padding-block: .48rem; }
 .balance-objective-values p { margin-block: 0; }
+.finance-planner { grid-template-columns: minmax(0,1fr); }
+.balance-period { grid-template-columns: var(--balance-action-size) minmax(0,1fr) var(--balance-action-size); }

@@ -76,3 +76,13 @@ test("simulation sur cinq ans, plafond, retraits et objectif", () => {
   assert.ok(reduced.deposits > result.deposits);
   assert.throws(() => lepSimulate({...config, withdrawals: [{date: "2027-06-12", cents: 5000000}]}), /dépasse/);
 });
+
+test("l’estimation glissante inclut des intérêts encore hors du capital", () => {
+  const basis = {...examples, opening:100000};
+  const known = lepProjection({...basis,through:"2026-07-15"});
+  const future = lepProjection({...basis,through:"2027-07-15"});
+  const earnedOverNextYear = future.estimated - known.estimated;
+  assert.equal(known.capital,100000);
+  assert.equal(future.capital,102500);
+  assert.ok(earnedOverNextYear > future.capital-known.capital);
+});

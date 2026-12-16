@@ -709,3 +709,246 @@ body.theme-dark #finance-joint-title svg { color: var(--balance-gold); }
 #balance-delete-form { display: grid; gap: .75rem; }
 #balance-delete-form .balance-delete-danger { color: var(--balance-alert); border-color: currentColor; }
 #balance-delete-form [role="alert"]:empty { display: none; }
+
+/* Composants communs */
+:root {
+  --balance-action-bg: #063D30;
+  --balance-action-fg: #D4B77D;
+  --balance-action-size: max(44px, 2.75rem);
+  --balance-panel-space: clamp(.85rem, 2vw, 1.15rem);
+  --balance-panel-gap: clamp(.65rem, 2vw, 1rem);
+}
+.balance-heading { gap: .45rem; align-items: center; }
+.balance-heading h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.balance-heading > button:first-child + h1 { margin-inline-end: auto; }
+.balance-heading .balance-icon-button { flex-shrink: 0; }
+.balance-button, .action-btn-liquid, .modal-button,
+.finance-list button, .finance-panel-heading button { border-radius: 999px; min-height: 44px; }
+.balance-heading .balance-icon-button,
+:is(.section, .modal-box) .balance-icon-button,
+.balance-period > .balance-icon-button,
+.balance-bank-actions .balance-icon-button,
+button.back-btn-liquid, button.add-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--balance-action-size);
+  block-size: var(--balance-action-size);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 1px solid #d4b77d55;
+  border-radius: 50%;
+  background: var(--balance-action-bg);
+  color: var(--balance-action-fg);
+}
+:is(button,summary,select,input):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+button:disabled { opacity: .48; cursor: default; }
+:is(button, a)[aria-pressed="true"] { border-color: var(--balance-gold); }
+:is(.finance-panel,.balance-hero,.balance-bank-card,.modal-box) { padding: var(--balance-panel-space); }
+.finance-panel { margin-block-end: var(--balance-panel-gap); }
+.finance-panel h2 { margin-block: 0 .65rem; }
+.finance-panel-heading { gap: .55rem; }
+.finance-panel-heading h2 { margin-block-end: 0; }
+.balance-inline-actions.balance-stretch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.balance-inline-actions.balance-stretch button { white-space: normal; }
+.finance-panel .modal-input, .finance-panel select {
+  color: var(--balance-mint);
+  background: var(--balance-action-bg);
+  border-color: #d4b77d55;
+  border-radius: .85rem;
+  color-scheme: dark;
+}
+.modal-box :is(input[type="date"],input[type="month"],select,textarea) { min-width: 0; max-width: 100%; }
+.modal-box :is(.modal-input,textarea) { font-size: max(16px,1rem); }
+.finance-panel :is(button, input, select):focus-visible { outline-color: var(--balance-gold); }
+.finance-panel progress, .finance-list progress { accent-color: var(--balance-gold); }
+.finance-panel progress::-webkit-progress-value, .finance-list progress::-webkit-progress-value { background: var(--balance-gold); }
+.finance-panel progress::-moz-progress-bar, .finance-list progress::-moz-progress-bar { background: var(--balance-gold); }
+.balance-objective { cursor: pointer; }
+.balance-objective-heading > button { text-align: start; }
+.balance-objective p { margin-block: .2rem; }
+.balance-help { margin-top: .5rem; }
+.balance-help summary { cursor: pointer; padding: .5rem 0; }
+
+.balance-figures, .balance-summary-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr));
+  gap: .5rem;
+  margin-block: .65rem;
+}
+.balance-figures > *, .balance-summary-counts > div {
+  padding: .55rem .65rem;
+  margin: 0;
+  background: #063d303d;
+  border-radius: .8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.balance-figures strong, .balance-summary-counts strong { display: block; font-size: 1.18rem; font-variant-numeric: tabular-nums; }
+.balance-summary-counts div { font-size: .83rem; }
+.balance-summary-counts strong { color: var(--balance-gold); }
+.balance-status-rows { grid-column: 1 / -1; margin: .25rem 0; }
+.balance-status-rows > div { display: flex; justify-content: space-between; gap: .5rem; padding: .22rem .2rem; }
+.balance-status-rows dd { margin: 0; font-weight: 650; }
+.balance-days button { border-radius: 50%; inline-size: min(100%,44px); aspect-ratio: 1; justify-self: center; }
+#balance-week .balance-action-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .3rem; }
+#balance-week .balance-action-grid button { padding-inline: .24rem; white-space: normal; font-size: .8rem; }
+#balance-week .balance-action-grid svg { inline-size: .9rem; }
+.balance-bank-card { display: flex; flex-direction: column; }
+.balance-bank-open { flex: 1; }
+.balance-bank-open > span:nth-child(2) strong { font-size: 1.28rem; font-variant-numeric: tabular-nums; }
+.balance-bank-actions { margin-top: auto; padding-top: .45rem; }
+.balance-risk-pill { display: inline-flex; gap: .35rem; padding: .35rem .65rem; color: var(--balance-alert); font-size: .78rem; }
+.balance-credit-card { grid-template-columns: auto 1fr; align-items: center; }
+.balance-credit-card > :is(span,progress,small) { grid-column: 1 / -1; }
+.balance-credit-card > strong { min-width: 0; }
+.balance-finance-shortcuts > button,
+.finance-panel .balance-expense-dashboard > button:nth-of-type(n+3),
+.balance-labelled-action,
+#section-epargne [aria-labelledby="balance-cash-title"] .balance-action-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .28rem;
+  padding: .32rem .15rem;
+  border: 0;
+  background: none;
+  text-align: center;
+  min-height: 68px;
+  font-size: .8rem;
+  line-height: 1.2;
+}
+.balance-finance-shortcuts > button svg,
+.finance-panel .balance-expense-dashboard > button:nth-of-type(n+3) svg,
+.balance-labelled-action svg,
+#section-epargne [aria-labelledby="balance-cash-title"] .balance-action-grid button svg {
+  box-sizing: border-box;
+  width: var(--balance-action-size);
+  height: var(--balance-action-size);
+  padding: 11px;
+  border: 1px solid #d4b77d55;
+  border-radius: 50%;
+  background: var(--balance-action-bg);
+  color: var(--balance-action-fg);
+}
+.balance-destination-list { display: grid; }
+.balance-destination-list button {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 47px;
+  border: 0;
+  color: inherit;
+  background: none;
+  padding: .6rem .24rem;
+  text-align: start;
+  border-radius: .4rem;
+}
+.balance-destination-list button + button { border-top: 1px solid #c5f5db29; }
+.balance-destination-list button::after { content: "›"; margin-inline-start: auto; color: var(--balance-gold); }
+.balance-workshop-summary .card {
+  box-shadow: none;
+  border: 0;
+  background: #063d303d;
+  padding: .6rem;
+}
+.balance-workshop-summary .card h2 { font-size: .9rem; }
+.balance-empty { display: grid; gap: .6rem; padding: .75rem; }
+#section-analyses .section-scroll, #section-intelligence .section-scroll, #section-plus .section-scroll {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  column-gap: var(--balance-panel-gap);
+  align-items: start;
+}
+.balance-analysis-series { display: flex; align-items: end; gap: .28rem; min-width: 0; }
+.balance-analysis-series button {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: 5rem auto;
+  min-width: 0;
+  align-items: end;
+  justify-items: center;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: .2rem 0;
+}
+.balance-analysis-series button span { width: min(80%,1.75rem); height: var(--bar); border-radius: .4rem .4rem 0 0; background: var(--balance-mint); }
+.balance-analysis-series button[aria-pressed="true"] span { background: var(--balance-gold); }
+.balance-analysis-series button .balance-analysis-negative { background: #a7d6b8; border: 1px dashed currentColor; }
+.balance-analysis-series small { font-size: clamp(.55rem,1.3vw,.8rem); max-width: 100%; overflow-wrap: anywhere; }
+:is(#finance-insights,#insight-ahead,#insight-suggestions) [data-insight] button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  text-align: start;
+  padding: .58rem .7rem;
+  min-height: 44px;
+  border-left: 3px solid var(--balance-gold);
+  white-space: normal;
+}
+#finance-insights [data-level="Risque financier"] button { border-left-color: #ffd1c2; }
+#insight-suggestions [data-insight] button, #insight-ahead [data-insight] button { border-left-color: var(--balance-mint); }
+:is(#finance-insights,#insight-ahead,#insight-suggestions) [data-insight] span { flex: 1; }
+:is(#finance-insights,#insight-ahead,#insight-suggestions) [data-insight] :is(strong,small) { display:block; }
+@media (min-width: 760px) {
+  #section-analyses .section-scroll, #section-intelligence .section-scroll, #section-plus .section-scroll {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  :is(#section-analyses,#section-intelligence,#section-plus) .balance-heading { grid-column: 1 / -1; }
+}
+@media (pointer: coarse), (max-width: 650px) {
+  .balance-keyboard { display: none; }
+}
+@media (max-width: 350px) {
+  .balance-summary-counts { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #balance-week .balance-action-grid svg { display: none; }
+}
+.balance-credit-card { grid-template-columns: auto minmax(0,1fr); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#section-credits :is(.credit-tools, .finance-list > li, .credit-group) { min-width: 0; }
+#section-credits select { width: auto; max-width: 100%; }
+#section-credits .credit-tools select { width: 0; min-width: 9rem; }
+#section-credits .credit-tools button { flex-shrink: 0; }
+#section-credits .credit-group svg { max-width: 100%; }
+.atelier-item-detail {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .45rem;
+  width: 100%;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: start;
+  padding: .2rem;
+  overflow-wrap: anywhere;
+}
+.atelier-item-detail > span { min-width: 0; }
+.atelier-item-detail .atelier-title { font-weight: 720; display: flex; align-items: center; gap: .35rem; }
+.atelier-item-detail strong { display: block; }
+.atelier-item-status { justify-self: end; color: var(--balance-gold); }
+.balance-about img { border-radius: .65rem; }
+@media (max-width: 380px) {
+  .balance-heading h1 { font-size: clamp(1.09rem,5vw,1.35rem); }
+}
+.balance-credit-shortcut { white-space: normal; }
+#finance-credit-shortcut-monthly { font-size: 1.2rem; font-weight: 720; }
+:is(.atelier-actions,.epargne-actions,.objectif-actions) > button { border-radius: 999px; min-height: 44px; }
+.balance-nav .balance-quick { border-radius: 50%; min-inline-size: 44px; min-block-size: 44px; }
+@media (min-width: 760px) {
+  .balance-nav .balance-quick { border-radius: 999px; }
+}
+body .section :is(.balance-heading,.balance-period,.balance-bank-actions) button.balance-icon-button {
+  background: var(--balance-action-bg);
+  border-color: #d4b77d55;
+  color: var(--balance-action-fg);
+}
+body .section button.balance-icon-button > svg.balance-category-icon,
+body .section button.balance-labelled-action > svg.balance-category-icon {
+  color: var(--balance-action-fg);
+}
+body .balance-nav > button[data-section] { color: #d3eee3; }
+body .balance-nav > button[data-section][aria-current="page"] { color: #063D30; }
+body .balance-nav > button[data-section] svg { color: inherit; }
+.balance-objective { padding-block: .48rem; }
+.balance-objective-values p { margin-block: 0; }
